@@ -1,0 +1,41 @@
+{
+  "name": "agy-plugin-melete",
+  "version": "0.1.0",
+  "description": "Melete：运行于 Google Antigravity 的 AI 协作复盘插件。",
+  "type": "module",
+  "main": "src/host.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/*.js test/*.test.js"
+  },
+  "files": [
+    "plugin.json",
+    "src",
+    "skills",
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "antigravity-plugin",
+    "agy-plugin",
+    "melete",
+    "reflection",
+    "review"
+  ],
+  "author": "Yan Canny",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yancanny/agy-plugin-melete.git"
+  },
+  "homepage": "https://github.com/yancanny/agy-plugin-melete#readme",
+  "bugs": {
+    "url": "https://github.com/yancanny/agy-plugin-melete/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

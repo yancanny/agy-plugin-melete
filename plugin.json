@@ -1,0 +1,13 @@
+{
+  "name": "melete",
+  "displayName": "Melete",
+  "version": "0.1.0",
+  "description": "回看你与 AI 是怎么一起做事的。几面镜子，而不是一张成绩单。好坏由你来定。",
+  "author": "Yan Canny",
+  "homepage": "https://github.com/yancanny/agy-plugin-melete",
+  "suggestedPrompts": [
+    "帮我复盘一下最近和 AI 一起做事的方式",
+    "使用 Melete 回顾这段时间的 AI 协作情况",
+    "导出我最近的 Melete 复盘长图"
+  ]
+}
