@@ -4,14 +4,27 @@
   "description": "Melete：运行于 Google Antigravity 的 AI 协作复盘插件。",
   "type": "module",
   "main": "src/host.js",
+  "engines": { "node": ">=22" },
+  "bin": {
+    "melete-agy-bridge": "bin/melete-agy-bridge.js"
+  },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/*.js test/*.test.js"
+    "ui:sync": "node bin/sync-dsh-ui.js",
+    "check": "find src bin test skills -name '*.js' -o -name '*.mjs' | while IFS= read -r file; do node --check \"$file\" || exit 1; done",
+    "bridge:start": "node bin/melete-agy-bridge.js start",
+    "bridge:stop": "node bin/melete-agy-bridge.js stop",
+    "bridge:status": "node bin/melete-agy-bridge.js status",
+    "bridge:install": "node bin/melete-agy-bridge.js install",
+    "bridge:uninstall": "node bin/melete-agy-bridge.js uninstall"
   },
   "files": [
     "plugin.json",
+    "hooks.json",
+    "bin",
     "src",
     "skills",
+    "lens",
     "dist",
     "assets",
     "README.md",
@@ -37,5 +50,10 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }

@@ -1,118 +1,394 @@
-// Melete 的本地存储：~/.melete/ 下的设置与复盘。只读写这个文件夹，不碰其他任何地方。
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+// Melete Antigravity 隔离本地存储：默认 ~/.melete/antigravity/，只读写当前数据目录，并阻止符号链接逃逸。
+import { lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve, sep } from 'node:path'
 import { execFile } from 'node:child_process'
-
-export const ROOT = join(homedir(), '.melete')
-export const SHARES = join(ROOT, 'shares')
-const REVIEWS = join(ROOT, 'reviews')
-const SETTINGS = join(ROOT, 'settings.json')
+import { basename, join, resolve, sep } from 'node:path'
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  format: 1,
-  language: 'auto', // auto = 跟随 DSH
+  format: 2,
+  language: 'auto', // auto = 跟随 Antigravity 界面语言
   style: 'auto', // auto = 按地区；greek | chinese | babylonian | indian | egyptian | roman | maya | inca
   occasionalSwitch: true,
-  defaultDays: 30, // 0 = 全部
+  highlightsAndMaxims: true,
+  defaultDays: null, // null = 推荐年度，0 = 全部
 })
 
 const LANGS = new Set(['auto', 'zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])
 const STYLES = new Set(['auto', 'greek', 'chinese', 'babylonian', 'indian', 'egyptian', 'roman', 'maya', 'inca'])
 
-export async function readSettings() {
-  try {
-    const raw = JSON.parse(await readFile(SETTINGS, 'utf8'))
-    return { ...DEFAULT_SETTINGS, ...raw }
-  } catch {
-    return { ...DEFAULT_SETTINGS }
-  }
-}
-
-export async function saveSettings(patch) {
-  const next = { ...(await readSettings()) }
-  if (patch && typeof patch === 'object') {
-    if (LANGS.has(patch.language)) next.language = patch.language
-    if (patch.style !== undefined && !STYLES.has(patch.style)) throw new Error('bad-style')
-    if (STYLES.has(patch.style)) next.style = patch.style
-    if (typeof patch.occasionalSwitch === 'boolean') next.occasionalSwitch = patch.occasionalSwitch
-    if ([7, 30, 90, 365, 0].includes(Number(patch.defaultDays))) next.defaultDays = Number(patch.defaultDays)
-  }
-  await mkdir(ROOT, { recursive: true })
-  await writeFile(SETTINGS, JSON.stringify(next, null, 2))
-  return next
-}
-
-/** 复盘的编号就是生成时间，只允许数字、字母和连字符，防止拼出别的路径。 */
-const SAFE_ID = /^[0-9A-Za-z-]{6,40}$/
-
-export async function listReviews() {
-  if (!existsSync(REVIEWS)) return []
-  const out = []
-  for (const f of await readdir(REVIEWS)) {
-    if (!f.endsWith('.json')) continue
-    try {
-      const r = JSON.parse(await readFile(join(REVIEWS, f), 'utf8'))
-      out.push({ id: r.meta?.id ?? f.slice(0, -5), createdAt: r.meta?.createdAt, range: r.meta?.range, title: r.title ?? '' })
-    } catch {
-      // 读不了的文件跳过，不影响其他复盘
-    }
-  }
-  return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-}
-
-export async function readReview(id) {
-  if (!SAFE_ID.test(String(id))) return null
-  try {
-    return JSON.parse(await readFile(join(REVIEWS, `${id}.json`), 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-export async function saveReview(review, markdown) {
-  await mkdir(REVIEWS, { recursive: true })
-  const id = review.meta.id
-  if (!SAFE_ID.test(id)) throw new Error('bad review id')
-  await writeFile(join(REVIEWS, `${id}.json`), JSON.stringify(review, null, 2))
-  await writeFile(join(REVIEWS, `${id}.md`), markdown)
-}
-
-/** 删除某一期复盘：只删 reviews 文件夹里编号对应的两个文件。 */
-export async function deleteReview(id) {
-  if (!SAFE_ID.test(String(id))) return false
-  await rm(join(REVIEWS, `${id}.json`), { force: true })
-  await rm(join(REVIEWS, `${id}.md`), { force: true })
-  return true
-}
-
-/** 失败时的诊断：只有长度、结束原因这类数字，不含任何对话内容。 */
-export async function writeDiagnostics(info) {
-  await mkdir(ROOT, { recursive: true })
-  await writeFile(join(ROOT, 'last-error.json'), JSON.stringify(info, null, 2))
-}
-
-/** 一键删除：只删 ~/.melete 这一个文件夹。 */
-export async function deleteAll() {
-  const target = resolve(ROOT)
-  if (!target.endsWith(`${sep}.melete`) || resolve(homedir()) === target) throw new Error('refusing to delete unexpected path')
-  await rm(target, { recursive: true, force: true })
-}
-
+/** 允许的数字、字母、点、下划线与连字符，禁止路径穿越。 */
+export const SAFE_ID = /^[0-9A-Za-z][0-9A-Za-z._-]{2,79}$/
 export const SAFE_FILENAME = /^[0-9A-Za-z_.\-\u4e00-\u9fa5]{1,120}$/
 
-export async function saveShareFile({ filename, data, isBase64 = false }) {
-  if (!SAFE_FILENAME.test(filename)) throw new Error('bad filename')
-  await mkdir(SHARES, { recursive: true })
-  const fullPath = join(SHARES, filename)
-  if (isBase64) {
-    const clean = data.replace(/^data:[^;]+;base64,/, '')
-    await writeFile(fullPath, Buffer.from(clean, 'base64'))
-  } else {
-    await writeFile(fullPath, data, 'utf8')
+export function resolveDataRoot(explicitDir) {
+  if (typeof explicitDir === 'string' && explicitDir.trim()) {
+    return resolve(explicitDir.trim())
   }
-  return fullPath
+  if (typeof process.env.MELETE_DATA_DIR === 'string' && process.env.MELETE_DATA_DIR.trim()) {
+    return resolve(process.env.MELETE_DATA_DIR.trim())
+  }
+  return join(homedir(), '.melete', 'antigravity')
+}
+
+function makeSymlinkError(detail = 'symlink-not-allowed') {
+  return Object.assign(new Error(detail), { code: 'ESYMLINK', status: 403 })
+}
+
+function parseFrontmatter(markdown) {
+  const text = String(markdown || '')
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
+  if (!match) return { attrs: {}, body: text }
+  const attrs = {}
+  for (const line of match[1].split(/\r?\n/)) {
+    const kv = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line.trim())
+    if (!kv) continue
+    attrs[kv[1].toLowerCase()] = kv[2].trim().replace(/^['"]|['"]$/g, '')
+  }
+  return { attrs, body: text.slice(match[0].length) }
+}
+
+function extractMarkdownTitle(body, fallbackId) {
+  const heading = /^\s*#\s+(.+?)\s*$/m.exec(body)
+  return heading ? heading[1].trim() : fallbackId
+}
+
+function isSafeReportId(id) {
+  const s = String(id ?? '')
+  return SAFE_ID.test(s) && !s.includes('..') && !s.includes('/') && !s.includes('\\')
+}
+
+function resolveInside(dir, filename) {
+  const base = resolve(dir)
+  const target = resolve(base, filename)
+  if (!target.startsWith(`${base}${sep}`)) {
+    throw new Error('path escapes store directory')
+  }
+  return target
+}
+
+export function createStore(rootDir = resolveDataRoot(), options = {}) {
+  const ROOT = resolve(rootDir)
+  const REVIEWS = join(ROOT, 'reviews')
+  const SHARES = join(ROOT, 'shares')
+  const SETTINGS = join(ROOT, 'settings.json')
+  const allowCustomDelete = Boolean(options.allowCustomDelete)
+
+  async function assertSafeDirectory(dirPath, parentRealPath = null) {
+    let st
+    try {
+      st = await lstat(dirPath)
+    } catch (err) {
+      if (err?.code === 'ENOENT') return null
+      throw err
+    }
+    if (st.isSymbolicLink() || !st.isDirectory()) {
+      throw makeSymlinkError()
+    }
+    const real = await realpath(dirPath)
+    if (parentRealPath) {
+      const expected = join(parentRealPath, basename(dirPath))
+      if (real !== expected && !real.startsWith(`${parentRealPath}${sep}`)) {
+        throw makeSymlinkError()
+      }
+    }
+    return real
+  }
+
+  async function assertSafeReviewsDir() {
+    const realRoot = await assertSafeDirectory(ROOT)
+    if (!realRoot) return null
+    const realReviews = await assertSafeDirectory(REVIEWS, realRoot)
+    if (!realReviews) return null
+    return { realRoot, realReviews }
+  }
+
+  async function assertSafeReportFile(filePath, realReviews) {
+    let st
+    try {
+      st = await lstat(filePath)
+    } catch (err) {
+      if (err?.code === 'ENOENT') return null
+      throw err
+    }
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw makeSymlinkError()
+    }
+    const realFile = await realpath(filePath)
+    if (!realFile.startsWith(`${realReviews}${sep}`)) {
+      throw makeSymlinkError()
+    }
+    return { realFile, stat: st }
+  }
+
+  async function readSettings() {
+    try {
+      const realRoot = await assertSafeDirectory(ROOT)
+      if (!realRoot) return { ...DEFAULT_SETTINGS }
+      const st = await lstat(SETTINGS)
+      if (st.isSymbolicLink() || !st.isFile()) return { ...DEFAULT_SETTINGS }
+      const realSettings = await realpath(SETTINGS)
+      if (!realSettings.startsWith(`${realRoot}${sep}`)) return { ...DEFAULT_SETTINGS }
+      const raw = JSON.parse(await readFile(realSettings, 'utf8'))
+      const settings = { ...DEFAULT_SETTINGS, ...raw, format: DEFAULT_SETTINGS.format }
+      if (raw.format !== DEFAULT_SETTINGS.format && raw.defaultDays === 30) settings.defaultDays = null
+      return settings
+    } catch {
+      return { ...DEFAULT_SETTINGS }
+    }
+  }
+
+  async function saveSettings(patch) {
+    const next = { ...(await readSettings()) }
+    if (patch && typeof patch === 'object') {
+      if (LANGS.has(patch.language)) next.language = patch.language
+      if (patch.style !== undefined && !STYLES.has(patch.style)) throw new Error('bad-style')
+      if (STYLES.has(patch.style)) next.style = patch.style
+      if (typeof patch.highlightsAndMaxims === 'boolean') next.highlightsAndMaxims = patch.highlightsAndMaxims
+      if (typeof patch.occasionalSwitch === 'boolean') next.occasionalSwitch = patch.occasionalSwitch
+      if (patch.defaultDays === null) next.defaultDays = null
+      else if ([7, 30, 90, 365, 0].includes(patch.defaultDays)) next.defaultDays = patch.defaultDays
+    }
+    const existingRoot = await assertSafeDirectory(ROOT)
+    if (!existingRoot) await mkdir(ROOT, { recursive: true })
+    const realRoot = await assertSafeDirectory(ROOT)
+    try {
+      const st = await lstat(SETTINGS)
+      if (st.isSymbolicLink()) throw makeSymlinkError()
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err
+    }
+    await writeFile(resolveInside(realRoot, 'settings.json'), JSON.stringify(next, null, 2))
+    return next
+  }
+
+  async function readMarkdownMeta(realFilePath, st, id) {
+    const raw = await readFile(realFilePath, 'utf8')
+    const { attrs, body } = parseFrontmatter(raw)
+    const createdAt = attrs.createdat || attrs.date || st.mtime.toISOString()
+    return {
+      body,
+      meta: {
+        id,
+        format: 'markdown',
+        createdAt,
+        range: attrs.range || '',
+        lens: attrs.lens || '',
+      },
+      title: attrs.title || extractMarkdownTitle(body, id),
+    }
+  }
+
+  async function listReviews() {
+    const dirs = await assertSafeReviewsDir()
+    if (!dirs) return []
+    const files = await readdir(dirs.realReviews)
+    const entries = new Map()
+
+    for (const f of files) {
+      if (!f.endsWith('.json')) continue
+      const id = f.slice(0, -5)
+      if (!isSafeReportId(id)) continue
+      try {
+        const filePath = resolveInside(dirs.realReviews, f)
+        const safe = await assertSafeReportFile(filePath, dirs.realReviews)
+        if (!safe) continue
+        const r = JSON.parse(await readFile(safe.realFile, 'utf8'))
+        if (!r || typeof r !== 'object' || Array.isArray(r)) continue
+        entries.set(id, {
+          id,
+          format: 'json',
+          hasMarkdown: files.includes(`${id}.md`),
+          createdAt: r.meta?.createdAt ?? safe.stat.mtime.toISOString(),
+          range: r.meta?.range ?? '',
+          rangeKind: r.meta?.rangeKind,
+          title: r.title ?? '',
+          domainCounts: {
+            human: Array.isArray(r.mirrors) ? r.mirrors.length : 0,
+            ai: Array.isArray(r.ai_side?.mirrors) ? r.ai_side.mirrors.length : 0,
+            society: Array.isArray(r.society) ? r.society.length : 0,
+          },
+        })
+      } catch {
+        // 符号链接或损坏文件跳过，绝不泄露目录外内容
+      }
+    }
+
+    for (const f of files) {
+      if (!f.endsWith('.md')) continue
+      const id = f.slice(0, -3)
+      if (!isSafeReportId(id) || entries.has(id)) continue
+      try {
+        const filePath = resolveInside(dirs.realReviews, f)
+        const safe = await assertSafeReportFile(filePath, dirs.realReviews)
+        if (!safe) continue
+        const md = await readMarkdownMeta(safe.realFile, safe.stat, id)
+        entries.set(id, {
+          id,
+          format: 'markdown',
+          hasMarkdown: true,
+          createdAt: md.meta.createdAt,
+          range: md.meta.range,
+          title: md.title,
+        })
+      } catch {
+        // 符号链接或损坏文件跳过
+      }
+    }
+
+    return [...entries.values()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+  }
+
+  async function readReview(id) {
+    if (!isSafeReportId(id)) return null
+    const cleanId = String(id)
+    const dirs = await assertSafeReviewsDir()
+    if (!dirs) return null
+
+    const jsonPath = resolveInside(dirs.realReviews, `${cleanId}.json`)
+    const safeJson = await assertSafeReportFile(jsonPath, dirs.realReviews)
+    if (safeJson) {
+      try {
+        const parsed = JSON.parse(await readFile(safeJson.realFile, 'utf8'))
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return { ...parsed, meta: { ...parsed.meta, id: cleanId }, format: 'json' }
+        }
+      } catch {}
+    }
+
+    const mdPath = resolveInside(dirs.realReviews, `${cleanId}.md`)
+    const safeMd = await assertSafeReportFile(mdPath, dirs.realReviews)
+    if (safeMd) {
+      try {
+        const md = await readMarkdownMeta(safeMd.realFile, safeMd.stat, cleanId)
+        return {
+          format: 'markdown',
+          meta: md.meta,
+          title: md.title,
+          markdown: md.body.trim(),
+        }
+      } catch {
+        return null
+      }
+    }
+
+    return null
+  }
+
+  async function saveReview(review, markdown) {
+    const id = review?.meta?.id
+    if (!isSafeReportId(id)) throw new Error('bad review id')
+    if (!existsSync(ROOT)) await mkdir(ROOT, { recursive: true })
+    const realRoot = await assertSafeDirectory(ROOT)
+    if (!existsSync(REVIEWS)) await mkdir(REVIEWS, { recursive: true })
+    const realReviews = await assertSafeDirectory(REVIEWS, realRoot)
+
+    const jsonPath = resolveInside(realReviews, `${id}.json`)
+    const mdPath = resolveInside(realReviews, `${id}.md`)
+    for (const p of [jsonPath, mdPath]) {
+      try {
+        const st = await lstat(p)
+        if (st.isSymbolicLink()) throw makeSymlinkError()
+      } catch (err) {
+        if (err?.code !== 'ENOENT') throw err
+      }
+    }
+    await writeFile(jsonPath, JSON.stringify(review, null, 2), { mode: 0o600 })
+    if (typeof markdown === 'string') {
+      await writeFile(mdPath, markdown, { mode: 0o600 })
+    }
+  }
+
+  async function deleteReview(id) {
+    if (!isSafeReportId(id)) return false
+    const cleanId = String(id)
+    const dirs = await assertSafeReviewsDir()
+    if (!dirs) return false
+    const jsonPath = resolveInside(dirs.realReviews, `${cleanId}.json`)
+    const mdPath = resolveInside(dirs.realReviews, `${cleanId}.md`)
+    const files = []
+    for (const p of [jsonPath, mdPath]) {
+      try {
+        const st = await lstat(p)
+        if (st.isSymbolicLink()) throw makeSymlinkError()
+        files.push(p)
+      } catch (err) {
+        if (err?.code !== 'ENOENT') throw err
+      }
+    }
+    for (const file of files) await rm(file, { force: true })
+    return files.length > 0
+  }
+
+  async function writeDiagnostics(info) {
+    if (!existsSync(ROOT)) await mkdir(ROOT, { recursive: true })
+    const realRoot = await assertSafeDirectory(ROOT)
+    await writeFile(resolveInside(realRoot, 'last-error.json'), JSON.stringify(info, null, 2))
+  }
+
+  async function deleteAll() {
+    const target = resolve(ROOT)
+    const defaultIsolatedSuffix = `${sep}.melete${sep}antigravity`
+    if (resolve(homedir()) === target || resolve(homedir(), '.melete') === target) {
+      throw new Error('refusing to delete unexpected path')
+    }
+    if (!allowCustomDelete && !target.endsWith(defaultIsolatedSuffix)) {
+      throw new Error('refusing to delete unexpected path')
+    }
+    const realRoot = await assertSafeDirectory(target)
+    if (!realRoot) return
+    for (const name of ['reviews', 'shares', 'settings.json', 'last-error.json']) {
+      await rm(resolveInside(realRoot, name), { recursive: true, force: true })
+    }
+  }
+
+  async function findShareFile(filename) {
+    if (typeof filename !== 'string' || !SAFE_FILENAME.test(filename)) return null
+    const realRoot = await assertSafeDirectory(ROOT)
+    const realShares = realRoot && await assertSafeDirectory(SHARES, realRoot)
+    if (!realShares) return null
+    const safe = await assertSafeReportFile(resolveInside(realShares, filename), realShares)
+    return safe?.realFile || null
+  }
+
+  async function saveShareFile({ filename, data, isBase64 = false }) {
+    if (!SAFE_FILENAME.test(filename)) throw new Error('bad filename')
+    if (!existsSync(ROOT)) await mkdir(ROOT, { recursive: true })
+    const realRoot = await assertSafeDirectory(ROOT)
+    if (!existsSync(SHARES)) await mkdir(SHARES, { recursive: true })
+    const realShares = await assertSafeDirectory(SHARES, realRoot)
+    const fullPath = resolveInside(realShares, filename)
+    try {
+      const st = await lstat(fullPath)
+      if (st.isSymbolicLink()) throw makeSymlinkError()
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err
+    }
+    if (isBase64) {
+      const clean = data.replace(/^data:[^;]+;base64,/, '')
+      await writeFile(fullPath, Buffer.from(clean, 'base64'))
+    } else {
+      await writeFile(fullPath, data, 'utf8')
+    }
+    return fullPath
+  }
+
+  return {
+    ROOT,
+    REVIEWS,
+    SHARES,
+    SETTINGS,
+    readSettings,
+    saveSettings,
+    listReviews,
+    readReview,
+    saveReview,
+    deleteReview,
+    writeDiagnostics,
+    deleteAll,
+    saveShareFile,
+    findShareFile,
+  }
 }
 
 export function revealInFinder(filePath) {
@@ -121,3 +397,16 @@ export function revealInFinder(filePath) {
   }
 }
 
+const defaultStore = createStore(resolveDataRoot())
+
+export const ROOT = defaultStore.ROOT
+export const SHARES = defaultStore.SHARES
+export const readSettings = (...args) => defaultStore.readSettings(...args)
+export const saveSettings = (...args) => defaultStore.saveSettings(...args)
+export const listReviews = (...args) => defaultStore.listReviews(...args)
+export const readReview = (...args) => defaultStore.readReview(...args)
+export const saveReview = (...args) => defaultStore.saveReview(...args)
+export const deleteReview = (...args) => defaultStore.deleteReview(...args)
+export const writeDiagnostics = (...args) => defaultStore.writeDiagnostics(...args)
+export const deleteAll = (...args) => defaultStore.deleteAll(...args)
+export const saveShareFile = (...args) => defaultStore.saveShareFile(...args)

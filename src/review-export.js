@@ -1,0 +1,186 @@
+function isPrivateObservation(card) {
+  const markers = [card?.dimension, card?.domain, card?.code]
+  return markers.some(value => typeof value === 'string' &&
+    /^(?:I(?:[1-6](?:\.\d+)?)?(?:$|[^A-Z0-9])|inner(?:$|[^a-z])|self(?:[-_ ]?(?:observation|reflection))?(?:$|[^a-z]))/i.test(value.trim())) ||
+    [...markers, card?.title].some(value => typeof value === 'string' && /本心|自我观察|写给你自己的信/.test(value))
+}
+
+function isPublicObservation(card) {
+  if (isPrivateObservation(card)) return false
+  const dimension = String(card.dimension || '').trim()
+  const code = String(card.code || '').trim()
+  const declaredDomain = String(card.domain || '').trim().toUpperCase()
+  const prefix = /^[HAS][1-5](?:\.\d+)?(?:$|[^A-Za-z0-9])/i
+  return prefix.test(dimension) || prefix.test(code) || /^[HAS]$/.test(declaredDomain)
+}
+
+function escapeHtml(s) {
+  if (typeof s !== 'string') return ''
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+const array = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : []
+
+function collectProjects(review, cards) {
+  const projs = new Set()
+  if (!review) return projs
+  if (review.meta?.project) projs.add(String(review.meta.project).trim())
+  if (Array.isArray(review.meta?.projects)) {
+    review.meta.projects.forEach(p => p && projs.add(String(p).trim()))
+  }
+  for (const m of cards) {
+    for (const e of array(m.evidence)) {
+      if (typeof e?.where === 'string') {
+        const parts = e.where.split(/\s*·\s*/)
+        if (parts.length >= 3) {
+          const p = parts[1].trim()
+          if (p && p !== '未知项目') projs.add(p)
+        } else if (parts.length === 2) {
+          const p = parts[0].trim()
+          if (p && !/^\d{4}-\d{2}-\d{2}$/.test(p) && p !== '未知项目') projs.add(p)
+        }
+      }
+    }
+  }
+  if (typeof review.who === 'string') {
+    const m = /DSH[「(（]([^」)）]+)[」)）]/.exec(review.who)
+    if (m && m[1]) projs.add(m[1].trim())
+  }
+  if (typeof review.scope === 'string') {
+    const m = /范围[：:]\s*([^\s，,。]+?)(?:工作区|的|\s)/.exec(review.scope)
+    if (m && m[1] && m[1].length >= 2 && m[1].length <= 25) projs.add(m[1].trim())
+  }
+  return projs
+}
+
+function sanitizeExportText(s, projects = null) {
+  if (typeof s !== 'string') return ''
+  let out = s
+    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]+/gi, '')
+    .replace(/\b(?:sk|pk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{10,}\b/g, '')
+    .replace(/\b(?:api[_-]?key|access[_-]?token|password|secret)\s*["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '')
+    .replace(/\[(?:邮箱|电话|密钥|长串|项目|出处|密码|私密|token|key|secret)[^\]]*\]/gi, '')
+    .replace(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '')
+    .replace(/(?:\+?\d{1,4}[-.\s]?)?(?:\(?\d{2,4}\)?[-.\s]?)?\d{3,4}[-.\s]?\d{3,5}\b/g, '')
+    .replace(/\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b/g, '')
+    .replace(/\b[0-9a-fA-F]{6,}\b/g, '')
+    .replace(/#\d+\b/g, '')
+    .replace(/(?:[A-Za-z]:)?[\/\\~](?:[^\s\/\\:*?"<>|\r\n]+[\/\\])+[^\s\/\\:*?"<>|\r\n]*/g, '')
+    .replace(/[“「]?([A-Za-z0-9_\u4e00-\u9fa5]{2,12}(?:计划|工程|项目|工作区|研究中心))[”」]?/g, '')
+
+  if (projects && typeof projects[Symbol.iterator] === 'function') {
+    for (const p of projects) {
+      if (typeof p === 'string' && p.trim().length >= 2) {
+        const escaped = p.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        out = out.replace(new RegExp(escaped, 'g'), '')
+      }
+    }
+  }
+
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+export function exportReviewHtml(review) {
+  const meta = review.meta || {}
+  const candidates = [
+    ...array(review.mirrors), ...array(review.ai_side?.mirrors), ...array(review.society),
+    ...array([review.tooling?.human, review.tooling?.ai, review.tooling?.society]),
+  ]
+  const allMirrors = candidates.filter(isPublicObservation)
+  const privateCards = [
+    ...array(review.self), ...array(review.inner),
+    ...candidates.filter(isPrivateObservation),
+  ]
+  const projs = collectProjects(review, [...allMirrors, ...privateCards])
+  const excerpts = new Set([...allMirrors, ...privateCards].flatMap(card => array(card.evidence).map(item => item.quote))
+    .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
+  const clean = value => {
+    if (typeof value !== 'string') return ''
+    for (const quote of excerpts) value = value.replaceAll(quote, '')
+    return escapeHtml(sanitizeExportText(value, projs))
+  }
+  const lang = typeof meta.lang === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,8})?$/.test(meta.lang) ? meta.lang : 'zh'
+  const isZh = lang.startsWith('zh')
+  const title = isZh ? 'Melete 复盘' : 'Melete Review'
+  const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? escapeHtml(meta.range) : clean(meta.range)
+  const canUseSummary = meta.generation?.stages === 2 || !(privateCards.length ||
+    [review.self, review.inner, review.self_letter].some(group => group && !Array.isArray(group)))
+
+  const mirrorCards = allMirrors.map(m => {
+    const dim = clean(m.dimension || '')
+    const t = clean(m.title || '')
+    const b = clean(m.body || m.seen)
+    const q = clean(m.ask || m.question || '')
+    return `
+    <article class="card">
+      ${dim ? `<div class="kicker">${dim}</div>` : ''}
+      ${t ? `<h3>${t}</h3>` : ''}
+      ${b ? `<p class="body">${b}</p>` : ''}
+      ${[m.mechanism, m.judgment, m.counterHypothesis].filter(Boolean).map(value => `<p>${clean(value)}</p>`).join('')}
+      ${array(m.glossary).map(item => `<p><b>${clean(item.term)}</b> ${clean(item.definition)}</p>`).join('')}
+      ${q ? `<blockquote class="q">${q}</blockquote>` : ''}
+    </article>`
+  }).join('')
+
+  const advice = ['H', 'A', 'S'].flatMap(domain => array(review.advice?.[domain]).map(item =>
+    `<article class="card"><h3>${clean(item.title)}</h3><p>${clean(item.body)}</p></article>`)).join('')
+  const openQ = canUseSummary ? clean(review.question || review.questions?.[0]) : ''
+  const prelude = canUseSummary ? clean(review.prelude) : ''
+  const coda = canUseSummary ? clean(review.coda) : ''
+
+  return `<!doctype html>
+<html lang="${escapeHtml(lang)}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · Melete</title>
+<style>
+:root{--bg:#f8f6f0;--card:#ffffff;--ink:#222120;--sub:#66625c;--line:rgba(0,0,0,0.08);--ac:#3a6a9a}
+@media(prefers-color-scheme:dark){:root{--bg:#1a191c;--card:#242328;--ink:#ede9df;--sub:#a39d93;--line:rgba(255,255,255,0.1);--ac:#8fb0d2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,sans-serif;padding:40px 20px}
+.wrap{overflow-wrap:anywhere;max-width:760px;margin:0 auto}
+header{margin-bottom:36px;border-bottom:1px solid var(--line);padding-bottom:24px}
+.brand{font-size:22px;font-weight:600;letter-spacing:0.04em}
+.range{font-size:14px;color:var(--sub);margin:8px 0 16px}
+h1{font-size:32px;line-height:1.3;margin:0 0 12px}
+.prelude,.coda{color:var(--sub);font-size:16px;line-height:1.9;margin:16px 0 0}
+.coda{margin:36px 0 0;text-align:center}
+.desc{color:var(--sub);font-size:15px;margin:4px 0}
+.cards{display:flex;flex-direction:column;gap:20px;margin-top:28px}
+.card{overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 28px;box-shadow:0 4px 16px rgba(0,0,0,0.03)}
+.kicker{font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ac);margin-bottom:8px}
+h3{font-size:20px;margin:0 0 12px}
+.body{margin:0 0 16px;font-size:15px;line-height:1.75}
+.q{margin:16px 0 0;padding:12px 18px;border-left:3px solid var(--ac);background:rgba(0,0,0,0.02);font-style:italic;color:var(--ink)}
+.question-card{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;text-align:center;font-size:18px}
+footer{margin-top:48px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Melete</div>
+    <div class="range">${range}</div>
+    <h1>${title}</h1>
+    ${prelude ? `<p class="prelude">${prelude}</p>` : ''}
+  </header>
+  <main class="cards">
+    ${mirrorCards}
+    ${advice}
+    ${openQ ? `<div class="question-card"><div class="kicker">${isZh ? '留给自己的问题' : 'An open question'}</div><p>${openQ}</p></div>` : ''}
+  </main>
+  ${coda ? `<p class="coda">${coda}</p>` : ''}
+  <footer>
+    <p>${isZh ? 'Melete · 在你的设备上生成' : 'Melete · Generated on your device'}</p>
+  </footer>
+</div>
+</body>
+</html>`
+}

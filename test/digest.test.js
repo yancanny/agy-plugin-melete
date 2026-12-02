@@ -1,18 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { redact, extractUserRequest, readSession } from '../src/agy-digest-core.js'
-import { writeFileSync, unlinkSync } from 'node:fs'
+import { redact, extractUserRequest, readSession, buildDigest } from '../src/agy-digest-core.js'
+import { writeFileSync, unlinkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 test('redact removes sensitive info', () => {
-  const raw = '我的邮箱是 alice@example.com，电话是 13800138000，密钥是 sk-1234567890abcdefghijklmn'
+  const email = ['sample', 'example.test'].join('@')
+  const phone = ['138', '0013', '8000'].join('')
+  const key = ['sk', 'synthetic'.repeat(3)].join('-')
+  const file = ['', 'Users', 'sample', 'private.js'].join('/')
+  const raw = [email, phone, key, file, 'https://example.test/key', 'password="synthetic secret"'].join(' ')
   const out = redact(raw)
   assert.ok(out.includes('[邮箱]'))
   assert.ok(out.includes('[电话]'))
   assert.ok(out.includes('[密钥]'))
-  assert.ok(!out.includes('alice@example.com'))
-  assert.ok(!out.includes('13800138000'))
+  assert.ok(!out.includes(email))
+  assert.ok(!out.includes(phone))
+  assert.doesNotMatch(out, /private\.js|example\.test|synthetic secret/)
 })
 
 test('extractUserRequest strips xml tags and metadata', () => {
@@ -68,5 +73,119 @@ test('readSession parses synthetic Antigravity transcript', () => {
     assert.equal(s.tools['search_files'], 1)
   } finally {
     unlinkSync(tmpFile)
+  }
+})
+
+
+test('digest includes only turns in the selected range and paths in Antigravity brain', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'melete-digest-range-'))
+  const previous = process.env.ANTIGRAVITY_HOME
+  process.env.ANTIGRAVITY_HOME = tmp
+  const folder = join(tmp, 'brain', '54ae6b6e-cc9d-4500-aff1-de17b1cbfee1')
+  const outside = join(tmp, 'outside.jsonl')
+  mkdirSync(folder, { recursive: true })
+  const turn = (created_at, content) => JSON.stringify({ source: 'USER_EXPLICIT', created_at, content })
+  try {
+    writeFileSync(join(folder, 'transcript.jsonl'), [
+      turn('2026-11-29T23:55:00Z', 'before range'),
+      turn('2026-11-30T12:00:00Z', 'inside range'),
+      JSON.stringify({ source: 'MODEL', type: 'THINKING', created_at: '2026-11-30T12:01:00Z', content: 'private thinking' }),
+      turn('2026-12-01T00:05:00Z', 'after range'),
+    ].join('\n'))
+    writeFileSync(outside, turn('2026-11-30T12:00:00Z', 'outside Antigravity'))
+    const fake = join(tmp, 'brain', 'linked-session')
+    mkdirSync(fake)
+    symlinkSync(outside, join(fake, 'transcript.jsonl'))
+    const result = buildDigest({
+      since: Date.parse('2026-11-30T00:00:00Z'),
+      until: Date.parse('2026-11-30T23:59:59Z'),
+    })
+    assert.equal(result.stats.totalTurns, 1)
+    assert.match(result.text, /inside range/)
+    assert.doesNotMatch(result.text, /before range|after range|outside Antigravity/)
+    const cloudResult = buildDigest({
+      since: Date.parse('2026-11-30T00:00:00Z'),
+      until: Date.parse('2026-11-30T23:59:59Z'),
+      cloud: true,
+    })
+    assert.match(cloudResult.text, /inside range/)
+    assert.doesNotMatch(cloudResult.text, /before range|after range|outside Antigravity|private thinking/)
+  } finally {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
+    else process.env.ANTIGRAVITY_HOME = previous
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a fixed cloud budget draws evidence across the selected dates', () => {
+  const root = mkdtempSync(join(tmpdir(), 'melete-coverage-'))
+  const previous = process.env.ANTIGRAVITY_HOME
+  process.env.ANTIGRAVITY_HOME = root
+  try {
+    for (let i = 0; i < 27; i++) {
+      const dir = join(root, 'brain', `${10000000 + i}-abcd-4abc-abcd-123456789abc`)
+      const date = new Date(Date.UTC(2026, i < 12 ? 0 : i < 15 ? 5 : 10, i % 12 + 1))
+      const label = i < 12 ? 'EARLY_PROJECT' : i < 15 ? 'MIDDLE_WORKSPACE' : 'RECENT_PROJECT'
+      const file = join(dir, 'transcript.jsonl')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(file, Array.from({ length: 3 }, (_, step_index) => JSON.stringify({
+        type: 'USER_INPUT', source: 'USER_EXPLICIT', step_index, created_at: date.toISOString(),
+        content: label + ' ' + 'synthetic review detail '.repeat(7),
+      })).join('\n'))
+      utimesSync(file, date, date)
+    }
+    const { text, stats } = buildDigest({
+      since: Date.UTC(2026, 0, 1), until: Date.UTC(2026, 11, 1), maxChars: 6000, cloud: true,
+    })
+    assert.equal(stats.withUserInput, 27)
+    assert.ok(stats.sampledSessions > 10 && stats.sampledSessions <= 27)
+    assert.equal(text.match(/^### 会话 /gm).length, stats.sampledSessions)
+    assert.ok(text.length <= 6000)
+    for (const marker of ['EARLY_PROJECT', 'MIDDLE_WORKSPACE', 'RECENT_PROJECT']) assert.ok(text.includes(marker))
+    const compact = buildDigest({
+      since: Date.UTC(2026, 0, 1), until: Date.UTC(2026, 11, 1), maxChars: 2200, cloud: true,
+    })
+    assert.ok(compact.stats.sampledSessions < stats.sampledSessions)
+    for (const marker of ['EARLY_PROJECT', 'MIDDLE_WORKSPACE', 'RECENT_PROJECT']) assert.ok(compact.text.includes(marker))
+  } finally {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
+    else process.env.ANTIGRAVITY_HOME = previous
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('evidence uses each turn’s local date and keeps replies within that turn', () => {
+  const root = mkdtempSync(join(tmpdir(), 'melete-evidence-dates-'))
+  const previous = process.env.ANTIGRAVITY_HOME
+  process.env.ANTIGRAVITY_HOME = root
+  try {
+    const dir = join(root, 'brain', 'abcdef12-abcd-4abc-abcd-123456789abc')
+    mkdirSync(dir, { recursive: true })
+    const rows = [
+      [0, 'First prompt', new Date(2026, 10, 29, 23, 58), false],
+      [1, 'Second prompt', new Date(2026, 10, 30, 0, 2), false],
+      [2, 'Reply to second prompt', new Date(2026, 10, 30, 0, 4), true],
+      [3, 'Third prompt', new Date(2026, 10, 30, 8), false],
+      [4, 'Fourth prompt', new Date(2026, 10, 30, 9), false],
+      [5, 'Last prompt', new Date(2026, 10, 30, 10), false],
+      [6, 'Reply to last prompt', new Date(2026, 10, 30, 11), true],
+    ]
+    writeFileSync(join(dir, 'transcript.jsonl'), rows.map(([step_index, content, time, ai]) => JSON.stringify({
+      step_index, content, created_at: time.toISOString(),
+      type: ai ? 'PLANNER_RESPONSE' : 'USER_INPUT', source: ai ? 'MODEL' : 'USER_EXPLICIT',
+      ...(ai ? { model: step_index === 2 ? 'synthetic-a' : 'synthetic-b' } : {}),
+    })).join('\n'))
+    const { text, stats } = buildDigest({ until: new Date(2026, 10, 30, 23).getTime(), cloud: true })
+    assert.match(text, /First prompt[^\n]*2026-11-29/)
+    assert.match(text, /Last prompt[^\n]*2026-11-30/)
+    assert.match(text, /Reply to last prompt[^\n]*2026-11-30 · 会话 abcdef12 #6/)
+    assert.doesNotMatch(text, /Reply to second prompt/)
+    assert.equal(stats.latest, '2026-11-30')
+    assert.equal(stats.shareStats.daysCount, 2)
+    assert.equal(stats.shareStats.modelsCount, 2)
+  } finally {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
+    else process.env.ANTIGRAVITY_HOME = previous
+    rmSync(root, { recursive: true, force: true })
   }
 })

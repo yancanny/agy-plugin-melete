@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+
+const source = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8')
+let module
+const React = {
+  Component: class {},
+
+  createElement: (type, props, ...children) => ({ type, props, children }),
+  useEffect() {},
+  useRef: value => ({ current: value }),
+  useState: value => [typeof value === 'function' ? value() : value, () => {}],
+}
+const window = { __ModuleLoader__: { load: definition => { module = definition } } }
+const marker = '    // ---------- 主面板 ----------'
+runInNewContext(source.replace(marker, '    return { ReviewCards, Mirror, buildShareData };\n' + marker), { window, navigator: { language: 'en' } })
+const { ReviewCards, Mirror, buildShareData } = module.factory(() => React)
+
+function nodes(parent) {
+  if (!parent || typeof parent !== 'object') return []
+  if (Array.isArray(parent)) return parent.flatMap(nodes)
+  return [parent, ...(parent.children || []).flatMap(nodes)]
+}
+
+function render(count, modern = true) {
+  const mirrors = Array.from({ length: count }, (_, index) => ({
+    dimension: 'H' + (index % 5 + 1), title: 'Synthetic card', body: 'Synthetic **review** details.',
+    evidence: [{ quote: 'Synthetic citation', where: 'abcdef12 #1' }],
+  }))
+  return nodes(ReviewCards({
+    review: { meta: { id: 'synthetic', generation: modern ? { stages: 2 } : undefined }, mirrors },
+    t: key => key, style: 'greek', lang: 'en',
+  }))
+}
+
+test('layout gives the final card both columns when the cards after the lead are odd', () => {
+  const withTail = render(4).filter(node => node.type === Mirror)
+  assert.deepEqual(withTail.map(node => node.props.position), ['lead', 'regular', 'regular', 'tail'])
+  assert.deepEqual(render(5).filter(node => node.type === Mirror).map(node => node.props.position), ['lead', 'regular', 'regular', 'regular', 'regular'])
+  assert.equal(render(1).filter(node => node.type === Mirror)[0].props.position, 'lead')
+})
+
+test('legacy report can still render emphasis, evidence, and the report cover', () => {
+  const legacy = render(1, false)
+  const card = legacy.find(node => node.type === Mirror)
+  const elements = nodes(Mirror(card.props))
+  assert.ok(legacy.some(node => node.props?.className === 'mel-card mel-cover mel-cover-v2'))
+  assert.equal(elements.find(node => node.props?.className === 'mel-highlight').children[0], 'review')
+  assert.ok(elements.some(node => node.props?.['aria-haspopup'] === 'dialog'))
+})
+
+
+test('postcard excludes the old shared summary when the report contains the private domain', () => {
+  const review = {
+    mirrors: [{ dimension: 'H1.1', title: 'Public observation', body: 'Public moment.' },
+      { dimension: 'H1.2', domain: 'self', title: 'Misfiled entry', body: 'Private material.' }],
+    self: [{ dimension: 'I1.1', title: 'Private card' }],
+    share: { headline: 'Private headline', lines: ['Private line'], practices: ['Private practice'] },
+    question: 'Private question',
+  }
+  const data = buildShareData(review, 'en')
+  assert.match(JSON.stringify(data), /Public observation/)
+  assert.doesNotMatch(JSON.stringify(data), /Private|Misfiled/)
+  assert.equal(buildShareData({ ...review, self: [], mirrors: [] }, 'en').headline, 'Private headline')
+  assert.notEqual(buildShareData({ ...review, self: [], mirrors: [], self_letter: 'Legacy letter' }, 'en').headline, 'Private headline')
+})
+
+
+test('legacy private letter is sealed in the shared reading panel', () => {
+  const tree = nodes(ReviewCards({
+    review: { title: 'Legacy sample', self_letter: 'Synthetic letter body' },
+    t: key => key, style: 'greek', lang: 'en',
+  }))
+  assert.ok(tree.some(node => node.props?.className === 'mel-card mel-envelope'))
+  assert.doesNotMatch(JSON.stringify(tree), /Synthetic letter body/)
+})

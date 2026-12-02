@@ -1,180 +1,360 @@
-// agy-plugin-melete 本地服务入口与宿主守护
-// 纯本地运行，不联网。默认监听 127.0.0.1:53160（可自动顺延或配置端口）
-// 提供 /melete/* 路由给前端 client.js 读写 ~/.melete 与触发复盘。
+// agy-plugin-melete 本地环回受保护宿主桥接服务
+// 纯本地环回运行（127.0.0.1 / ::1），不暴露源会话记录（transcript）。
+// 向已登记的 Antigravity 桌面渲染器提供本地复盘任务和报告。
 
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { buildDigest, queryContext } from './agy-digest-core.js'
-import { buildPrompt, extractJson, loadLens, normalize, toMarkdown } from './review.js'
-import { ROOT, SAFE_FILENAME, SHARES, deleteAll, deleteReview, listReviews, readReview, readSettings, revealInFinder, saveReview, saveSettings, saveShareFile, writeDiagnostics } from './store.js'
+import { loadLens } from './review.js'
+import { createLocalReviews } from './local-review.js'
+import { SAFE_ID, createStore, resolveDataRoot, revealInFinder } from './store.js'
+import { contextForReview, exportReviewHtml } from './report-actions.js'
 
 export const name = 'agy-plugin-melete'
 const VERSION = '0.1.0'
 const EDITION = 'Antigravity'
-const ASSETS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets')
 
-function json(res, status, body) {
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1'])
+const LOOPBACK_HOSTNAME_RE = /^(127\.0\.0\.1|localhost|\[::1\])$/i
+
+function isLoopbackBindHost(host) {
+  return LOOPBACK_HOSTS.has(host)
+}
+
+function normalizeLoopbackOrigin(origin) {
+  let u
+  try {
+    u = new URL(String(origin))
+  } catch {
+    return null
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+  if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') return null
+  return u.origin
+}
+
+function isValidHostHeader(hostHeader, boundPort) {
+  if (typeof hostHeader !== 'string' || !hostHeader.trim()) return false
+  const raw = hostHeader.trim()
+  const bracketMatch = /^(\[::1\])(?::(\d+))?$/.exec(raw)
+  let hostname = ''
+  let port = ''
+  if (bracketMatch) {
+    hostname = bracketMatch[1]
+    port = bracketMatch[2] || ''
+  } else {
+    const colonIdx = raw.lastIndexOf(':')
+    if (colonIdx > -1) {
+      hostname = raw.slice(0, colonIdx)
+      port = raw.slice(colonIdx + 1)
+      if (!/^\d+$/.test(port)) return false
+    } else {
+      hostname = raw
+    }
+  }
+  if (!LOOPBACK_HOSTNAME_RE.test(hostname)) return false
+  if (boundPort && port && port !== String(boundPort)) return false
+  return true
+}
+
+function constantTimeTokenEquals(actual, expected) {
+  if (typeof actual !== 'string' || typeof expected !== 'string' || !expected) return false
+  const a = Buffer.from(actual, 'utf8')
+  const b = Buffer.from(expected, 'utf8')
+  if (a.length !== b.length) return false
+  return timingSafeEqual(a, b)
+}
+
+function extractAuthToken(req) {
+  const headerToken = req.headers['x-melete-token']
+  if (typeof headerToken === 'string' && headerToken.trim()) {
+    return headerToken.trim()
+  }
+  const auth = req.headers.authorization
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim()
+  }
+  return ''
+}
+
+function setBaseSecurityHeaders(res, allowedOrigin = '') {
+  res.setHeader('cache-control', 'no-store')
+  res.setHeader('x-content-type-options', 'nosniff')
+  res.setHeader('vary', 'Origin')
+  if (allowedOrigin) {
+    res.setHeader('access-control-allow-origin', allowedOrigin)
+    res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
+    res.setHeader('access-control-allow-headers', 'authorization, content-type, x-melete-token')
+  }
+}
+
+function sendJson(res, status, body, allowedOrigin = '') {
   res.statusCode = status
   res.setHeader('content-type', 'application/json; charset=utf-8')
-  res.setHeader('access-control-allow-origin', '*')
-  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
-  res.setHeader('access-control-allow-headers', 'content-type')
-  res.setHeader('cache-control', 'no-store')
+  setBaseSecurityHeaders(res, allowedOrigin)
   res.end(JSON.stringify(body))
 }
 
-async function readBody(req, limit = 10 * 1024 * 1024) {
-  let size = 0
+async function readJson(req, limit = 8192) {
   const chunks = []
+  let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > limit) throw Object.assign(new Error('body too large'), { status: 413 })
+    if (size > limit) throw Object.assign(new Error('too-large'), { status: 413 })
     chunks.push(chunk)
   }
-  if (chunks.length === 0) return {}
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-const job = { state: 'idle', error: '', reviewId: '', startedAt: 0, stats: null, usage: null }
-
-function parseRange(r) {
-  const now = Date.now()
-  if (!r || typeof r !== 'object') return { kind: 'days', days: 30, since: now - 30 * 86400000, until: now, label: '最近 30 天' }
-  if (r.kind === 'all') return { kind: 'all', days: null, since: 0, until: now, label: '全部记录' }
-  if (r.kind === 'year') {
-    const y = Number(r.year)
-    if (!Number.isInteger(y) || y < 2000 || y > 2100) return null
-    const since = new Date(`${y}-01-01T00:00:00`).getTime()
-    const until = Math.min(new Date(`${y}-12-31T23:59:59.999`).getTime(), now)
-    return { kind: 'year', year: y, since, until, label: `${y} 年` }
-  }
-  if (r.kind === 'custom') {
-    const ok = /^\d{4}-\d{2}-\d{2}$/
-    if (!ok.test(String(r.from)) || !ok.test(String(r.to))) return null
-    const since = new Date(`${r.from}T00:00:00`).getTime()
-    const until = Math.min(new Date(`${r.to}T23:59:59.999`).getTime(), now)
-    if (!Number.isFinite(since) || !Number.isFinite(until) || since > until) return null
-    return { kind: 'custom', days: null, since, until, label: `${r.from} 至 ${r.to}` }
-  }
-  const n = Number(r.days)
-  if (![7, 30, 90, 365].includes(n)) return null
-  return { kind: 'days', days: n, since: now - n * 86400000, until: now, label: n === 365 ? '最近 1 年' : `最近 ${n} 天` }
-}
-
-const dayText = ms => {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-async function route(req, res) {
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204
-    res.setHeader('access-control-allow-origin', '*')
-    res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
-    res.setHeader('access-control-allow-headers', 'content-type')
-    return res.end()
+export async function createBridgeServer(options = {}) {
+  const host = options.host ?? '127.0.0.1'
+  if (!isLoopbackBindHost(host)) {
+    throw new Error(`refusing non-loopback bind host: ${host}`)
   }
 
-  const url = new URL(req.url, 'http://127.0.0.1')
-  const path = url.pathname.replace(/^\/melete/, '') || '/'
-  const method = req.method || 'GET'
+  const requestedPort = options.port ?? Number(process.env.MELETE_BRIDGE_PORT || 53160)
+  const token = typeof options.token === 'string' && options.token.length >= 16
+    ? options.token
+    : randomBytes(32).toString('hex')
 
-  if (method === 'GET' && path === '/state') {
-    let lensVersion = ''
-    try { lensVersion = loadLens().version } catch {}
-    return json(res, 200, {
-      version: VERSION,
-      edition: EDITION,
-      lensVersion,
-      dataDir: ROOT,
-      model: 'Antigravity Gemini',
-      settings: await readSettings(),
-      reviews: await listReviews(),
-      job,
-    })
-  }
+  const store = options.store ?? createStore(options.dataDir ?? resolveDataRoot(), {
+    allowCustomDelete: Boolean(options.allowCustomDelete),
+  })
 
-  if (method === 'GET' && path === '/context') {
-    const where = url.searchParams.get('where') || ''
-    const session = url.searchParams.get('session') || ''
-    const step = url.searchParams.get('seq') || url.searchParams.get('step')
-    const result = queryContext({ where, sessionId: session, step })
-    return json(res, 200, result)
-  }
-
-  if (method === 'GET' && path === '/review') {
-    const review = await readReview(url.searchParams.get('id'))
-    return review ? json(res, 200, review) : json(res, 404, { error: 'not-found' })
-  }
-
-  if (method === 'GET' && path === '/job') return json(res, 200, job)
-
-  if (method === 'POST' && path === '/settings') return json(res, 200, await saveSettings(await readBody(req)))
-
-  if (method === 'POST' && path === '/delete-review') {
-    const body = await readBody(req)
-    if (body.confirm !== 'delete') return json(res, 400, { error: 'confirm-required' })
-    return (await deleteReview(body.id)) ? json(res, 200, { ok: true }) : json(res, 400, { error: 'bad-id' })
-  }
-
-  if (method === 'POST' && path === '/delete-all') {
-    const body = await readBody(req)
-    if (body.confirm !== 'delete') return json(res, 400, { error: 'confirm-required' })
-    await deleteAll()
-    Object.assign(job, { state: 'idle', error: '', reviewId: '', stats: null })
-    return json(res, 200, { ok: true })
-  }
-
-  if (method === 'POST' && path === '/share/save') {
-    const body = await readBody(req)
-    const { filename, data, isBase64 } = body
-    if (!filename || typeof data !== 'string') return json(res, 400, { error: 'bad-args' })
-    try {
-      const savedPath = await saveShareFile({ filename, data, isBase64: Boolean(isBase64) })
-      return json(res, 200, { ok: true, filename, path: savedPath })
-    } catch (err) {
-      return json(res, 400, { error: err.message })
+  const nativeCloud = options.nativeCloud
+  const hookToken = nativeCloud ? randomBytes(32).toString('hex') : ''
+  const localReviews = createLocalReviews({ store, model: nativeCloud || options.localModel, digest: options.digest })
+  const allowedOrigins = new Set()
+  if (options.allowedOrigins) {
+    for (const o of options.allowedOrigins) {
+      const normalized = normalizeLoopbackOrigin(o)
+      if (normalized) allowedOrigins.add(normalized)
     }
   }
 
-  if (method === 'POST' && path === '/share/reveal') {
-    const body = await readBody(req)
-    const filename = body.filename
-    if (!filename || !SAFE_FILENAME.test(filename)) return json(res, 400, { error: 'bad-filename' })
-    revealInFinder(join(SHARES, filename))
-    return json(res, 200, { ok: true })
+  function allowOrigin(origin) {
+    const normalized = normalizeLoopbackOrigin(origin)
+    if (!normalized) {
+      throw new Error(`refusing non-loopback or invalid origin: ${origin}`)
+    }
+    allowedOrigins.add(normalized)
+    return normalized
   }
 
-  return json(res, 404, { error: 'not-found' })
-}
+  function revokeOrigin(origin) {
+    const normalized = normalizeLoopbackOrigin(origin)
+    if (normalized) allowedOrigins.delete(normalized)
+  }
 
-export function startServer(port = 53160) {
+  let boundPort = 0
+
+  async function route(req, res) {
+    if (!isValidHostHeader(req.headers.host, boundPort)) {
+      return sendJson(res, 403, { error: 'forbidden-host' })
+    }
+
+    const rawOrigin = req.headers.origin
+    let reflectedOrigin = ''
+    if (rawOrigin !== undefined) {
+      const normalized = normalizeLoopbackOrigin(rawOrigin)
+      if (!normalized || !allowedOrigins.has(normalized)) {
+        return sendJson(res, 403, { error: 'forbidden-origin' })
+      }
+      reflectedOrigin = normalized
+    } else if (req.headers['sec-fetch-site'] === 'cross-site') {
+      return sendJson(res, 403, { error: 'forbidden-origin' })
+    }
+
+    const method = (req.method || 'GET').toUpperCase()
+    if (method === 'OPTIONS') {
+      if (!reflectedOrigin) {
+        return sendJson(res, 403, { error: 'forbidden-origin' })
+      }
+      res.statusCode = 204
+      setBaseSecurityHeaders(res, reflectedOrigin)
+      return res.end()
+    }
+
+    const presentedToken = extractAuthToken(req)
+    if (req.url === '/melete/native-hook' && method === 'POST') {
+      if (rawOrigin !== undefined || !nativeCloud || !constantTimeTokenEquals(presentedToken, hookToken)) {
+        return sendJson(res, 403, { error: 'forbidden-hook' })
+      }
+      try {
+        return sendJson(res, 200, await nativeCloud.onHook(await readJson(req)))
+      } catch {
+        return sendJson(res, 400, { error: 'invalid-hook' })
+      }
+    }
+    if (!constantTimeTokenEquals(presentedToken, token)) {
+      return sendJson(res, 401, { error: 'unauthorized' }, reflectedOrigin)
+    }
+
+    const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`)
+    const path = url.pathname.replace(/^\/melete(?=\/|$)/, '') || '/'
+
+    const actions = ['/review', '/settings', '/cancel-dispatch', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/export/review']
+    if (method === 'POST' && actions.some(action => url.pathname === '/melete' + action)) {
+      if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' })
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+        return sendJson(res, 415, { error: 'bad-content-type' }, reflectedOrigin)
+      }
+      let input
+      try {
+        input = await readJson(req, path === '/share/save' ? 12 * 1024 * 1024 : 8192)
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: error.status === 413 ? 'too-large' : 'invalid-json' }, reflectedOrigin)
+      }
+      if (path === '/cancel-dispatch') {
+        nativeCloud?.cancel(input?.ticket)
+        return sendJson(res, 200, { ok: true }, reflectedOrigin)
+      }
+      if (path === '/settings') {
+        if (!input || typeof input !== 'object' || Array.isArray(input) ||
+            (input.language !== undefined && !['auto', 'zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'].includes(input.language))) {
+          return sendJson(res, 400, { error: 'bad-language' }, reflectedOrigin)
+        }
+        try {
+          return sendJson(res, 200, await store.saveSettings(input), reflectedOrigin)
+        } catch {
+          return sendJson(res, 500, { error: 'settings-save-failed' }, reflectedOrigin)
+        }
+      }
+      if (path === '/delete-review' || path === '/delete-all') {
+        if (input?.confirm !== 'delete') return sendJson(res, 400, { error: 'confirm-required' }, reflectedOrigin)
+        if (['reading', 'writing', 'saving'].includes(localReviews.job().state)) return sendJson(res, 409, { error: 'busy' }, reflectedOrigin)
+        if (path === '/delete-all') await store.deleteAll()
+        else if (!await store.deleteReview(input.id)) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+        return sendJson(res, 200, { ok: true }, reflectedOrigin)
+      }
+      if (path === '/share/reveal') {
+        const file = await store.findShareFile(input?.filename)
+        if (!file) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+        revealInFinder(file)
+        return sendJson(res, 200, { ok: true }, reflectedOrigin)
+      }
+      if (path === '/share/save') {
+        const { filename, data, isBase64 } = input || {}
+        if (typeof filename !== 'string' || typeof data !== 'string') return sendJson(res, 400, { error: 'bad-share' }, reflectedOrigin)
+        const png = isBase64 === true && /\.png$/i.test(filename) && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(data)
+        const html = isBase64 === false && /\.html$/i.test(filename) && /^<!doctype html>\s*<html[^>]*>\s*<head>/i.test(data)
+        if (!png && !html) {
+          return sendJson(res, 400, { error: 'bad-share' }, reflectedOrigin)
+        }
+        const offline = html ? data.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">`) : data
+        const saved = await store.saveShareFile({ filename, data: offline, isBase64 })
+        return sendJson(res, 200, { ok: true, filename, path: saved }, reflectedOrigin)
+      }
+      if (path === '/export/review') {
+        const review = await store.readReview(input?.id)
+        if (review?.format !== 'json') return sendJson(res, 404, { error: 'review-not-found' }, reflectedOrigin)
+        const filename = `Melete-Review-${input.id}.html`
+        const saved = await store.saveShareFile({ filename, data: exportReviewHtml(review) })
+        return sendJson(res, 200, { ok: true, filename, path: saved }, reflectedOrigin)
+      }
+      const { status, error, ticket } = await localReviews.start(input)
+      return sendJson(res, status, error ? { error } : { ok: true, ticket }, reflectedOrigin)
+    }
+    if (method !== 'GET') {
+      res.setHeader('allow', 'GET, OPTIONS')
+      return sendJson(res, 405, { error: 'method-not-allowed' }, reflectedOrigin)
+    }
+
+    try {
+      if (path === '/state') {
+        let lensVersion = ''
+        try { lensVersion = loadLens().version } catch {}
+        return sendJson(res, 200, {
+          version: VERSION,
+          edition: EDITION,
+          isolated: true,
+          localModel: await localReviews.status(),
+          job: localReviews.job(),
+          lensVersion,
+          dataDir: store.ROOT,
+          settings: await store.readSettings(),
+          reviews: await store.listReviews(),
+        }, reflectedOrigin)
+      }
+
+      if (path === '/job') return sendJson(res, 200, localReviews.job(), reflectedOrigin)
+
+      if (path === '/reviews') {
+        return sendJson(res, 200, { reviews: await store.listReviews() }, reflectedOrigin)
+      }
+      if (path === '/context' && url.pathname === '/melete/context') {
+        if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' }, reflectedOrigin)
+        const where = url.searchParams.get('where') || ''
+        const report = await store.readReview(url.searchParams.get('id'))
+        return sendJson(res, 200, report && where.length <= 1000 ? contextForReview(report, where) : { found: false }, reflectedOrigin)
+      }
+
+      if (path === '/review') {
+        const id = url.searchParams.get('id') || ''
+        if (!SAFE_ID.test(id) || id.includes('..') || id.includes('/') || id.includes('\\')) {
+          return sendJson(res, 400, { error: 'bad-id' }, reflectedOrigin)
+        }
+        const review = await store.readReview(id)
+        return review
+          ? sendJson(res, 200, review, reflectedOrigin)
+          : sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+      }
+
+      return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+    } catch (err) {
+      if (err?.code === 'ESYMLINK') {
+        return sendJson(res, 403, { error: 'symlink-not-allowed' }, reflectedOrigin)
+      }
+      throw err
+    }
+  }
+
   const server = createServer(async (req, res) => {
     try {
       await route(req, res)
     } catch (err) {
       if (!res.headersSent) {
-        json(res, err.status || 500, { error: err.message })
+        sendJson(res, err.status || 500, { error: err.message || 'internal-error' })
       }
     }
   })
 
-  return new Promise((resolve, reject) => {
-    server.listen(port, '127.0.0.1', () => {
-      resolve({ server, port })
-    })
-    server.on('error', reject)
+  await new Promise((resolve, reject) => {
+    const onError = err => {
+      server.off('listening', onListening)
+      reject(err)
+    }
+    const onListening = () => {
+      server.off('error', onError)
+      const addr = server.address()
+      boundPort = typeof addr === 'object' && addr ? addr.port : requestedPort
+      resolve()
+    }
+    server.once('error', onError)
+    server.once('listening', onListening)
+    server.listen(requestedPort, host)
   })
+
+  const url = `http://${host === '::1' ? '[::1]' : host}:${boundPort}`
+
+  async function close() {
+    await new Promise((resolve, reject) => {
+      server.close(err => (err ? reject(err) : resolve()))
+    })
+  }
+
+  return {
+    server,
+    port: boundPort,
+    url,
+    token,
+    hookToken,
+    allowedOrigins,
+    allowOrigin,
+    revokeOrigin,
+    close,
+  }
 }
 
-// 支持直接通过 node src/host.js 启动守护
-if (process.argv[1] && process.argv[1].endsWith('host.js')) {
-  const p = Number(process.env.MELETE_PORT) || 53160
-  startServer(p).then(({ port }) => {
-    console.log(`[agy-plugin-melete] Melete local host running on http://127.0.0.1:${port}`)
-  }).catch(err => {
-    console.error('[agy-plugin-melete] Failed to start host:', err)
-  })
+export async function startServer(port = 53160, options = {}) {
+  return createBridgeServer({ ...options, port })
 }

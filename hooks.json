@@ -1,0 +1,7 @@
+{
+  "melete-cloud-review": {
+    "PreInvocation": [{ "type": "command", "command": "/bin/sh ./bin/melete-cloud-hook pre" }],
+    "PreToolUse": [{ "matcher": "", "hooks": [{ "type": "command", "command": "/bin/sh ./bin/melete-cloud-hook tool" }] }],
+    "Stop": [{ "type": "command", "command": "/bin/sh ./bin/melete-cloud-hook stop" }]
+  }
+}

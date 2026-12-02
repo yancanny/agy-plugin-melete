@@ -1,0 +1,9 @@
+#!/bin/sh
+locator="$HOME/.melete/antigravity/cloud-hook-node"
+if [ -r "$locator" ] && IFS= read -r node_path < "$locator" && [ -x "$node_path" ]; then
+  exec "$node_path" ./src/cloud-hook.js "$1"
+fi
+case "$1" in
+  tool) printf '%s\n' '{"decision":"allow"}';;
+  *) printf '%s\n' '{}';;
+esac
