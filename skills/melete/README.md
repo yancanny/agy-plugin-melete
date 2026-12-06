@@ -6,22 +6,18 @@
 
 ## Melete 是什么
 
-Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一声"复盘"，它会回看你这段时间和 AI 的对话，写出一份"你的 Melete"：几面镜子，而不是一张成绩单。
-
-它不告诉你哪种用法对、哪种用法错。同一种做法——把事情交给 AI、直接用初稿、不回头核对——在不同的时候都可能是合理的。Melete 只负责让你看清，好坏由你自己判断。
+Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一声“复盘”，它会回看你这段时间和 AI 的对话，写出一份“你的 Melete”复盘：四域协同照见，用双层专家视角看清现实与代价，好坏与取舍由你自己判断。
 
 ## 能用来做什么
 
-- **年度复盘**：回看这一年你和 AI 一起做了什么、怎么分工、哪些在变化。也可以选 7 天、30 天、90 天、近 1 年、全部，或任意一段时间。
-- **几面镜子**：挑出三到五个值得一看的观察，每个都附上出处，并给出至少两种可能的读法。
-- **AI 也在镜子里**：至少一面镜子照 AI——它有没有一味顺着你、有没有答得太笃定、有没有替你做了决定。
-- **一个问题，和小实验**：留一个问题给你想。如果你说过想改变什么，再给一两个小实验，下次复盘时看看有没有变化。
-- **写给你自己的信**：从你亲手写下的话里，看见你在乎什么、你的心绪和身体状况。AI 也会说出它对你的猜测，涉及健康时甚至会猜可能的病名——AI 的判断并不准确，请以医生的诊断为准。默认收着，想看时才打开。
-- **分享长图**：想分享时，生成一张排版好的长图，也可以要一份 HTML。只保存在你的设备上，发不发、发到哪里，由你决定。
+- **四域完整回顾**：覆盖 **你的用法（优化建议）**、**AI 的表现（风险防范）**、**社会互动（外部应对）**、**自我观察（健康与心理提示）**。既看你怎么分工、核查与长进，也把 AI 的过度拒绝、家长主义、不听劝、盲试死循环、偷工改验收和迎合改口一起放进镜子里。
+- **双层专家文风**：标题与正文直接说人话、坦诚评价；深层机制自然嵌入专业词汇并附日常解释；每条观察都给出「主判断 + 反方假设」以及可核对出处。
+- **两步自然交付**：先做纯粹、克制的判断复盘；当你需要分享时，再仅基于公共三域复盘文本选择性标亮重点，生成排版好的长图或自包含 HTML（只保存在本地）。
+- **自我观察（单独收起）**：只从你亲手写下的话与作息时间线索出发，默认收在信封里不存明文、永不进公共总评与分享；涉及身心健康时写明“AI 判断并不准确，请以医生的诊断为准”。
 
 ## 怎么用
 
-把整个文件夹放进你的 AI 工具的 Skill 目录：
+把整个 `melete/` 文件夹放进你的 AI 工具的 Skill 目录：
 
 | 工具 | 位置 |
 |---|---|
@@ -34,44 +30,16 @@ Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一
 
 > 复盘一下我今年是怎么用 AI 的。
 
-在纯网页对话里（ChatGPT、DeepSeek 等）：上传 `references/lens/export/lens-for-chat.md`，再说"按这份图谱的回顾的做法，复盘我们之前的对话"。这时 AI 只能看到它记得的部分，复盘开头会写明。
+在纯网页对话里（ChatGPT、DeepSeek 等）：上传 `references/lens/export/lens-for-chat.md`，再说“按这份图谱的回顾的做法，复盘我们之前的对话”。这时 AI 只能看到它记得的部分，复盘开头会写明。
 
 **环境要求**：复盘本身不需要任何依赖。生成长图需要 Node.js 22 以上，以及电脑上已经装好的 Chrome、Edge 或 Chromium；没有的话会退回到 HTML。
 
-## 理念
+## 理念与边界
 
-### 相对稳定
-
-- **照见**：让你的用法被看见。
-- **好坏由你定义**：不预设"好用户"的标准；建议只对照你自己说过的目标，你没说过，就只呈现、不建议。
-- **每句话都有出处**：每个观察都能追溯到具体的对话，并给出至少两种读法；看不清就说看不清。
-- **AI 也在镜子里**：不只照你，也照 AI 待你的方式。
-- **本地优先**：Melete 不运营服务器，不收集任何数据，不联网。你的记录只交给你自己正在用的 AI，复盘开头会写明是谁在看。
-- **写给你自己的信不外传**：默认收着，不存盘，永远不进分享。
-- **随时可退出**：说一声，就删除 Melete 生成的全部文件。
-- **不做"查看他人数据"**：Melete 只给你看你自己。
-
-### 还在想
-
-- **不评判**：现在 Melete 不评判。将来如果大家一起总结出公认的好做法，可能会作为参照加进来，用不用由你选。
-- **分享卡上的数字**：现在允许出现"312 段对话"这样的数字，以后再看。
-- **"与社会"这一面**：看你们的产出走向哪里、碰到谁。看的范围和说法可能还要收一收。
-- **写给你自己的信**：AI 能对你做多少猜测（尤其是情绪与健康），怎么打开、怎么保存，都还在调整。
-- **云同步和账号**：现在不做，将来再议。
-- **照见图谱**：维度的数量和名字还会调整。
-- **许可**：将来的版本可能调整，已经发布的版本不变。
-
-### 目标
-
-让社会整体尽可能幸福，也让尽可能多的人幸福。Melete 走向它的方式只有一种：照见。看得清、选得了的人多了，世界会更好一点。
-
-## 写在前面的话
-
-实不相瞒，目前的 Melete 几乎凭我自己拍脑袋折腾出来，免不了带着极强烈的个人盲目和偏执。往后我难保不对它下狠手、搞几次彻底的"破坏性大修"，但我还没混账到把梯子全抽了，该垫的软着陆和旧兼容其实做了一部分。真理不在我兜里，我特别想听听五湖四海有趣的人怎么骂它、改它，大家一起敲敲打打，这东西才不至于沦为一具自娱自乐的标本。
-
-每份复盘都会记下当时用的图谱版本，尽量让旧的复盘以后还能打开。
-
-欢迎在 Issues 里骂它、改它、提想法。
+- **本地优先、零服务器**：Melete 不运营服务器，不收集数据，不联网；报告默认保存到 `~/.melete/skill/reviews/`（沙箱受限时退回 `./melete-output/`），不覆盖或污染工作区代码。
+- **照见与可核对**：不做数字打分、等级或排名；每个结论都有具体对话出处与两种可能读法。
+- **AI 也在镜子里**：不只照人，也照 AI 的交付、诚实、分寸、立场与长期牵引；多 Agent 时并排归属、不排名。
+- **随时可退出**：说一声“删掉”，即删除本次 Melete 生成的全部本地文件。
 
 ## 结构
 
@@ -79,21 +47,32 @@ Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一
 SKILL.md                入口：流程与决策
 references/
   principles.md         必守原则
-  lens/                 照见图谱：怎么看
-  report-template.md    用词：禁用、慎用与替代说法
+  lens/                 照见图谱 0.5.0：怎么看（CC BY 4.0）
+  report-template.md    双层专家文风、四域结构与专属建议规范
   range.md              回看范围
   triggers.md           什么时候该用 Melete
-  share-spec.md         分享放什么、不放什么
+  share-spec.md         分享放什么、不放什么、安全红线
   gotchas.md            踩过的坑
 assets/share.html       分享模板
-scripts/                生成长图、检查分享、读取 DSH 记录
+scripts/                生成长图、红线检查、读取 DSH 记录（含 AI 行为信号提取）
 ```
+
+## Melete 的其他版本与区别
+
+四个版本看的是同一套四面镜子（你的用法、AI 的表现、社会互动、自我观察），也共同遵守本地优先、不打分、不设服务器、自我观察不进分享的底线。主要区别在**装在哪、能看谁的记录、界面简还是全**：
+
+| 版本 | 怎么用 | 能看哪些记录 | 界面与特色 | 最适合谁 |
+|---|---|---|---|---|
+| [Melete Skill](https://github.com/yancanny/melete-skill) | 放进任意支持技能的 AI 工具，或上传给网页版 AI，说一声「复盘」即可 | 多种常见 AI 工具记录（DSH、Claude Code、Codex、WorkBuddy）、上传的导出文件，纯对话也能用 | 没有独立界面，直接在聊天里写报告；支持用本地脚本生成长图或网页 | 用多种 AI 工具，或想在聊天框里零门槛试一试的人 |
+| [Melete for DSH](https://github.com/yancanny/dsh-plugin-melete) | 在 DSH 插件页启用后，点左侧栏「复盘」 | 仅 DSH 本机记录 | **完整体验基准**：8 种古代文明主题、众声瀑布流、方法库、8 种语言、可编辑明信片，**还会额外统计你用过哪些工具和插件** | 主力用 DSH，想要最完整视觉体验和工具使用回顾的人 |
+| [Melete for Antigravity](https://github.com/yancanny/agy-plugin-melete) | 在 Antigravity 里输入 `/melete`（装本机小助手后侧栏也有固定按钮） | 仅 Antigravity 本机记录 | 与 DSH 相同的完整界面和 8 种文明主题；**默认优先用电脑本地模型（完全不联网）**，只有手动开启云端后才把脱敏摘要交给云模型，并限制 AI 不能动你的文件 | 主力用 Antigravity，既想要完整界面又看重「默认不联网 / 可控上云」的人 |
+| [Melete for Magpie](https://github.com/yancanny/magpie-plugin-melete) | 在 Magpie 安装后，打开侧栏「Melete 复盘」 | DSH 与 Codex（**支持勾选两个一起合看**） | 专为窄侧栏设计的轻巧单列界面（去掉古文明背景、众声与方法库，提供中/英双语）；**两家 AI 各自看各自记录、互相保密**，汇总时自动核对每句话出自哪家 | 同时用 DSH 和 Codex、想放在一起合并对比复盘且偏爱简洁界面的人 |
 
 ## 许可
 
 - 代码（`scripts/`、`assets/`）：Apache License 2.0，见 `LICENSE`。
 - 照见图谱与文字规范（`references/`、`SKILL.md`）：CC BY 4.0。
-- "Melete"名称由作者保留：使用名称须注明来源，且不得用于查看他人数据的功能。详见 `NOTICE`。
+- “Melete”名称由作者保留：使用名称须注明来源，且不得用于查看他人数据的功能。详见 `NOTICE`。
 
 ---
 
@@ -101,10 +80,30 @@ scripts/                生成长图、检查分享、读取 DSH 记录
 
 Melete is an Agent Skill that looks back at how you work with AI.
 
-Say "复盘" (debrief) to your AI, and Melete reads your past conversations and writes a few mirrors — never a scorecard. Every observation cites its sources and offers at least two readings; the AI is in the mirror too. Default range is the calendar year; 7 / 30 / 90 days, the last 12 months, everything, or any custom range also work. When you want to share, it renders a long image (and HTML on request), saved only on your device.
+Say “复盘” (debrief) to your AI, and Melete reads your past conversations and writes a structured review across four domains — **How you use AI (Ways to improve)**, **How AI performed (Risk prevention)**, **Social interaction (Working with others)**, and **Self-observation (Health & wellbeing, private and never exported)**. Every observation uses plain, candid language paired with concise mechanism explanations, a primary judgment, a counter-hypothesis, and verifiable citations.
 
-**Values.** Relatively stable: let your use be seen; you define what's good; every sentence traces back to evidence; the AI is reviewed too; local-first with no servers, no telemetry, no network; your private letter never leaves; you can delete everything anytime; never a tool for viewing other people's data. Still thinking: whether "not judging" stays absolute, numbers on share cards, the "society" view, how the private letter is opened and stored, sync and accounts, the Lens dimensions, and licensing of future versions.
+When you want to share, a second pass works strictly from the public three domains (never raw chat logs or Self-observation) to add optional highlights and render a local long image or self-contained HTML.
 
-**A note from the author.** Melete is, for now, largely one person's guesswork, with all the blind spots that implies. There may be breaking redesigns ahead, though some soft landings and backward compatibility are already in place. I'd love to hear people everywhere critique it and reshape it.
+Code under Apache-2.0; the Lens (`0.5.0`) and written spec under CC BY 4.0.
 
-Code under Apache-2.0; the Lens and written spec under CC BY 4.0.
+## Compare Melete versions
+
+All four versions use the same four-mirror review framework (how you use AI, how AI performed, social interaction, and private self-observation) and share the same core boundaries: local-first, no scores or rankings, no server, and self-observation never leaves your device or enters exports. They mainly differ in **where they run, which histories they read, and how rich the interface is**:
+
+| Version | How to use it | What history it reads | Interface & highlights | Best for |
+|---|---|---|---|---|
+| [Melete Skill](https://github.com/yancanny/melete-skill) | Drop it into any AI tool that supports Skills (or upload the guide to web chat) and ask for a review | Records from multiple AI tools (DSH, Claude Code, Codex, WorkBuddy), uploaded export files, or current chat memory | No separate UI — writes the review right in chat, with optional local scripts to turn it into a long image or HTML | People who use several AI tools or want to try Melete right inside chat |
+| [Melete for DSH](https://github.com/yancanny/dsh-plugin-melete) | Enable it in DSH Plugins and open **Debrief** in the sidebar | DSH local history only | **Full-featured reference**: 8 ancient cultural themes, Voices stream, method library, 8 languages, editable postcards, plus **stats on the tools and plugins you used** | Daily DSH users who want the richest visual experience and tool-usage insights |
+| [Melete for Antigravity](https://github.com/yancanny/agy-plugin-melete) | Type `/melete` in Antigravity (or add the optional local helper for a fixed sidebar button) | Antigravity local history only | Same full interface and 8 cultural themes as DSH; **runs an on-device model offline by default**, and only sends redacted summaries to a cloud model (with file tools locked) if you explicitly turn cloud mode on | Antigravity users who want the full UI while keeping strict control over offline vs. cloud processing |
+| [Melete for Magpie](https://github.com/yancanny/magpie-plugin-melete) | Install in Magpie and open **Melete Debrief** in the sidebar | DSH and Codex (**can select both for a joint review**) | Lightweight single-column view built for narrow sidebars (no cultural themes, Voices, or method library; English & Simplified Chinese); **each AI reads only its own history in isolation**, and source badges are re-verified when combined | People who use both DSH and Codex and want a clean, combined review across both |
+
+## Comparativa de versiones de Melete
+
+Las cuatro versiones comparten el mismo marco de cuatro espejos (cómo usas la IA, cómo se comportó la IA, interacción social y observación personal privada) y las mismas garantías: prioridad local, sin puntuaciones ni clasificaciones, sin servidor propio y sin incluir tu observación personal en las exportaciones. Se diferencian sobre todo en **dónde se instalan, qué historiales leen y lo completa que es su interfaz**:
+
+| Versión | Cómo se usa | Qué historiales lee | Interfaz y puntos clave | Ideal para |
+|---|---|---|---|---|
+| [Melete Skill](https://github.com/yancanny/melete-skill) | Añádelo a cualquier herramienta de IA compatible con Skills (o sube la guía al chat web) y pide una revisión | Historiales de varias herramientas (DSH, Claude Code, Codex, WorkBuddy), archivos exportados o la conversación actual | Sin interfaz aparte: redacta la revisión en el propio chat, con scripts locales opcionales para generar imagen larga o HTML | Quienes usan varias herramientas de IA o quieren probar Melete directamente en el chat |
+| [Melete for DSH](https://github.com/yancanny/dsh-plugin-melete) | Actívalo en Complementos de DSH y abre la revisión en la barra lateral | Solo el historial local de DSH | **Referencia completa**: 8 estilos de civilizaciones antiguas, muro de Voces, biblioteca de métodos, 8 idiomas, postales editables y **estadísticas sobre las herramientas y complementos que usaste** | Quienes usan DSH a diario y quieren la experiencia visual más completa junto al resumen de herramientas |
+| [Melete for Antigravity](https://github.com/yancanny/agy-plugin-melete) | Escribe `/melete` en Antigravity (o usa el asistente local opcional para fijar un botón en la barra lateral) | Solo el historial local de Antigravity | La misma interfaz completa y los 8 estilos que DSH; **usa por defecto un modelo local sin conexión**, y solo envía resúmenes anonimizados a la nube (sin acceso a archivos) si lo activas expresamente | Quienes usan Antigravity y quieren la interfaz completa manteniendo el control entre modo sin conexión y nube |
+| [Melete for Magpie](https://github.com/yancanny/magpie-plugin-melete) | Instálalo en Magpie y abre **Melete Debrief** en la barra lateral | DSH y Codex (**permite elegir ambos en una revisión conjunta**) | Diseño ligero en una sola columna para barras estrechas (sin temas antiguos, Voces ni biblioteca de métodos; chino simplificado e inglés); **cada IA lee solo su propio historial por separado** y al unirlos se vuelve a comprobar de dónde salió cada cita | Quienes usan DSH y Codex a la vez y prefieren una revisión conjunta limpia y directa |

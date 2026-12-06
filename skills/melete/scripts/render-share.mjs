@@ -11,7 +11,7 @@
 //
 // 需要 Node 22 以上（用到内置 WebSocket）。
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir, platform } from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
@@ -21,13 +21,15 @@ import { checkShare } from './check-share.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 
 const LABELS = {
-  zh: { mark: 'Melete · 我的 AI 复盘', mirrors: '几面镜子', ai: 'AI 这一侧', question: '一个问题', experiment: '小实验', signature: 'Melete · 我的 AI 复盘' },
-  en: { mark: 'Melete · My AI Debrief', mirrors: 'A few mirrors', ai: 'The AI side', question: 'One question', experiment: 'A small experiment', signature: 'Melete · My AI Debrief' },
-  ja: { mark: 'Melete · わたしの AI 感想戦', mirrors: 'いくつかの鏡', ai: 'AI の側', question: 'ひとつの問い', experiment: '小さな実験', signature: 'Melete · わたしの AI 感想戦' },
+  zh: { mark: 'Melete · 我的 AI 复盘', mirrors: '你的用法与观察', ai: 'AI 的表现', question: '收束问题', experiment: '小实验', signature: 'Melete · 我的 AI 复盘' },
+  en: { mark: 'Melete · My AI Debrief', mirrors: 'How you use AI', ai: 'How AI performed', question: 'One question', experiment: 'A small experiment', signature: 'Melete · My AI Debrief' },
+  ja: { mark: 'Melete · わたしの AI 感想戦', mirrors: 'あなたの使い方', ai: 'AI の振る舞い', question: 'ひとつの問い', experiment: '小さな実験', signature: 'Melete · わたしの AI 感想戦' },
 };
 const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// 先做 HTML 转义，再将可选 **重点句** 转为 <mark>，确保绝不引入任意标签。
+const emph = (s) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<mark>$1</mark>');
 
 function present(v) {
   if (Array.isArray(v)) return v.length > 0;
@@ -41,7 +43,7 @@ export function fill(tpl, data) {
   html = html.replace(/<!--each:(\w+)-->([\s\S]*?)<!--\/each:\1-->/g, (_, key, body) =>
     (data[key] || []).map((item, i) =>
       body.replace(/\{\{\.n\}\}/g, ROMAN[i] || String(i + 1))
-        .replace(/\{\{\.(\w+)\}\}/g, (_m, f) => esc(item[f]))).join(''));
+        .replace(/\{\{\.(\w+)\}\}/g, (_m, f) => (key === 'mirrors' && (f === 'title' || f === 'line') ? emph(item[f]) : esc(item[f])))).join(''));
   html = html.replace(/<!--if:(\w+)-->([\s\S]*?)<!--\/if:\1-->/g, (_, key, body) => (present(data[key]) ? body : ''));
   html = html.replace(/\{\{label\.(\w+)\}\}/g, (_, k) => esc(labels[k] || ''));
   html = html.replace(/\{\{(\w+)\}\}/g, (_, k) => esc(data[k]));
@@ -161,7 +163,7 @@ async function main() {
   const tpl = readFileSync(join(here, '..', 'assets', 'share.html'), 'utf8');
   const html = fill(tpl, data);
 
-  // 先查内容（含上限与慎用词），再查成品（脚本、外部资源、占位符）
+  // 先查内容（含上限与隐私），再查成品（脚本、外部资源、占位符）
   const flat = [data.title, data.range, data.by, data.ai, data.question, data.experiment, data.name,
     ...(data.numbers || []).flatMap((x) => [x.value, x.label]),
     ...(data.mirrors || []).flatMap((x) => [x.title, x.line])].filter(Boolean).join('\n');
@@ -179,34 +181,45 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const htmlOut = join(outDir, base + '.html');
   let tmpHtml = htmlOut;
+  let tmpDir = null;
   if (!wantHtml) {
-    const d = mkdtempSync(join(tmpdir(), 'melete-html-'));
-    tmpHtml = join(d, base + '.html');
+    tmpDir = mkdtempSync(join(tmpdir(), 'melete-html-'));
+    tmpHtml = join(tmpDir, base + '.html');
   }
   writeFileSync(tmpHtml, html);
 
-  if (wantPng) {
-    const browser = findBrowser(opt('--browser'));
-    const pngOut = join(outDir, base + '.png');
-    if (!browser) {
-      if (!wantHtml) writeFileSync(htmlOut, html);
-      console.log('NOBROWSER 本机没找到 Chrome / Edge / Chromium，长图没有生成。');
-      console.log(`  已写出 HTML：${htmlOut}`);
-      console.log('  可以用你自己的浏览器或截图工具把它截成长图；都没有的话，请用户在浏览器里打开后截长图。');
-      process.exit(3);
+  try {
+    if (wantPng) {
+      const browser = findBrowser(opt('--browser'));
+      const pngOut = join(outDir, base + '.png');
+      if (!browser) {
+        if (!wantHtml) writeFileSync(htmlOut, html);
+        console.log('NOBROWSER 本机没找到 Chrome / Edge / Chromium，长图没有生成。');
+        console.log(`  已写出 HTML：${htmlOut}`);
+        console.log('  可以用你自己的浏览器或截图工具把它截成长图；都没有的话，请用户在浏览器里打开后截长图。');
+        process.exit(3);
+      }
+      try {
+        await screenshot(browser, tmpHtml, pngOut);
+        console.log(`✓ 长图：${pngOut}`);
+      } catch (e) {
+        if (!wantHtml) writeFileSync(htmlOut, html);
+        console.log(`NOBROWSER 长图渲染失败：${e.message}`);
+        console.log(`  已写出 HTML：${htmlOut}`);
+        process.exit(3);
+      }
     }
-    try {
-      await screenshot(browser, tmpHtml, pngOut);
-      console.log(`✓ 长图：${pngOut}`);
-    } catch (e) {
-      if (!wantHtml) writeFileSync(htmlOut, html);
-      console.log(`NOBROWSER 长图渲染失败：${e.message}`);
-      console.log(`  已写出 HTML：${htmlOut}`);
-      process.exit(3);
-    }
+    if (wantHtml) console.log(`✓ HTML：${htmlOut}`);
+  } finally {
+    if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
   }
-  if (wantHtml) console.log(`✓ HTML：${htmlOut}`);
-  else rmSync(dirname(tmpHtml), { recursive: true, force: true });
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+const isMain = () => {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+if (isMain()) main();
