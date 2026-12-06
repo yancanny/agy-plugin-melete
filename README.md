@@ -2,14 +2,11 @@
 
 Melete 是一个本地运行、跨 AI 工具的协作复盘插件。运行于 **Google Antigravity**。
 
-好坏由你定义。几面镜子，而不是一张成绩单。
-
 ## 特点
 
-- **本地优先，零数据收集**：面板只复盘选定范围内的 Antigravity 记录。默认使用本机模型。明确启用云端复盘后，点击开始会把在本机裁剪、脱敏的必要片段交给 Antigravity 当前选中的模型。
+- **记录与模型**：面板只复盘选定范围内的 Antigravity 记录。默认使用本机模型。明确启用云端复盘后，点击开始会把在本机裁剪、脱敏的必要片段交给 Antigravity 当前选中的模型。
 - **隔离的 Antigravity 复盘存储**：桌面端独立复盘报告保存于 `~/.melete/antigravity/reviews/`（支持结构化 JSON 与独立 Markdown 报告），与 DSH 的 `~/.melete/reviews/` 隔离，且内置符号链接逃逸校验。
 - **可核对**：复盘中的每面镜子均精准附带出处会话编号与原话切片。
-- **不评分、不贴标签、不排名**。
 - **复盘入口**：侧栏导航区有固定「复盘」按钮。也可从对话输入 `/melete`，或用「自定义 → 已安装 → Melete」详情里的引导提示词启动。
 
 ## 结构
@@ -77,7 +74,7 @@ npm run bridge:uninstall
 
 ## Melete 的其他版本与区别
 
-四个版本看的是同一套四面镜子（你的用法、AI 的表现、社会互动、自我观察），也共同遵守本地优先、不打分、不设服务器、自我观察不进分享的底线。主要区别在**装在哪、能看谁的记录、界面简还是全**：
+四个版本看的是同一套四面镜子（你的用法、AI 的表现、社会互动、自我观察），自我观察默认不进入分享。主要区别在**装在哪、能看谁的记录、界面简还是全**：
 
 | 版本 | 怎么用 | 能看哪些记录 | 界面与特色 | 最适合谁 |
 |---|---|---|---|---|
@@ -88,7 +85,7 @@ npm run bridge:uninstall
 
 ## Compare Melete versions
 
-All four versions use the same four-mirror review framework (how you use AI, how AI performed, social interaction, and private self-observation) and share the same core boundaries: local-first, no scores or rankings, no server, and self-observation never leaves your device or enters exports. They mainly differ in **where they run, which histories they read, and how rich the interface is**:
+All four versions use the same four-mirror review framework (how you use AI, how AI performed, social interaction, and private self-observation), with self-observation excluded from exports by default. They mainly differ in **where they run, which histories they read, and how rich the interface is**:
 
 | Version | How to use it | What history it reads | Interface & highlights | Best for |
 |---|---|---|---|---|
@@ -99,7 +96,7 @@ All four versions use the same four-mirror review framework (how you use AI, how
 
 ## Comparativa de versiones de Melete
 
-Las cuatro versiones comparten el mismo marco de cuatro espejos (cómo usas la IA, cómo se comportó la IA, interacción social y observación personal privada) y las mismas garantías: prioridad local, sin puntuaciones ni clasificaciones, sin servidor propio y sin incluir tu observación personal en las exportaciones. Se diferencian sobre todo en **dónde se instalan, qué historiales leen y lo completa que es su interfaz**:
+Las cuatro versiones comparten el mismo marco de cuatro espejos (cómo usas la IA, cómo se comportó la IA, interacción social y observación personal privada), y la observación personal queda fuera de las exportaciones por defecto. Se diferencian sobre todo en **dónde se instalan, qué historiales leen y lo completa que es su interfaz**:
 
 | Versión | Cómo se usa | Qué historiales lee | Interfaz y puntos clave | Ideal para |
 |---|---|---|---|---|

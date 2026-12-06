@@ -58,7 +58,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
       noMirrorsInDomain: '这一期里，这个方向没有展开具体镜子。',
       noteToAi: '给 AI 的偏好备忘',
       selfSealedTitle: '写给你自己的信',
-      selfSealedBody: '这一域默认收起并封存。好坏由你定义，也不进入任何分享。',
+      selfSealedBody: '这一域默认收起并封存，不进入任何分享。',
       selfOpenBtn: '打开这封信',
       selfNoLetter: '这一期报告未附带可展开的信件正文。',
       selfHealthNotice: '提示：涉及情绪或健康的猜测仅作回看参照，AI 的判断并不准确，请以医生的诊断为准。',

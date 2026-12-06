@@ -6,7 +6,7 @@
 
 ## Melete 是什么
 
-Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一声“复盘”，它会回看你这段时间和 AI 的对话，写出一份“你的 Melete”复盘：四域协同照见，用双层专家视角看清现实与代价，好坏与取舍由你自己判断。
+Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一声“复盘”，它会回看你这段时间和 AI 的对话，写出一份“你的 Melete”复盘：四域协同照见，用双层专家视角看清现实与代价。
 
 ## 能用来做什么
 
@@ -34,20 +34,20 @@ Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一
 
 **环境要求**：复盘本身不需要任何依赖。生成长图需要 Node.js 22 以上，以及电脑上已经装好的 Chrome、Edge 或 Chromium；没有的话会退回到 HTML。
 
-## 理念与边界
+## 数据与边界
 
-- **本地优先、零服务器**：Melete 不运营服务器，不收集数据，不联网；报告默认保存到 `~/.melete/skill/reviews/`（沙箱受限时退回 `./melete-output/`），不覆盖或污染工作区代码。
-- **照见与可核对**：不做数字打分、等级或排名；每个结论都有具体对话出处与两种可能读法。
-- **AI 也在镜子里**：不只照人，也照 AI 的交付、诚实、分寸、立场与长期牵引；多 Agent 时并排归属、不排名。
-- **随时可退出**：说一声“删掉”，即删除本次 Melete 生成的全部本地文件。
+- **本机保存**：只在当前对话内读取你同意纳入的记录；报告默认保存到 `~/.melete/skill/reviews/`（沙箱受限时退回 `./melete-output/`），不写入源码工作区。
+- **可核对**：每个结论附具体对话出处与两种可能读法。
+- **双向对照**：不只看你的做法，也看 AI 的交付、诚实、分寸、立场与长期牵引；多 Agent 时按来源并排归属。
+- **随时可删**：说一声“删掉”，即删除本次 Melete 生成的全部本地文件。
 
 ## 结构
 
 ```
 SKILL.md                入口：流程与决策
 references/
-  principles.md         必守原则
-  lens/                 照见图谱 0.5.0：怎么看（CC BY 4.0）
+  principles.md         复盘操作细则
+  lens/                 照见图谱 0.5.2：怎么看（CC BY 4.0）
   report-template.md    双层专家文风、四域结构与专属建议规范
   range.md              回看范围
   triggers.md           什么时候该用 Melete
@@ -59,7 +59,7 @@ scripts/                生成长图、红线检查、读取 DSH 记录（含 AI
 
 ## Melete 的其他版本与区别
 
-四个版本看的是同一套四面镜子（你的用法、AI 的表现、社会互动、自我观察），也共同遵守本地优先、不打分、不设服务器、自我观察不进分享的底线。主要区别在**装在哪、能看谁的记录、界面简还是全**：
+四个版本看的是同一套四面镜子（你的用法、AI 的表现、社会互动、自我观察），自我观察默认不进入分享。主要区别在**装在哪、能看谁的记录、界面简还是全**：
 
 | 版本 | 怎么用 | 能看哪些记录 | 界面与特色 | 最适合谁 |
 |---|---|---|---|---|
@@ -84,11 +84,11 @@ Say “复盘” (debrief) to your AI, and Melete reads your past conversations 
 
 When you want to share, a second pass works strictly from the public three domains (never raw chat logs or Self-observation) to add optional highlights and render a local long image or self-contained HTML.
 
-Code under Apache-2.0; the Lens (`0.5.0`) and written spec under CC BY 4.0.
+Code under Apache-2.0; the Lens (`0.5.2`) and written spec under CC BY 4.0.
 
 ## Compare Melete versions
 
-All four versions use the same four-mirror review framework (how you use AI, how AI performed, social interaction, and private self-observation) and share the same core boundaries: local-first, no scores or rankings, no server, and self-observation never leaves your device or enters exports. They mainly differ in **where they run, which histories they read, and how rich the interface is**:
+All four versions use the same four-mirror review framework (how you use AI, how AI performed, social interaction, and private self-observation), with self-observation excluded from exports by default. They mainly differ in **where they run, which histories they read, and how rich the interface is**:
 
 | Version | How to use it | What history it reads | Interface & highlights | Best for |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ All four versions use the same four-mirror review framework (how you use AI, how
 
 ## Comparativa de versiones de Melete
 
-Las cuatro versiones comparten el mismo marco de cuatro espejos (cómo usas la IA, cómo se comportó la IA, interacción social y observación personal privada) y las mismas garantías: prioridad local, sin puntuaciones ni clasificaciones, sin servidor propio y sin incluir tu observación personal en las exportaciones. Se diferencian sobre todo en **dónde se instalan, qué historiales leen y lo completa que es su interfaz**:
+Las cuatro versiones comparten el mismo marco de cuatro espejos (cómo usas la IA, cómo se comportó la IA, interacción social y observación personal privada), y la observación personal queda fuera de las exportaciones por defecto. Se diferencian sobre todo en **dónde se instalan, qué historiales leen y lo completa que es su interfaz**:
 
 | Versión | Cómo se usa | Qué historiales lee | Interfaz y puntos clave | Ideal para |
 |---|---|---|---|---|
