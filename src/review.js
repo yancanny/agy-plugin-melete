@@ -177,7 +177,6 @@ function cleanPrivacyText(s) {
     .replace(/\b[0-9a-fA-F]{6,}\b/g, '')
     .replace(/#\d+\b/g, '')
     .replace(/(?:[A-Za-z]:)?[\/\\~](?:[^\s\/\\:*?"<>|\r\n]+[\/\\])+[^\s\/\\:*?"<>|\r\n]*/g, '')
-    .replace(/[“「]?([A-Za-z0-9_\u4e00-\u9fa5]{2,12}(?:计划|工程|项目|工作区|研究中心))[”」]?/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 }

@@ -416,3 +416,110 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('mounts cleanly when customizations is nested inside a horizontal plugin row', () => {
+  const env = createSyntheticEnv({ lang: 'zh' })
+  const dom = buildSyntheticDesktopDom(env, { lang: 'zh' })
+  const nav = dom.customBtn.parentElement
+  dom.customBtn.remove()
+
+  const row = env.doc.createElement('div')
+  row.className = 'flex items-center group/plugin-row'
+  dom.customBtn.className = 'flex flex-1 items-center gap-2 px-2 py-1'
+  const powertools = env.doc.createElement('a')
+  powertools.setAttribute('href', '/powertools')
+  powertools.textContent = 'Powertools'
+  row.appendChild(dom.customBtn)
+  row.appendChild(powertools)
+  nav.appendChild(row)
+
+  const adapter = installMeleteAdapter(env.win, env.doc, {})
+  try {
+    const entry = env.doc.getElementById('melete-agy-sidebar-entry')
+    assert.ok(entry)
+    assert.equal(entry.parentElement, nav)
+    assert.equal(row.nextSibling, entry)
+    assert.equal(entry.textContent, '复盘')
+    assert.equal(entry.className.includes('flex-1'), false)
+    assert.ok(entry.className.includes('items-center'))
+  } finally {
+    adapter.teardown()
+  }
+})
+
+test('mounts after horizontal plugin row when sidebar-navigation-items marker is absent', () => {
+  const env = createSyntheticEnv({ lang: 'zh' })
+  const dom = buildSyntheticDesktopDom(env, { lang: 'zh' })
+  const nav = dom.customBtn.parentElement
+  nav.removeAttribute('data-testid')
+  dom.customBtn.remove()
+
+  const row = env.doc.createElement('div')
+  row.className = 'flex items-center group/plugin-row'
+  dom.customBtn.className = 'flex items-center gap-2 px-2 py-1'
+  row.appendChild(dom.customBtn)
+  dom.sidebar.insertBefore(row, nav.nextSibling)
+
+  const adapter = installMeleteAdapter(env.win, env.doc, {})
+  try {
+    const entry = env.doc.getElementById('melete-agy-sidebar-entry')
+    assert.ok(entry)
+    assert.equal(entry.parentElement, dom.sidebar)
+    assert.equal(row.nextSibling, entry)
+    assert.equal(entry.textContent, '复盘')
+  } finally {
+    adapter.teardown()
+  }
+})
+
+test('falls back to automations anchor when customizations link is missing', () => {
+  const env = createSyntheticEnv({ lang: 'en' })
+  const dom = buildSyntheticDesktopDom(env, { lang: 'en' })
+  const nav = dom.customBtn.parentElement
+  dom.customBtn.remove()
+
+  const auto = env.doc.createElement('a')
+  auto.setAttribute('href', '/automations')
+  auto.className = 'flex items-center gap-2 px-2 py-1'
+  auto.textContent = 'Automations'
+  nav.appendChild(auto)
+
+  const adapter = installMeleteAdapter(env.win, env.doc, {})
+  try {
+    const entry = env.doc.getElementById('melete-agy-sidebar-entry')
+    assert.ok(entry)
+    assert.equal(entry.parentElement, nav)
+    assert.equal(entry.textContent, 'Review')
+    assert.ok(entry.className.includes('px-2'))
+  } finally {
+    adapter.teardown()
+  }
+})
+
+test('detects Powertools language and marks Melete UI with translate="no"', async () => {
+  const env = createSyntheticEnv({ lang: 'en' })
+  const dom = buildSyntheticDesktopDom(env, { lang: 'en' })
+  dom.customBtn.textContent = 'Customizations'
+  env.win.__agyLocalization = { language: 'zh-CN' }
+
+  const adapter = installMeleteAdapter(env.win, env.doc, {})
+  try {
+    const entry = env.doc.getElementById('melete-agy-sidebar-entry')
+    assert.ok(entry)
+    assert.equal(entry.textContent, '复盘')
+    assert.equal(entry.getAttribute('translate'), 'no')
+
+    await adapter.openPanel()
+    const panel = env.doc.getElementById('melete-agy-panel')
+    assert.ok(panel)
+    assert.equal(panel.getAttribute('translate'), 'no')
+
+    env.win.__agyLocalization = { language: 'en' }
+    dom.customBtn.textContent = 'Customizations '
+    await waitFor(() => entry.textContent === 'Review')
+    assert.equal(entry.textContent, 'Review')
+    assert.equal(entry.getAttribute('translate'), 'no')
+  } finally {
+    adapter.teardown()
+  }
+})

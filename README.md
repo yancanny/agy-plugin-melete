@@ -21,15 +21,18 @@ Melete 是一个本地运行、跨 AI 工具的协作复盘插件。运行于 **
 
 ## 为什么需要本地适配层
 
-已核对官方 Antigravity 扩展能力（`plugin.json`、MCP Apps `global`/`aux_pane` 入口与 Sidecar）：
+已实测核对官方 Antigravity 扩展能力（`plugin.json`、MCP Apps `global`/`aux_pane` 入口与 Sidecar，最近实测日期：2026-12-07）：
 
-- 官方 `global` 入口统一归属在「Plugins」分组下，且在独立隔离 iframe 中运行，不具备会话能力，无法直接填入原生 `/melete` 草稿。
-- 因此本仓库提供了一个**薄、可逆、仅附加（attach-only）的本地伴随适配层**，无需修改 `Antigravity.app` 或 `Antigravity-Hans` 本体：
+- 官方左侧栏 `global` 全页入口跑在隔离 iframe 中，`hostCapabilities` 仅开放 `{ openLinks, serverTools }`、不提供对话能力（`ui/message`）；同时 Antigravity 不会把 `ANTIGRAVITY_LS_ADDRESS` 与 `ANTIGRAVITY_CSRF_TOKEN` 注入插件的 MCP Server 子进程，导致用户在左侧全页入口点击「开始复盘」无法直接拉起云端复盘会话，只能被迫跳转其它侧栏或手动 `/melete`，一键体验中断。
+- 因此本仓库现阶段继续与 `agy-powertools` 保持同一路线，提供**薄、可逆、仅附加（attach-only）的本地伴随适配层**，无需修改 `Antigravity.app` 或 `Antigravity-Hans` 本体，等后续官方 MCP App 开放从 `global` 视图创建/触发无项目复盘会话后即可无缝迁移：
   - **固定入口**：复盘按钮在原生侧栏导航区挂载一次，和 Powertools 等扩展并列。
   - **应用内复盘面板**：复用 DSH 的主页、众声、进度、复盘记录、你的新世界、主题与多语言设置。Antigravity 负责启动、记录来源、报告读取和本机保存。
   - **出处与导出**：可以展开已保存报告的出处，读取该引用附近、所选日期内的脱敏片段。明信片可编辑预览并保存 PNG 或 HTML，报告也可独立导出为 HTML。导出在本机完成。
   - **开始复盘**：默认按年度，1–2 月选上一年，3 月起选当年。按面板里的范围和可选意图运行，完成后自动打开本机报告，同时保存 JSON 和 Markdown。
   - **语言**：侧栏按钮跟随 Antigravity。面板的「设置 → 语言设置」默认跟随 Antigravity，可独立固定为简体中文或 English。
+
+
+后续重新评估官方方案时，跟踪 `global` 新建会话能力、MCP `sampling/createMessage`，以及授权插件可用的受控会话 API。
 
 ## 本地启用与卸载（可逆）
 

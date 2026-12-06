@@ -3,7 +3,7 @@
 // 只取用户亲手写的话（source.kind = user），不取系统、Skill 目录或插件注入的内容；
 // 邮箱、电话、密钥一类的敏感字符串在本地替换脱敏。
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { constants, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
@@ -15,24 +15,48 @@ export function sessionsRoot() {
 }
 
 function decode(buf, compressed) {
-  if (!compressed) return buf.toString('utf8')
-  // 多段 zstd 帧首尾相接：按帧头 28 B5 2F FD 切开，逐段解压
-  const magic = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
-  const starts = []
-  for (let i = buf.indexOf(magic); i !== -1; i = buf.indexOf(magic, i + 1)) starts.push(i)
-  const parts = []
-  let pending = null
-  for (let k = 0; k < starts.length; k++) {
-    const chunk = buf.subarray(starts[k], k + 1 < starts.length ? starts[k + 1] : buf.length)
-    const tryBuf = pending ? Buffer.concat([pending, chunk]) : chunk
-    try {
-      parts.push(zstdDecompressSync(tryBuf).toString('utf8'))
-      pending = null
-    } catch {
-      pending = tryBuf
+  if (!compressed) return buf.toString('utf8');
+  // DSH writes concatenated zstd frames. Do not silently accept partial frames.
+  let pos = 0, total = 0, frames = 0;
+  const chunks = [];
+  const need = count => { if (count < 0 || pos + count > buf.length) throw new Error('history-unreadable'); };
+  while (pos < buf.length) {
+    const start = pos;
+    need(5);
+    if (buf.readUInt32LE(pos) !== 0xfd2fb528) throw new Error('history-unreadable');
+    pos += 4;
+    const descriptor = buf[pos++];
+    if (descriptor & 0x18) throw new Error('history-unreadable');
+    const single = !!(descriptor & 0x20), checksum = !!(descriptor & 0x04);
+    const dictBytes = [0, 1, 2, 4][descriptor & 3];
+    const sizeFlag = descriptor >>> 6;
+    const sizeBytes = sizeFlag === 0 ? (single ? 1 : 0) : [0, 2, 4, 8][sizeFlag];
+    const headerBytes = (single ? 0 : 1) + dictBytes + sizeBytes;
+    need(headerBytes);
+    pos += headerBytes;
+    let last = false;
+    while (!last) {
+      need(3);
+      const block = buf.readUIntLE(pos, 3);
+      pos += 3;
+      last = !!(block & 1);
+      const kind = (block >>> 1) & 3, size = block >>> 3;
+      if (kind === 3 || size > 131072) throw new Error('history-unreadable');
+      const bytes = kind === 1 ? 1 : size;
+      need(bytes);
+      pos += bytes;
     }
+    if (checksum) { need(4); pos += 4; }
+    const remaining = 128 * 1024 * 1024 - total;
+    if (remaining <= 0) throw new Error('history-too-large');
+    const decoded = zstdDecompressSync(buf.subarray(start, pos), { maxOutputLength: remaining });
+    if (decoded.length > remaining) throw new Error('history-too-large');
+    chunks.push(decoded);
+    total += decoded.length;
+    frames++;
   }
-  return parts.join('')
+  if (!frames) throw new Error('history-unreadable');
+  return Buffer.concat(chunks, total).toString('utf8');
 }
 
 function textOf(content) {
@@ -55,34 +79,51 @@ export function redact(s) {
 
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}……` : s)
 
+function directoryEntries(dir) {
+  try {
+    if (!lstatSync(dir).isDirectory() || /(?:^|[\/])private(?:[\/]|$)/i.test(realpathSync(dir).replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) return []
+    return readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return []
+  }
+}
+
 export function findLogs(since) {
   const root = sessionsRoot()
   const out = []
-  if (!existsSync(root)) return out
-  for (const proj of readdirSync(root)) {
-    const p = join(root, proj)
-    if (!statSync(p).isDirectory()) continue
-    for (const sess of readdirSync(p)) {
-      const s = join(p, sess)
-      if (!statSync(s).isDirectory()) continue
+  for (const proj of directoryEntries(root)) {
+    if (!proj.isDirectory()) continue
+    const p = join(root, proj.name)
+    for (const sess of directoryEntries(p)) {
+      if (!sess.isDirectory()) continue
+      const dir = join(p, sess.name)
       let best = null
-      for (const f of readdirSync(s)) {
-        const m = /^session(?:\.v(\d+))?\.jsonl(\.zstd)?$/.exec(f)
-        if (!m) continue
-        const v = m[1] ? Number(m[1]) : 0
-        if (!best || v > best.version) best = { file: join(s, f), version: v }
+      for (const f of directoryEntries(dir)) {
+        const m = /^session(?:\.v(\d+))?\.jsonl(\.zstd)?$/.exec(f.name)
+        if (!m || !f.isFile()) continue
+        const version = Number(m[1] || 0)
+        const file = join(dir, f.name)
+        try {
+          const info = lstatSync(file)
+          if (info.isFile() && info.mtimeMs >= since && (!best || version > best.version)) best = { file, version }
+        } catch {}
       }
-      if (best && statSync(best.file).mtimeMs >= since) out.push(best)
+      if (best) out.push(best)
     }
   }
   return out
 }
 
-export function readSession(file, skipped) {
+export function readSession(file, skipped = {}, range = null) {
   const bump = key => { skipped[key] = (skipped[key] ?? 0) + 1 }
   let text
   try {
-    text = decode(readFileSync(file), file.endsWith('.zstd'))
+    const info = lstatSync(file)
+    if (!info.isFile() || info.size > 64 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realpathSync(file).replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) {
+      bump('outside-or-too-large')
+      return null
+    }
+    text = decode(readFileSync(file, { flag: constants.O_RDONLY | constants.O_NOFOLLOW }), file.endsWith('.zstd'))
   } catch {
     bump('unreadable')
     return null
@@ -97,18 +138,27 @@ export function readSession(file, skipped) {
   }
   if (header?.type !== 'session') { bump('no-header'); return null }
   if (!KNOWN_VERSIONS.has(header.version)) { bump(`unknown-version-${header.version}`); return null }
+  const headerTime = typeof header.createdAt === 'number' ? header.createdAt : Date.parse(header.createdAt)
+  const inRange = time => !range || time >= range.since && time <= range.until
+  const start = inRange(headerTime) ? headerTime || 0 : 0
   const s = {
-    id: String(header.id), project: basename(String(header.cwd ?? '')) || '?', created: Number(header.createdAt) || 0,
-    version: header.version, user: [], ai: [], tools: {}, toolErrors: 0, sources: 0, aborts: 0, turns: 0,
+    id: String(header.id), project: basename(String(header.cwd ?? '')) || '?', created: start,
+    ended: start,
+    version: header.version, user: [], userTimestamps: [], ai: [], tools: Object.create(null), toolErrors: 0, sources: 0, aborts: 0, turns: 0,
     models: new Set(), approval: new Set(), sandbox: new Set(), deliverables: 0, changes: 0, subagents: 0,
     depth: Number(header.delegationDepth) || 0, available: new Map(), plugins: new Set(), skills: new Set(),
-    toolErrorsBy: {}, callNames: new Map(), failures: [],
+    toolErrorsBy: Object.create(null), callNames: new Map(), failures: [],
   }
   for (let i = 1; i < lines.length; i++) {
     let o
     try { o = JSON.parse(lines[i]) } catch { continue }
     const d = o.data ?? {}
     const seq = Number(o.seq) || i
+    const evTime = typeof o.time === 'number' ? o.time : (typeof o.time === 'string' ? Date.parse(o.time) : 0)
+    const time = Number.isFinite(evTime) && evTime > 0 ? evTime : headerTime
+    if (!inRange(time)) continue
+    if (time > 0 && (!s.created || time < s.created)) s.created = time
+    if (time > s.ended) s.ended = time
     const pluginEvent = /^plugin:([^/]+)\//.exec(String(o.type))
     if (pluginEvent) s.plugins.add(pluginEvent[1])
     switch (o.type) {
@@ -116,12 +166,15 @@ export function readSession(file, skipped) {
         if (d.source?.kind === 'plugin' && typeof d.source.plugin === 'string') s.plugins.add(d.source.plugin)
         if (d.source?.kind === 'user' || (!d.source && d.role === 'user')) {
           const txt = redact(textOf(d.content))
-          if (txt) s.user.push({ seq, text: txt })
+          if (txt) {
+            s.user.push({ seq, text: txt, ...(Number.isFinite(evTime) && evTime > 0 ? { time: evTime } : {}) })
+            if (Number.isFinite(evTime) && evTime > 0) s.userTimestamps.push(evTime)
+          }
         }
         break
       case 'assistant/message': {
         const txt = redact(textOf(d.message?.content))
-        if (txt) s.ai.push({ seq, text: txt })
+        if (txt) s.ai.push({ seq, text: txt, time })
         break
       }
       case 'tool/call':
@@ -166,7 +219,23 @@ export function readSession(file, skipped) {
       case 'subagent/descriptor': s.subagents++; break
     }
   }
-  return s
+  return range && !s.created ? null : s
+}
+
+export function readDshRange(since, until, skipped) {
+  const all = []
+  const inRange = []
+  for (const { file } of findLogs(0)) {
+    const session = readSession(file, skipped)
+    if (!session) continue
+    all.push(session)
+    if (session.created > until || session.ended < since) continue
+    const scoped = session.created < since || session.ended > until
+      ? readSession(file, skipped, { since, until })
+      : session
+    if (scoped) inRange.push(scoped)
+  }
+  return { all, inRange }
 }
 
 const fmtTime = ms => {
@@ -179,16 +248,39 @@ const fmtTime = ms => {
 // ---------- 工具与环境：按"做法"归类，环境从日志里的工具清单推断 ----------
 // 做法对照表：左边是做法的编号，右边是属于它的工具名。没列进来的工具一律算"未归类"，不猜。
 export const CAPABILITIES = {
-  look: ['read', 'grep', 'glob', 'read_image', 'read_browser', 'job_output', 'job_list', 'list_agents', 'list_bots', 'list_models', 'team_task_list', 'team_task_get'],
-  change: ['write', 'edit'],
-  run: ['bash', 'job_kill', 'load_workspace_dependencies'],
-  verify: ['web_search', 'web_fetch'],
-  delegate: ['subagent', 'spawn_teammate', 'wait_agent', 'send_message', 'message_bot', 'create_bot', 'team_task_create', 'team_task_update'],
-  ask: ['ask_user', 'ask_user_question'],
-  plan: ['todo_write', 'create_goal', 'update_goal', 'get_goal'],
+  look: [
+    'read', 'read_file', 'Read', 'view_file', 'view_file_outline', 'view_code_item',
+    'grep', 'grep_search', 'Grep', 'glob', 'find_by_name', 'Glob', 'list_dir', 'LS',
+    'read_image', 'read_browser', 'job_output', 'job_list', 'list_agents', 'list_bots',
+    'list_models', 'team_task_list', 'team_task_get', 'list_resources', 'read_resource', 'search_files',
+  ],
+  change: [
+    'write', 'write_file', 'write_to_file', 'Write', 'edit', 'edit_file',
+    'replace_file_content', 'multi_replace_file_content', 'Edit', 'MultiEdit',
+    'apply_patch', 'NotebookEdit',
+  ],
+  run: [
+    'bash', 'Bash', 'run_command', 'shell', 'exec_command', 'write_stdin',
+    'shell_command', 'command_status', 'send_command_input', 'job_kill',
+    'manage_task', 'load_workspace_dependencies',
+  ],
+  verify: [
+    'web_search', 'search_web', 'WebSearch', 'web_fetch', 'read_url_content',
+    'WebFetch', 'browser_subagent',
+  ],
+  delegate: [
+    'subagent', 'invoke_subagent', 'define_subagent', 'manage_subagents',
+    'Task', 'Agent', 'spawn_teammate', 'spawn_agent', 'wait_agent', 'send_message',
+    'message_bot', 'create_bot', 'team_task_create', 'team_task_update', 'swarm', 'run_workflow',
+  ],
+  ask: ['ask_user', 'ask_user_question', 'AskUserQuestion', 'ask_question', 'request_user_input'],
+  plan: [
+    'todo_write', 'TodoWrite', 'update_plan', 'update_steps', 'update_focus',
+    'exit_plan_mode', 'create_goal', 'update_goal', 'get_goal', 'schedule',
+  ],
   memory: ['remember', 'recall', 'session_search'],
-  deliver: ['present'],
-  extend: ['skill', 'plugin_manager'],
+  deliver: ['present', 'notify_user'],
+  extend: ['skill', 'Skill', 'plugin_manager', 'call_mcp_tool', 'search_marketplace', 'list_plugin_accounts'],
 }
 export const CAPABILITY_LABELS = {
   look: '查看', change: '改动', run: '执行', verify: '求证', delegate: '分派', ask: '询问',
@@ -224,8 +316,8 @@ export function buildToolbox(all, inRange, since, until) {
     }
   }
   const caps = {}
-  const calls = {}
-  const errors = {}
+  const calls = Object.create(null)
+  const errors = Object.create(null)
   const plugins = new Set()
   const skills = new Set()
   const available = new Set()
@@ -233,7 +325,7 @@ export function buildToolbox(all, inRange, since, until) {
     const seen = new Set()
     for (const [name, n] of Object.entries(s.tools)) {
       const cap = capabilityOf(name)
-      const c = (caps[cap] ??= { calls: 0, sessions: 0, errors: 0, tools: {} })
+      const c = (caps[cap] ??= { calls: 0, sessions: 0, errors: 0, tools: Object.create(null) })
       c.calls += n
       c.tools[name] = (c.tools[name] ?? 0) + n
       if (!seen.has(cap)) { c.sessions++; seen.add(cap) }
@@ -333,7 +425,7 @@ export function render(real, label, skipped, userClip, aiClip, perSession, note,
       : items
     for (const it of keep) {
       if (!it) { out.push(`- ……（中间略去 ${items.length - perSession} 条）`); continue }
-      out.push(`- ${it.who}（#${it.seq}）：${clip(it.text.replace(/\s+/g, ' '), it.who === '用户' ? userClip : aiClip)} · ${dayOf(s.created)} · ${redact(s.project)} · ${citationId(s.id)} #${it.seq}`)
+      out.push(`- ${it.who}（#${it.seq}）：${clip(it.text.replace(/\s+/g, ' '), it.who === '用户' ? userClip : aiClip)} · ${dayOf(it.time || s.created)} · ${redact(s.project)} · ${citationId(s.id)} #${it.seq}`)
     }
     out.push('')
   }
@@ -435,14 +527,13 @@ function buildDomainDigests(base, signals, maximum) {
 export function buildDigest({ since = 0, until = Date.now(), label = '', maxChars = 60000 } = {}) {
   const skipped = {}
   // 工具名册要看全部历史，所以这里读全部日志，再按范围筛
-  const all = findLogs(0).map(l => readSession(l.file, skipped)).filter(Boolean)
-  const sessions = all.filter(s => s.created >= since && s.created <= until)
+  const { all, inRange: sessions } = readDshRange(since, until, skipped)
   const toolbox = buildToolbox(all, sessions, since, until)
   const toolboxText = renderToolbox(toolbox).split('\n').map(line => line.slice(0, 220)).join('\n')
   const real = sessions.filter(s => s.user.length > 0).sort((a, b) => a.created - b.created)
   const auto = sessions.length - real.length
   const signals = summarizeAiSignals(real, Math.floor(maxChars * .28), (session, item, who, value) =>
-    `- ${who}：${value} · ${dayOf(session.created)} · ${redact(session.project)} · ${citationId(session.id)} #${item.seq}`, redact)
+    `- ${who}：${value} · ${dayOf(item.time || session.created)} · ${redact(session.project)} · ${citationId(session.id)} #${item.seq}`, redact)
   const baseBudget = maxChars - (signals.text ? signals.text.length + 2 : 0)
   const tiers = [[400, 300, 40], [250, 150, 30], [160, 100, 20], [100, 60, 12], [80, 40, 8]]
   let text = ''
@@ -471,48 +562,127 @@ export function buildDigest({ since = 0, until = Date.now(), label = '', maxChar
   const first = real.length ? new Date(real[0].created) : null
   const pad = n => String(n).padStart(2, '0')
 
-  // 本地无模型计算分享数据：十二时辰与统计指标
+  // 本地无模型计算分享数据：24 小时、12 个月、十二时辰与统计指标
   const rhythm = new Array(12).fill(0)
-  const allTools = {}
+  const hours_24 = new Array(24).fill(0)
+  const monthly_intensity = new Array(12).fill(0)
+  const activeDatesSet = new Set()
+  const projectsSet = new Set()
+  const allTools = Object.create(null)
   let totalToolCalls = 0
   let maxTurns = 0
   let totalAborts = 0
   let totalDeliverables = 0
   let totalChanges = 0
   const allModels = new Set()
+  let earliestMs = 0
+  let latestMs = 0
+  let lateAnchor = null
+  let maxTurnAnchor = null
 
   for (const s of sessions) {
-    if (s.created) {
-      const h = new Date(s.created).getHours()
-      const shichen = Math.floor(((h + 1) % 24) / 2)
-      rhythm[shichen]++
+    const pts = s.userTimestamps?.length ? s.userTimestamps : (s.created ? [s.created] : [])
+    for (const ts of pts) {
+      const d = new Date(ts)
+      if (!Number.isFinite(d.getTime())) continue
+      const h = d.getHours()
+      hours_24[h]++
+      monthly_intensity[d.getMonth()]++
+      rhythm[Math.floor(((h + 1) % 24) / 2)]++
+      activeDatesSet.add(dayOf(ts))
+      if (!earliestMs || ts < earliestMs) earliestMs = ts
+      if (!latestMs || ts > latestMs) latestMs = ts
     }
-    if ((s.turns || 0) > maxTurns) maxTurns = s.turns
+    const turns = s.turns || s.user.length || 0
+    if (turns > maxTurns) maxTurns = turns
     totalAborts += (s.aborts || 0)
     totalDeliverables += (s.deliverables || 0)
     totalChanges += (s.changes || 0)
     if (s.models) s.models.forEach(m => allModels.add(m))
+    const proj = String(s.project || '').trim()
+    if (proj && !['?', '未知项目', '未命名项目'].includes(proj)) projectsSet.add(proj)
     if (s.tools) {
       Object.entries(s.tools).forEach(([k, v]) => {
         allTools[k] = (allTools[k] || 0) + v
         totalToolCalls += v
       })
     }
+    if (s.user.length > 0) {
+      const anchorTs = s.ended || (pts.length ? Math.max(...pts) : s.created)
+      if (anchorTs > 0) {
+        const ah = new Date(anchorTs).getHours()
+        if (ah >= 0 && ah < 5 && (!lateAnchor || anchorTs > lateAnchor.ts)) {
+          lateAnchor = { ts: anchorTs, time: fmtTime(anchorTs), turns, sessionId: s.id }
+        }
+        if (!maxTurnAnchor || turns > maxTurnAnchor.turns || (turns === maxTurnAnchor.turns && anchorTs > maxTurnAnchor.ts)) {
+          maxTurnAnchor = { ts: anchorTs, time: fmtTime(anchorTs), turns, sessionId: s.id }
+        }
+      }
+    }
   }
   const topTools = Object.entries(allTools).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k)
+  const capOrder = ['look', 'change', 'run', 'verify', 'delegate', 'ask', 'plan', 'memory', 'deliver', 'extend', 'unknown']
+  const totalCapCalls = capOrder.reduce((sum, cap) => sum + (toolbox.caps[cap]?.calls || 0), 0)
+  const topCapabilities = capOrder.map(cap => {
+    const calls = toolbox.caps[cap]?.calls || 0
+    return {
+      id: cap,
+      label: CAPABILITY_LABELS[cap] || cap,
+      calls,
+      share_pct: totalCapCalls > 0 ? Math.round((calls / totalCapCalls) * 100) : 0,
+    }
+  }).filter(x => x.calls > 0).sort((a, b) => b.calls - a.calls).slice(0, 3)
+
+  const activeDates = [...activeDatesSet].sort()
+  let longestStreak = activeDates.length ? 1 : 0
+  let curStreak = 1
+  for (let i = 1; i < activeDates.length; i++) {
+    const diff = Math.round((Date.parse(activeDates[i] + 'T00:00:00Z') - Date.parse(activeDates[i - 1] + 'T00:00:00Z')) / 86400_000)
+    if (diff === 1) { curStreak++; if (curStreak > longestStreak) longestStreak = curStreak }
+    else curStreak = 1
+  }
+  let peak_window = ''
+  if (hours_24.some(v => v > 0)) {
+    let bestH = 0, bestSum = -1
+    for (let h = 0; h < 24; h++) {
+      const sum = hours_24[h] + hours_24[(h + 1) % 24]
+      if (sum > bestSum) { bestSum = sum; bestH = h }
+    }
+    peak_window = `${pad(bestH)}:00 – ${pad((bestH + 2) % 24)}:00`
+  }
+  const chosenAnchor = lateAnchor || maxTurnAnchor
+  const anchor_moment = chosenAnchor ? { time: chosenAnchor.time, turns: chosenAnchor.turns, sessionId: chosenAnchor.sessionId } : null
+  const startBound = since > 0 ? since : earliestMs
+  const endBound = until > 0 ? until : latestMs
+  const daysSpan = startBound > 0 && endBound >= startBound
+    ? Math.max(1, Math.round((Date.parse(dayOf(endBound) + 'T00:00:00Z') - Date.parse(dayOf(startBound) + 'T00:00:00Z')) / 86400_000) + 1)
+    : activeDates.length
+
+  const rhythmDetail = {
+    hours_24,
+    monthly_intensity,
+    shichen_12: rhythm,
+    peak_window,
+    anchor_moment,
+  }
 
   const shareStats = {
     sessions: sessions.length,
     withUserInput: real.length,
     userMessages: real.reduce((n, x) => n + x.user.length, 0),
     toolCalls: totalToolCalls,
+    activeDays: activeDates.length,
+    longestStreak,
+    daysSpan,
     topTools,
+    topCapabilities,
     modelsCount: allModels.size || 1,
     models: [...allModels],
     deliverables: totalDeliverables,
     changes: totalChanges,
     maxTurns,
     aborts: totalAborts,
+    projects: [...projectsSet].sort(),
   }
 
   return {
@@ -523,6 +693,7 @@ export function buildDigest({ since = 0, until = Date.now(), label = '', maxChar
       shareStats,
       toolbox,
       rhythm,
+      rhythmDetail,
     },
   }
 }

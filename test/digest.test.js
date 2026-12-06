@@ -183,6 +183,43 @@ test('evidence uses each turn’s local date and keeps replies within that turn'
     assert.equal(stats.latest, '2026-11-30')
     assert.equal(stats.shareStats.daysCount, 2)
     assert.equal(stats.shareStats.modelsCount, 2)
+    assert.equal(stats.rhythmDetail.hours_24.length, 24)
+    assert.equal(stats.rhythmDetail.monthly_intensity.length, 12)
+    assert.equal(stats.rhythmDetail.shichen_12.length, 12)
+    assert.equal(stats.shareStats.activeDays, 2)
+    assert.equal(stats.shareStats.longestStreak, 2)
+    assert.ok(stats.rhythmDetail.peak_window)
+  } finally {
+    if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
+    else process.env.ANTIGRAVITY_HOME = previous
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('local digest classifies Antigravity tools into capability buckets and records unknown tools', () => {
+  const root = mkdtempSync(join(tmpdir(), 'melete-agy-toolbox-'))
+  const previous = process.env.ANTIGRAVITY_HOME
+  process.env.ANTIGRAVITY_HOME = root
+  try {
+    const dir = join(root, 'brain', 'fedcba98-abcd-4abc-abcd-123456789abc')
+    mkdirSync(dir, { recursive: true })
+    const rows = [
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-11-30T21:10:00Z', content: '<USER_REQUEST>检查并运行测试</USER_REQUEST>' },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-11-30T21:10:05Z', tool_calls: [{ name: 'read_file' }, { name: 'edit_file' }, { name: 'run_command' }, { name: 'custom_probe_tool' }] },
+      { step_index: 2, source: 'MODEL', type: 'TOOL_RESULT', status: 'ERROR', error: 'boom', tool_name: 'run_command', created_at: '2026-11-30T21:10:06Z' },
+      { step_index: 3, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-11-30T21:10:12Z', content: '已修复并重新运行测试。' },
+    ]
+    writeFileSync(join(dir, 'transcript.jsonl'), rows.map(r => JSON.stringify(r)).join('\n'))
+    const { text, stats } = buildDigest({ cloud: false })
+    assert.equal(stats.toolbox.caps.look.calls, 1)
+    assert.equal(stats.toolbox.caps.change.calls, 1)
+    assert.equal(stats.toolbox.caps.run.calls, 1)
+    assert.equal(stats.toolbox.caps.run.errors, 1)
+    assert.equal(stats.toolbox.unknown[0].name, 'custom_probe_tool')
+    assert.match(text, /查看：1 次/)
+    assert.match(text, /改动：1 次/)
+    assert.match(text, /执行：1 次/)
+    assert.match(text, /未归类：custom_probe_tool×1/)
   } finally {
     if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
     else process.env.ANTIGRAVITY_HOME = previous

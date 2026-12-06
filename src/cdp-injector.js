@@ -45,6 +45,8 @@ function assertLoopbackWsUrl(wsUrl) {
   return u.toString()
 }
 
+const HUB_PATH_RE = /^\/(?:c\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}|powertools|customizations|automations)(?:\/|$)/i
+
 export function isDesktopRendererTarget(target) {
   if (!target || target.type !== 'page') return false
   if (typeof target.url !== 'string' || !target.url) return false
@@ -55,14 +57,14 @@ export function isDesktopRendererTarget(target) {
   } catch {
     return false
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password) return false
   if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') return false
 
   const title = String(target.title || '').toLowerCase()
-  if (!title.includes('antigravity')) return false
   const path = u.pathname.toLowerCase()
   if (title.includes('swarm') || title.includes('devtools')) return false
   if (path.includes('devtools') || path.includes('sidecar') || path.includes('swarm')) return false
+  if (!title.includes('antigravity') && !HUB_PATH_RE.test(u.pathname)) return false
 
   return true
 }

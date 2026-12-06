@@ -26,6 +26,8 @@ function escapeHtml(s) {
 
 const array = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : []
 
+const IGNORED_PROJECTS = new Set(['', '?', '未知项目', '未命名项目', 'unknown'])
+
 function collectProjects(review, cards) {
   const projs = new Set()
   if (!review) return projs
@@ -33,16 +35,19 @@ function collectProjects(review, cards) {
   if (Array.isArray(review.meta?.projects)) {
     review.meta.projects.forEach(p => p && projs.add(String(p).trim()))
   }
+  if (Array.isArray(review.meta?.shareStats?.projects)) {
+    review.meta.shareStats.projects.forEach(p => p && projs.add(String(p).trim()))
+  }
   for (const m of cards) {
     for (const e of array(m.evidence)) {
       if (typeof e?.where === 'string') {
         const parts = e.where.split(/\s*·\s*/)
         if (parts.length >= 3) {
           const p = parts[1].trim()
-          if (p && p !== '未知项目') projs.add(p)
+          if (p && !IGNORED_PROJECTS.has(p)) projs.add(p)
         } else if (parts.length === 2) {
           const p = parts[0].trim()
-          if (p && !/^\d{4}-\d{2}-\d{2}$/.test(p) && p !== '未知项目') projs.add(p)
+          if (p && !/^\d{4}-\d{2}-\d{2}$/.test(p) && !IGNORED_PROJECTS.has(p)) projs.add(p)
         }
       }
     }
@@ -55,10 +60,35 @@ function collectProjects(review, cards) {
     const m = /范围[：:]\s*([^\s，,。]+?)(?:工作区|的|\s)/.exec(review.scope)
     if (m && m[1] && m[1].length >= 2 && m[1].length <= 25) projs.add(m[1].trim())
   }
-  return projs
+  return new Set([...projs].filter(p => p.length >= 2 && !IGNORED_PROJECTS.has(p)))
 }
 
-function sanitizeExportText(s, projects = null) {
+function replaceProjectsSmoothly(text, projects = [], lang = 'zh') {
+  if (typeof text !== 'string' || !text) return ''
+  const isCjkPlaceholder = /^(?:zh|ja)/i.test(String(lang || 'zh'))
+  const placeholder = isCjkPlaceholder ? '某项目' : 'a project'
+
+  const uniqueProjects = [...new Set(
+    [...(projects || [])].map(p => String(p || '').trim()).filter(p => p.length >= 2 && !IGNORED_PROJECTS.has(p) && p !== placeholder),
+  )].sort((a, b) => b.length - a.length)
+
+  const withKnownNames = uniqueProjects.length ? replaceKnownNames(text, uniqueProjects, placeholder) : text
+  return withKnownNames.replace(/([在和与及对把从到给])(?:(?![在和与及对把从到给的了里中])\p{Script=Han}){2,10}(?:项目|工程|计划|工作区|研究中心)(?=[中里内])/gu, (_, prefix) =>
+    prefix + placeholder)
+}
+
+function replaceKnownNames(text, uniqueProjects, placeholder) {
+  const names = uniqueProjects.map(name => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const left = /^[A-Za-z0-9_]/.test(name) ? '(?<![A-Za-z0-9_])' : ''
+    const right = /[A-Za-z0-9_]$/.test(name) ? '(?![A-Za-z0-9_])' : ''
+    return left + escaped + right
+  }).join('|')
+  const quoted = ['「」', '“”', '""'].map(([left, right]) => left + '(?:' + names + ')' + right)
+  return text.replace(new RegExp([...quoted, names].join('|'), 'gi'), placeholder)
+}
+
+function sanitizeExportText(s, projects = null, { hideProjects = false, lang = 'zh' } = {}) {
   if (typeof s !== 'string') return ''
   let out = s
     .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]+/gi, '')
@@ -71,21 +101,15 @@ function sanitizeExportText(s, projects = null) {
     .replace(/\b[0-9a-fA-F]{6,}\b/g, '')
     .replace(/#\d+\b/g, '')
     .replace(/(?:[A-Za-z]:)?[\/\\~](?:[^\s\/\\:*?"<>|\r\n]+[\/\\])+[^\s\/\\:*?"<>|\r\n]*/g, '')
-    .replace(/[“「]?([A-Za-z0-9_\u4e00-\u9fa5]{2,12}(?:计划|工程|项目|工作区|研究中心))[”」]?/g, '')
 
-  if (projects && typeof projects[Symbol.iterator] === 'function') {
-    for (const p of projects) {
-      if (typeof p === 'string' && p.trim().length >= 2) {
-        const escaped = p.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        out = out.replace(new RegExp(escaped, 'g'), '')
-      }
-    }
+  if (hideProjects) {
+    out = replaceProjectsSmoothly(out, projects, lang)
   }
 
   return out.replace(/\s+/g, ' ').trim()
 }
 
-export function exportReviewHtml(review) {
+export function exportReviewHtml(review, { hideProjects = false } = {}) {
   const meta = review.meta || {}
   const candidates = [
     ...array(review.mirrors), ...array(review.ai_side?.mirrors), ...array(review.society),
@@ -99,12 +123,12 @@ export function exportReviewHtml(review) {
   const projs = collectProjects(review, [...allMirrors, ...privateCards])
   const excerpts = new Set([...allMirrors, ...privateCards].flatMap(card => array(card.evidence).map(item => item.quote))
     .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
+  const lang = typeof meta.lang === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,8})?$/.test(meta.lang) ? meta.lang : 'zh'
   const clean = value => {
     if (typeof value !== 'string') return ''
     for (const quote of excerpts) value = value.replaceAll(quote, '')
-    return escapeHtml(sanitizeExportText(value, projs))
+    return escapeHtml(sanitizeExportText(value, projs, { hideProjects, lang }))
   }
-  const lang = typeof meta.lang === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,8})?$/.test(meta.lang) ? meta.lang : 'zh'
   const isZh = lang.startsWith('zh')
   const title = isZh ? 'Melete 复盘' : 'Melete Review'
   const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? escapeHtml(meta.range) : clean(meta.range)

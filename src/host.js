@@ -248,7 +248,7 @@ export async function createBridgeServer(options = {}) {
         const review = await store.readReview(input?.id)
         if (review?.format !== 'json') return sendJson(res, 404, { error: 'review-not-found' }, reflectedOrigin)
         const filename = `Melete-Review-${input.id}.html`
-        const saved = await store.saveShareFile({ filename, data: exportReviewHtml(review) })
+        const saved = await store.saveShareFile({ filename, data: exportReviewHtml(review, { hideProjects: Boolean(input?.hideProjects) }) })
         return sendJson(res, 200, { ok: true, filename, path: saved }, reflectedOrigin)
       }
       const { status, error, ticket } = await localReviews.start(input)

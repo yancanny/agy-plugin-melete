@@ -50,6 +50,34 @@ test('isDesktopRendererTarget accepts desktop page and skips splash/devtools/swa
     title: 'Remote',
     url: 'https://example.com/',
   }), false)
+
+  assert.equal(isDesktopRendererTarget({
+    id: 'A6',
+    type: 'page',
+    title: '会话标题',
+    url: 'https://127.0.0.1:58565/c/conv-123',
+  }), true)
+
+  assert.equal(isDesktopRendererTarget({
+    id: 'A7',
+    type: 'page',
+    title: 'Customizations',
+    url: 'https://127.0.0.1:58565/customizations',
+  }), true)
+
+  assert.equal(isDesktopRendererTarget({
+    id: 'A8',
+    type: 'page',
+    title: 'Customizations',
+    url: 'https://127.0.0.1:58565/other',
+  }), false)
+
+  assert.equal(isDesktopRendererTarget({
+    id: 'A9',
+    type: 'page',
+    title: 'Swarm',
+    url: 'https://127.0.0.1:58565/swarm',
+  }), false)
 })
 
 test('buildInjectionScript generates valid self-contained JS with loopback config', () => {

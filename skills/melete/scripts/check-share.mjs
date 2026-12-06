@@ -6,7 +6,7 @@
 //   node check-share.mjs <share.json | share.html>
 // 退出码：1 = 有 ERROR，不能交付；0 = 通过（可能有 WARNING）。
 
-import { readFileSync, realpathSync } from 'node:fs';
+import { constants, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const LIMITS = { year: { numbers: 3, mirrors: 3 }, short: { numbers: 2, mirrors: 2 } };
@@ -27,13 +27,30 @@ const PRIVATE = [
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i, '会话编号'],
 ];
 
+export function readShareFile(file) {
+  const info = lstatSync(file)
+  if (!info.isFile() || info.size > 8 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realpathSync(file).replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) {
+    throw new Error('请选择普通的分享文件')
+  }
+  return readFileSync(file, { encoding: 'utf8', flag: constants.O_RDONLY | constants.O_NOFOLLOW })
+}
+
+function decodeEntities(text) {
+  return text.replace(/&#(x[0-9a-f]+|[0-9]+);?/gi, (_, code) => {
+    const n = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code)
+    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ''
+  }).replace(/&(?:commat|period|colon|sol|bsol|Tab|NewLine);/g, entity => ({
+    '&commat;': '@', '&period;': '.', '&colon;': ':', '&sol;': '/', '&bsol;': '\\', '&Tab;': '\t', '&NewLine;': '\n',
+  })[entity])
+}
+
 function textOf(input, isHtml) {
   if (!isHtml) return input;
-  return input
+  return decodeEntities(input
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
 }
 
 export function checkShare(raw, { isHtml = false, data = null } = {}) {
@@ -42,10 +59,12 @@ export function checkShare(raw, { isHtml = false, data = null } = {}) {
 
   // 3. 静态安全与模板完整性
   if (isHtml) {
-    if (/<script[\s>]/i.test(raw)) errors.push('含有 <script>：分享文件里不能有脚本');
-    if (/<link[\s>]/i.test(raw) || /@import/i.test(raw)) errors.push('含有外部样式或字体');
-    if (/(src|href)\s*=\s*["']?\s*(https?:)?\/\//i.test(raw) || /url\(\s*["']?\s*(https?:)?\/\//i.test(raw)) {
-      errors.push('引用了外部资源（http/https）');
+    const markup = decodeEntities(raw.replace(/<!--[\s\S]*?-->/g, ''))
+    if (/<(?:script|link|iframe|frame|object|embed|base|form|input|audio|video|source|track|image|use|foreignobject)\b/i.test(markup) ||
+        /<[^>]+\s(?:on[a-z]+|src|srcset|href|xlink:href|ping|action|formaction|poster|data)\s*=/i.test(markup) ||
+        /<meta\b[^>]*http-equiv\s*=\s*["']?refresh/i.test(markup) ||
+        /@import\b|url\s*\(/i.test(markup)) {
+      errors.push('分享 HTML 只允许静态内联内容')
     }
     if (/\{\{[^}]+\}\}/.test(raw)) errors.push('还有没填的占位符 {{…}}');
   }
@@ -79,7 +98,7 @@ function main() {
     console.error('用法：node check-share.mjs <share.json | share.html>');
     process.exit(2);
   }
-  const raw = readFileSync(file, 'utf8');
+  const raw = readShareFile(file);
   let res;
   if (/\.json$/i.test(file)) {
     const data = JSON.parse(raw);
@@ -103,4 +122,9 @@ const isMain = () => {
     return false;
   }
 };
-if (isMain()) main();
+if (isMain()) {
+  try { main() } catch (error) {
+    console.error('ERROR  无法读取或解析分享文件')
+    process.exitCode = 1
+  }
+}

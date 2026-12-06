@@ -159,6 +159,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
           rangeBounds: { since: range.since, until: range.until },
           ...(nativeUsage ? { nativeUsage } : {}), generation: { stages: 2, highlightsAndMaxims: enabled },
           intention, stats: data.stats, shareStats: data.stats.shareStats, rhythm: data.stats.shareRhythm || data.stats.rhythm,
+          rhythmDetail: data.stats.rhythmDetail ?? null, toolbox: data.stats.toolbox ?? null,
         },
       }
       job.state = 'saving'

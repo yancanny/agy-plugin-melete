@@ -21,10 +21,11 @@ Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一
 
 | 工具 | 位置 |
 |---|---|
+| Antigravity | `~/.gemini/antigravity/brain/`（或由自带插件提供） |
 | Claude Code | `~/.claude/skills/melete/` |
 | Codex | `~/.codex/skills/melete/` |
 | WorkBuddy | 在技能市场搜索 Melete，或放进 `~/.workbuddy/skills/melete/` |
-| 其他支持 SKILL.md 的工具 | 放进它的 Skill 目录 |
+| DSH / 其他支持 SKILL.md 的工具 | 放进它的 Skill 目录；**装在哪个 Agent 里，默认优先复盘该 Agent 自己的本机历史** |
 
 然后对 AI 说：
 
@@ -54,7 +55,7 @@ references/
   share-spec.md         分享放什么、不放什么、安全红线
   gotchas.md            踩过的坑
 assets/share.html       分享模板
-scripts/                生成长图、红线检查、读取 DSH 记录（含 AI 行为信号提取）
+scripts/                通用多宿主只读摘要与统计（melete-digest.mjs）、长图渲染与红线检查
 ```
 
 ## Melete 的其他版本与区别

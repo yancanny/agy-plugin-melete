@@ -11,12 +11,12 @@
 //
 // 需要 Node 22 以上（用到内置 WebSocket）。
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, renameSync, rmSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir, platform } from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkShare } from './check-share.mjs';
+import { checkShare, readShareFile } from './check-share.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -92,11 +92,17 @@ async function screenshot(browser, htmlFile, pngFile, width = 1080) {
         const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
         if (m) { clearTimeout(t); ok(m[1]); }
       });
-      proc.on('exit', () => fail(new Error('浏览器提前退出')));
+      const stop = () => { clearTimeout(t); fail(new Error('浏览器提前退出')); };
+      proc.once('exit', stop);
+      proc.once('error', stop);
     });
 
     const ws = new WebSocket(wsUrl);
-    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error('连不上浏览器')); });
+    await new Promise((ok, fail) => {
+      const timer = setTimeout(() => fail(new Error('连不上浏览器')), 5000);
+      ws.onopen = () => { clearTimeout(timer); ok(); };
+      ws.onerror = () => { clearTimeout(timer); fail(new Error('连不上浏览器')); };
+    });
     let id = 0;
     const pending = new Map();
     const waiters = [];
@@ -112,10 +118,20 @@ async function screenshot(browser, htmlFile, pngFile, width = 1080) {
     };
     const send = (method, params = {}, sessionId) => new Promise((ok, fail) => {
       const mid = ++id;
-      pending.set(mid, { ok, fail });
+      const timer = setTimeout(() => {
+        pending.delete(mid);
+        fail(new Error('浏览器渲染超时'));
+      }, 10000);
+      pending.set(mid, {
+        ok: value => { clearTimeout(timer); ok(value); },
+        fail: error => { clearTimeout(timer); fail(error); },
+      });
       ws.send(JSON.stringify({ id: mid, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
-    const once = (method) => new Promise((ok) => waiters.push({ method, ok }));
+    const once = (method) => new Promise((ok) => {
+      const timer = setTimeout(() => ok(false), 10000);
+      waiters.push({ method, ok: () => { clearTimeout(timer); ok(true); } });
+    });
 
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -123,7 +139,7 @@ async function screenshot(browser, htmlFile, pngFile, width = 1080) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 1200, deviceScaleFactor: 2, mobile: false }, sessionId);
     const loaded = once('Page.loadEventFired');
     await send('Page.navigate', { url: pathToFileURL(htmlFile).href }, sessionId);
-    await loaded;
+    if (!await loaded) throw new Error('分享页面载入超时');
     const { result } = await send('Runtime.evaluate', {
       expression: 'document.fonts.ready.then(() => Math.ceil(document.documentElement.scrollHeight))',
       awaitPromise: true, returnByValue: true,
@@ -155,7 +171,8 @@ async function main() {
   const outDir = resolve(opt('--out') || '.');
   const base = opt('--name') || 'melete-share';
 
-  const data = JSON.parse(readFileSync(input, 'utf8'));
+  if (!/^[\p{L}\p{N}_-][\p{L}\p{N}_. -]{0,100}$/u.test(base)) throw new Error('无效导出文件名前缀');
+  const data = JSON.parse(readShareFile(input));
   data.lang ||= 'zh';
   data.kind ||= 'year';
   if (data.signature === undefined) data.signature = true;
@@ -180,38 +197,32 @@ async function main() {
 
   mkdirSync(outDir, { recursive: true });
   const htmlOut = join(outDir, base + '.html');
-  let tmpHtml = htmlOut;
-  let tmpDir = null;
-  if (!wantHtml) {
-    tmpDir = mkdtempSync(join(tmpdir(), 'melete-html-'));
-    tmpHtml = join(tmpDir, base + '.html');
-  }
-  writeFileSync(tmpHtml, html);
-
+  const tmpDir = mkdtempSync(join(outDir, '.melete-share-'));
+  const tmpHtml = join(tmpDir, 'share.html');
   try {
+    writeFileSync(tmpHtml, html, { mode: 0o600 });
     if (wantPng) {
       const browser = findBrowser(opt('--browser'));
       const pngOut = join(outDir, base + '.png');
-      if (!browser) {
-        if (!wantHtml) writeFileSync(htmlOut, html);
-        console.log('NOBROWSER 本机没找到 Chrome / Edge / Chromium，长图没有生成。');
-        console.log(`  已写出 HTML：${htmlOut}`);
-        console.log('  可以用你自己的浏览器或截图工具把它截成长图；都没有的话，请用户在浏览器里打开后截长图。');
-        process.exit(3);
-      }
+      const tmpPng = join(tmpDir, 'share.png');
       try {
-        await screenshot(browser, tmpHtml, pngOut);
+        if (!browser) throw new Error('本机没找到 Chrome / Edge / Chromium');
+        await screenshot(browser, tmpHtml, tmpPng);
+        renameSync(tmpPng, pngOut);
         console.log(`✓ 长图：${pngOut}`);
       } catch (e) {
-        if (!wantHtml) writeFileSync(htmlOut, html);
-        console.log(`NOBROWSER 长图渲染失败：${e.message}`);
-        console.log(`  已写出 HTML：${htmlOut}`);
-        process.exit(3);
+        renameSync(tmpHtml, htmlOut);
+        console.log(`NOBROWSER ${e.message}。已写出 HTML：${htmlOut}`);
+        process.exitCode = 3;
+        return;
       }
     }
-    if (wantHtml) console.log(`✓ HTML：${htmlOut}`);
+    if (wantHtml) {
+      renameSync(tmpHtml, htmlOut);
+      console.log(`✓ HTML：${htmlOut}`);
+    }
   } finally {
-    if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
@@ -222,4 +233,7 @@ const isMain = () => {
     return false;
   }
 };
-if (isMain()) main();
+if (isMain()) main().catch(error => {
+  console.error('ERROR  ' + (error instanceof SyntaxError ? '无法解析分享数据' : error.message));
+  process.exitCode = 1;
+});

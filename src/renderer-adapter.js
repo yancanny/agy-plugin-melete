@@ -161,9 +161,17 @@ export function installMeleteAdapter(win, doc, config = {}) {
   function detectLocale(targetDoc = doc, anchor = null) {
     const documentLanguage = normText(targetDoc.documentElement?.getAttribute?.('lang') || '')
     const documentCode = documentLanguage.split(/[-_]/)[0]
-    if (documentCode && documentCode !== 'en') return TERMS[documentCode] ? documentCode : 'en'
+    let powertoolsLang = normText(win.__agyLocalization?.language || '')
+    if (!powertoolsLang) {
+      try { powertoolsLang = normText(win.localStorage?.getItem?.('agy-powertools-language') || '') } catch {}
+    }
+    if (powertoolsLang) {
+      const ptCode = powertoolsLang.split(/[-_]/)[0]
+      if (TERMS[ptCode]) return ptCode
+    }
+    if (documentCode !== 'en' && TERMS[documentCode]) return documentCode
     const label = getInteractiveLabel(anchor?.adjacentTo)
-    if (['自定义', '自訂', '客製化', '技能与自定义'].includes(label)) return 'zh'
+    if (['自定义', '自訂', '客製化', '技能与自定义', '自动化', '插件'].some(term => label.includes(term))) return 'zh'
     const code = (documentLanguage || normText(win.navigator?.language)).split(/[-_]/)[0]
     return TERMS[code] ? code : 'en'
   }
@@ -188,7 +196,9 @@ export function installMeleteAdapter(win, doc, config = {}) {
   }
 
   function findSidebarContainer(targetDoc = doc, titlebarEl = null) {
-    const sidebar = targetDoc.querySelector(SIDEBAR_NAV)?.closest('[aria-label="Sidebar"], [aria-label="侧边栏"], aside')
+    const sidebarClosest = '[aria-label="Sidebar"], [aria-label="侧边栏"], aside, [role="navigation"], .bg-sidebar'
+    const sidebar = targetDoc.querySelector(SIDEBAR_NAV)?.closest(sidebarClosest)
+      || targetDoc.querySelector('a[href="/customizations"]')?.closest(sidebarClosest)
     if (sidebar && isElementVisible(sidebar)) return sidebar
     const candidates = [...targetDoc.querySelectorAll('aside, nav, [role="navigation"], [role="complementary"]')]
       .filter(el => !isInsideMelete(el) && isElementVisible(el))
@@ -271,6 +281,15 @@ export function installMeleteAdapter(win, doc, config = {}) {
     styleEl = doc.createElement('style')
     styleEl.id = STYLE_ID
     styleEl.textContent = `
+      #${SIDEBAR_ENTRY_ID} {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        width: 100%;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        text-align: left;
+      }
       #${SIDEBAR_ENTRY_ID} svg { width: 16px; height: 16px; flex: none; }
       #${SIDEBAR_ENTRY_ID}[aria-expanded="true"] { background: var(--sidebar-muted, rgba(127,127,127,.14)); }
       #${SIDEBAR_ENTRY_ID}:focus-visible { outline: 2px solid #6366f1; outline-offset: -2px; }
@@ -669,6 +688,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
     btn.type = 'button'
     btn.id = SIDEBAR_ENTRY_ID
     btn.setAttribute('data-melete-agy-entry', 'true')
+    btn.setAttribute('translate', 'no')
     btn.setAttribute('aria-label', 'Melete ' + (TERMS[locale] || TERMS.en))
     btn.setAttribute('aria-expanded', state.open ? 'true' : 'false')
     btn.setAttribute('aria-pressed', state.open ? 'true' : 'false')
@@ -690,29 +710,104 @@ export function installMeleteAdapter(win, doc, config = {}) {
     return btn
   }
 
+  const FALLBACK_ENTRY_CLASS = 'flex w-full items-center justify-start h-8 min-w-0 gap-1.5 px-2 py-1 rounded-lg text-secondary-foreground hover:bg-sidebar-muted transition-colors duration-150'
+
+  function isHorizontalSidebarRow(el) {
+    if (!el || el.nodeType !== 1) return false
+    if (typeof win.getComputedStyle === 'function') {
+      try {
+        const style = win.getComputedStyle(el)
+        if (style && /^(inline-)?flex$/.test(style.display || '') && /^row(-reverse)?$/.test(style.flexDirection || '')) {
+          return true
+        }
+      } catch {}
+    }
+    const classes = typeof el.className === 'string' ? el.className.split(/\s+/).filter(Boolean) : []
+    return classes.includes('group/plugin-row')
+      || (classes.some(name => /^(inline-)?flex$/.test(name)) && !classes.some(name => /^flex-col(-reverse)?$/.test(name)))
+  }
+
+  function findStyleAnchor(navContainer, customizations) {
+    if (customizations && isElementVisible(customizations)) return customizations
+    const auto = navContainer?.querySelector?.('a[href="/automations"]')
+    if (auto && isElementVisible(auto)) return auto
+    const links = navContainer?.querySelectorAll ? [...navContainer.querySelectorAll('a[href]')] : []
+    return links.find(a => a.getAttribute?.('href') !== '/powertools' && isElementVisible(a)) || null
+  }
+
+  function resolveSidebarMountTarget(targetDoc = doc) {
+    const customizations = targetDoc.querySelector('a[href="/customizations"]')
+    const navContainer = customizations?.closest?.(SIDEBAR_NAV) || targetDoc.querySelector(SIDEBAR_NAV)
+    if (navContainer && isElementVisible(navContainer)) {
+      return {
+        parent: navContainer,
+        before: null,
+        mode: 'append',
+        anchor: findStyleAnchor(navContainer, customizations),
+      }
+    }
+    const fallback = customizations && isElementVisible(customizations)
+      ? customizations : targetDoc.querySelector('a[href="/automations"]')
+    if (fallback?.parentElement && isElementVisible(fallback)) {
+      let anchorRow = fallback
+      let row = anchorRow.parentElement
+      while (
+        row?.parentElement &&
+        row.parentElement !== targetDoc.body &&
+        row.parentElement !== targetDoc.documentElement &&
+        isHorizontalSidebarRow(row)
+      ) {
+        anchorRow = row
+        row = anchorRow.parentElement
+      }
+      if (anchorRow.parentElement && isElementVisible(anchorRow.parentElement)) {
+        return {
+          parent: anchorRow.parentElement,
+          before: anchorRow.nextSibling || null,
+          mode: 'insert',
+          anchor: fallback,
+        }
+      }
+    }
+    return null
+  }
+
   function ensureSidebarEntry() {
-    const nav = doc.querySelector(SIDEBAR_NAV)
-    const customizations = nav?.querySelector('a[href="/customizations"]')
+    const target = resolveSidebarMountTarget(doc)
     let button = doc.getElementById(SIDEBAR_ENTRY_ID)
-    if (!customizations || customizations.parentElement !== nav || !isElementVisible(nav)) {
+    if (!target) {
       button?.remove()
       return
     }
-    const locale = detectLocale(doc, { adjacentTo: customizations })
+    const locale = detectLocale(doc, { adjacentTo: target.anchor })
     state.hostLocale = locale
     syncPanelLanguage()
     if (!button) button = buildEntryButton(locale)
-    const classes = customizations.className
+    const classes = String(target.anchor?.className || '')
+      .replace(/\bflex-1\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() || FALLBACK_ENTRY_CLASS
     if (button.className !== classes) button.className = classes
     const label = button.querySelector('[data-melete-label="true"]')
     const labelText = TERMS[locale] || TERMS.en
     if (label.textContent !== labelText) label.textContent = labelText
-    const attrs = { 'aria-label': 'Melete ' + labelText, 'aria-expanded': String(state.open), 'aria-pressed': String(state.open) }
+    const attrs = {
+      translate: 'no',
+      'aria-label': 'Melete ' + labelText,
+      'aria-expanded': String(state.open),
+      'aria-pressed': String(state.open),
+    }
     for (const [name, value] of Object.entries(attrs)) {
       if (button.getAttribute(name) !== value) button.setAttribute(name, value)
     }
     // Other extensions own their sibling positions. Mount once per native sidebar.
-    if (button.parentElement !== nav) nav.appendChild(button)
+    if (button.parentElement !== target.parent) {
+      if (target.mode === 'insert' && target.before && target.before.parentElement === target.parent) {
+        target.parent.insertBefore(button, target.before)
+      } else {
+        target.parent.appendChild(button)
+      }
+    }
   }
 
   function releaseHostSurfaceAttr() {
@@ -1187,6 +1282,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
     if (!panel) {
       panel = doc.createElement('section')
       panel.id = PANEL_ID
+      panel.setAttribute('translate', 'no')
       panel.setAttribute('role', 'region')
       panel.tabIndex = -1
     }
@@ -1836,7 +1932,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
       ' — If no Melete instructions are supplied, reply only "Melete hook unavailable." Do not use tools.'
     const wait = ms => new Promise(resolve => win.setTimeout(resolve, ms))
     const nav = doc.querySelector(SIDEBAR_NAV)
-    const newChat = nav?.querySelector('a[href="/"]')
+    const newChat = nav?.querySelector('a[href="/"]') || doc.querySelector('a[href="/"]')
     const noProject = /(?:^|[:：]\s*)(?:无项目|不关联项目|no project|without a project|プロジェクトなし|プロジェクトを関連付けない|sin proyecto|aucun projet|sans projet|kein projekt|ohne projekt|без проекта|нет проекта|sem projeto)(?:\s*[.。]?$)/i
     const composer = '[data-testid="agent-input-box"] [contenteditable="true"]'
     if (!newChat || !/^[a-f0-9]{32}$/.test(ticket)) return false

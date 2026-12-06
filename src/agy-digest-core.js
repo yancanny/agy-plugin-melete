@@ -4,7 +4,7 @@
 // 只取用户亲手写的话（source = USER_EXPLICIT），过滤系统追加的 ADDITIONAL_METADATA；
 // 邮箱、电话、密钥一类的敏感字符串在本地替换脱敏。
 
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { constants, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 
@@ -30,6 +30,49 @@ export function redact(s) {
     .trim()
 }
 
+const CAPABILITIES = {
+  look: [
+    'read', 'read_file', 'Read', 'view_file', 'view_file_outline', 'view_code_item',
+    'grep', 'grep_search', 'Grep', 'glob', 'find_by_name', 'Glob', 'list_dir', 'LS',
+    'read_image', 'read_browser', 'job_output', 'job_list', 'list_agents', 'list_bots',
+    'list_models', 'team_task_list', 'team_task_get', 'list_resources', 'read_resource', 'search_files',
+  ],
+  change: [
+    'write', 'write_file', 'write_to_file', 'Write', 'edit', 'edit_file',
+    'replace_file_content', 'multi_replace_file_content', 'Edit', 'MultiEdit',
+    'apply_patch', 'NotebookEdit',
+  ],
+  run: [
+    'bash', 'Bash', 'run_command', 'shell', 'exec_command', 'write_stdin',
+    'shell_command', 'command_status', 'send_command_input', 'job_kill',
+    'manage_task', 'load_workspace_dependencies',
+  ],
+  verify: [
+    'web_search', 'search_web', 'WebSearch', 'web_fetch', 'read_url_content',
+    'WebFetch', 'browser_subagent',
+  ],
+  delegate: [
+    'subagent', 'invoke_subagent', 'define_subagent', 'manage_subagents',
+    'Task', 'Agent', 'spawn_teammate', 'spawn_agent', 'wait_agent', 'send_message',
+    'message_bot', 'create_bot', 'team_task_create', 'team_task_update', 'swarm', 'run_workflow',
+  ],
+  ask: ['ask_user', 'ask_user_question', 'AskUserQuestion', 'ask_question', 'request_user_input'],
+  plan: [
+    'todo_write', 'TodoWrite', 'update_plan', 'update_steps', 'update_focus',
+    'exit_plan_mode', 'create_goal', 'update_goal', 'get_goal', 'schedule',
+  ],
+  memory: ['remember', 'recall', 'session_search'],
+  deliver: ['present', 'notify_user'],
+  extend: ['skill', 'Skill', 'plugin_manager', 'call_mcp_tool', 'search_marketplace', 'list_plugin_accounts'],
+}
+const CAPABILITY_ORDER = ['look', 'change', 'run', 'verify', 'delegate', 'ask', 'plan', 'memory', 'deliver', 'extend']
+const CAPABILITY_LABELS = {
+  look: '查看', change: '改动', run: '执行', verify: '求证', delegate: '分派',
+  ask: '询问', plan: '计划', memory: '记忆', deliver: '交付', extend: '扩展', unknown: '未归类',
+}
+const CAP_OF = new Map(Object.entries(CAPABILITIES).flatMap(([cap, names]) => names.map(name => [name, cap])))
+export const capabilityOf = name => CAP_OF.get(name) ?? 'unknown'
+
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}……` : s)
 
 /**
@@ -54,12 +97,13 @@ export function extractUserRequest(content) {
 export function findLogs(since = 0) {
   const root = sessionsRoot()
   const out = []
-  if (!existsSync(root)) return out
 
   let entries = []
   let realRoot
   try {
+    if (!lstatSync(root).isDirectory()) return out
     realRoot = realpathSync(root)
+    if (/(?:^|[\/])private(?:[\/]|$)/i.test(realRoot.replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) return out
     entries = readdirSync(realRoot)
   } catch {
     return out
@@ -69,11 +113,11 @@ export function findLogs(since = 0) {
     const sessDir = join(root, sessId)
     let st
     try {
-      st = statSync(sessDir)
+      st = lstatSync(sessDir)
     } catch {
       continue
     }
-    if (!st.isDirectory()) continue
+    if (sessId.toLowerCase() === 'private' || !st.isDirectory()) continue
 
     // 优先检查常见路径：brain/<id>/.system_generated/logs/transcript.jsonl 或直接 brain/<id>/transcript.jsonl
     const candidates = [
@@ -83,12 +127,12 @@ export function findLogs(since = 0) {
     ]
 
     for (const f of candidates) {
-      if (existsSync(f)) {
+      {
         try {
           const realFile = realpathSync(f)
-          if (!realFile.startsWith(realRoot + sep)) continue
-          const fst = statSync(realFile)
-          if (fst.isFile() && fst.mtimeMs >= since) {
+          if (realFile !== join(realRoot, sessId, f.slice(sessDir.length + 1))) continue
+          const fst = lstatSync(realFile)
+          if (fst.isFile() && fst.size <= 64 * 1024 * 1024 && fst.mtimeMs >= since) {
             out.push({ file: realFile, id: sessId, mtime: fst.mtimeMs })
             break
           }
@@ -107,7 +151,9 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
   const bump = key => { skipped[key] = (skipped[key] ?? 0) + 1 }
   let raw
   try {
-    raw = readFileSync(file, 'utf8')
+    const info = lstatSync(file)
+    if (!info.isFile() || info.size > 64 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realpathSync(file).replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) throw new Error('unreadable')
+    raw = readFileSync(file, { encoding: 'utf8', flag: constants.O_RDONLY | constants.O_NOFOLLOW })
   } catch {
     bump('unreadable')
     return null
@@ -122,6 +168,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
   const s = {
     id: sessId,
     file,
+    project: '',
     created: 0,
     ended: 0,
     user: [],
@@ -129,8 +176,12 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
     tools: Object.create(null),
     toolCalls: 0,
     toolErrors: 0,
+    toolErrorsBy: Object.create(null),
+    callNames: new Map(),
+    lastToolName: '',
     failures: [],
     turns: 0,
+    aborts: 0,
     models: new Set(),
   }
 
@@ -146,6 +197,10 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
     const type = entry.type || ''
     if ((source === 'USER_EXPLICIT' || type === 'USER_INPUT') &&
         /^MELETE_REVIEW_REQUEST [a-f0-9]{32}\b/m.test(extractUserRequest(entry.content))) return null
+    if (!s.project && typeof (entry.cwd || entry.workspace) === 'string') {
+      const p = (entry.cwd || entry.workspace).trim().split(/[\\/]/).filter(Boolean).pop()
+      if (p) s.project = p
+    }
 
     const t = entry.created_at ? new Date(entry.created_at).getTime() : 0
     if (range && (!t || t < range.since || t > range.until)) continue
@@ -179,12 +234,18 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
           const name = tc?.name || 'unknown_tool'
           s.tools[name] = (s.tools[name] ?? 0) + 1
           s.toolCalls++
+          s.lastToolName = name
+          if (tc?.id) s.callNames.set(String(tc.id), name)
         }
       }
     }
-    if (['ERROR', 'FAILED', 'ABORTED', 'CANCELLED'].includes(String(entry.status || '').toUpperCase()) ||
+    const upperStatus = String(entry.status || '').toUpperCase()
+    if (['ERROR', 'FAILED', 'ABORTED', 'CANCELLED'].includes(upperStatus) ||
         (type === 'TOOL_RESULT' && entry.error)) {
       s.toolErrors++
+      if (upperStatus === 'ABORTED' || upperStatus === 'CANCELLED') s.aborts++
+      const toolName = entry.tool_name || entry.name || (entry.call_id && s.callNames.get(String(entry.call_id))) || s.lastToolName || '?'
+      s.toolErrorsBy[toolName] = (s.toolErrorsBy[toolName] ?? 0) + 1
       s.failures.push({ step: entry.step_index ?? i, time: t, text: '工具报错或任务中止' })
     }
   }
@@ -300,6 +361,13 @@ export function buildDigest({ since = 0, until = Date.now(), label = '选定范�
     sessions.push(s)
   }
 
+  const hours_24 = new Array(24).fill(0)
+  const monthly_intensity = new Array(12).fill(0)
+  const activeDatesSet = new Set()
+  const projectsSet = new Set()
+  const caps = {}
+  const toolErrors = Object.create(null)
+
   const stats = {
     totalSessions: sessions.length,
     withUserInput: sessions.filter(s => s.user.length > 0).length,
@@ -310,12 +378,16 @@ export function buildDigest({ since = 0, until = Date.now(), label = '选定范�
     latest: null,
     rhythm: { morning: 0, afternoon: 0, evening: 0, night: 0 },
     shareRhythm: Array(12).fill(0),
+    rhythmDetail: null,
+    toolbox: null,
     shareStats: {
       sessionsCount: sessions.length,
       turnsCount: sessions.reduce((acc, s) => acc + s.turns, 0),
       sessions: sessions.filter(s => s.user.length > 0).length,
+      withUserInput: sessions.filter(s => s.user.length > 0).length,
       userMessages: sessions.reduce((acc, s) => acc + s.turns, 0),
       toolCalls: sessions.reduce((acc, s) => acc + s.toolCalls, 0),
+      aborts: sessions.reduce((acc, s) => acc + (s.aborts || 0), 0),
     },
   }
   const localDate = time => {
@@ -323,21 +395,59 @@ export function buildDigest({ since = 0, until = Date.now(), label = '选定范�
     return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
       .map(value => String(value).padStart(2, '0')).join('-')
   }
+  const fmtDateTime = time => {
+    const d = new Date(time)
+    const p = n => String(n).padStart(2, '0')
+    return `${localDate(time)} ${p(d.getHours())}:${p(d.getMinutes())}`
+  }
 
   const observedModels = new Set()
+  let maxTurns = 0
+  let lateAnchor = null
+  let maxTurnAnchor = null
   for (const s of sessions) {
+    if ((s.turns || 0) > maxTurns) maxTurns = s.turns
+    if (s.project) projectsSet.add(s.project)
     for (const model of s.models) observedModels.add(model)
+    const seenCaps = new Set()
     for (const [tool, cnt] of Object.entries(s.tools)) {
       stats.toolUsage[tool] = (stats.toolUsage[tool] ?? 0) + cnt
+      const cap = capabilityOf(tool)
+      const entry = (caps[cap] ??= { calls: 0, sessions: 0, errors: 0, tools: Object.create(null) })
+      entry.calls += cnt
+      entry.tools[tool] = (entry.tools[tool] ?? 0) + cnt
+      if (!seenCaps.has(cap)) { entry.sessions++; seenCaps.add(cap) }
     }
-    for (const u of s.user) {
-      if (!u.time) continue
-      const hr = new Date(u.time).getHours()
+    for (const [tool, errCnt] of Object.entries(s.toolErrorsBy || {})) {
+      toolErrors[tool] = (toolErrors[tool] ?? 0) + errCnt
+      const entry = caps[capabilityOf(tool)]
+      if (entry) entry.errors += errCnt
+    }
+    const pts = s.user.map(u => u.time).filter(t => Number.isFinite(t) && t > 0)
+    const points = pts.length ? pts : (s.created > 0 ? [s.created] : [])
+    for (const ts of points) {
+      const d = new Date(ts)
+      const hr = d.getHours()
+      hours_24[hr]++
+      monthly_intensity[d.getMonth()]++
       stats.shareRhythm[Math.floor(((hr + 1) % 24) / 2)]++
+      activeDatesSet.add(localDate(ts))
       if (hr >= 6 && hr < 12) stats.rhythm.morning++
       else if (hr >= 12 && hr < 18) stats.rhythm.afternoon++
       else if (hr >= 18 && hr < 23) stats.rhythm.evening++
       else stats.rhythm.night++
+    }
+    if (s.user.length > 0) {
+      const anchorTs = s.ended || (pts.length ? Math.max(...pts) : s.created)
+      if (anchorTs > 0) {
+        const ah = new Date(anchorTs).getHours()
+        if (ah >= 0 && ah < 5 && (!lateAnchor || anchorTs > lateAnchor.ts)) {
+          lateAnchor = { ts: anchorTs, time: fmtDateTime(anchorTs), turns: s.turns, sessionId: s.id }
+        }
+        if (!maxTurnAnchor || s.turns > maxTurnAnchor.turns || (s.turns === maxTurnAnchor.turns && anchorTs > maxTurnAnchor.ts)) {
+          maxTurnAnchor = { ts: anchorTs, time: fmtDateTime(anchorTs), turns: s.turns, sessionId: s.id }
+        }
+      }
     }
     if (s.created) {
       const from = localDate(s.created)
@@ -346,22 +456,92 @@ export function buildDigest({ since = 0, until = Date.now(), label = '选定范�
       if (!stats.latest || to > stats.latest) stats.latest = to
     }
   }
+  const activeDates = [...activeDatesSet].sort()
+  let longestStreak = activeDates.length ? 1 : 0
+  let streak = 1
+  for (let i = 1; i < activeDates.length; i++) {
+    const diff = Math.round((Date.parse(activeDates[i] + 'T00:00:00Z') - Date.parse(activeDates[i - 1] + 'T00:00:00Z')) / 86400_000)
+    if (diff === 1) { streak++; if (streak > longestStreak) longestStreak = streak }
+    else streak = 1
+  }
+  let peak_window = ''
+  if (hours_24.some(v => v > 0)) {
+    let bestH = 0, bestSum = -1
+    for (let h = 0; h < 24; h++) {
+      const sum = hours_24[h] + hours_24[(h + 1) % 24]
+      if (sum > bestSum) { bestSum = sum; bestH = h }
+    }
+    const pad = n => String(n).padStart(2, '0')
+    peak_window = `${pad(bestH)}:00 – ${pad((bestH + 2) % 24)}:00`
+  }
+  const chosenAnchor = lateAnchor || maxTurnAnchor
+  const anchor_moment = chosenAnchor ? { time: chosenAnchor.time, turns: chosenAnchor.turns, sessionId: chosenAnchor.sessionId } : null
+  stats.rhythmDetail = {
+    hours_24,
+    monthly_intensity,
+    shichen_12: stats.shareRhythm,
+    peak_window,
+    anchor_moment,
+  }
+
+  const unknownTools = Object.keys(caps.unknown?.tools ?? {}).sort().map(name => ({
+    name, calls: caps.unknown.tools[name], desc: '',
+  }))
+  stats.toolbox = {
+    v: 1,
+    caps,
+    unknown: unknownTools,
+    errors: toolErrors,
+    appeared: [],
+    gone: [],
+    idle: [],
+    availableCount: Object.keys(stats.toolUsage).length,
+    plugins: [],
+    skills: [],
+    provider: 'antigravity',
+  }
+
+  const totalCapCalls = [...CAPABILITY_ORDER, 'unknown'].reduce((sum, cap) => sum + (caps[cap]?.calls || 0), 0)
+  const topCapabilities = [...CAPABILITY_ORDER, 'unknown'].map(cap => {
+    const calls = caps[cap]?.calls || 0
+    return {
+      id: cap,
+      label: CAPABILITY_LABELS[cap] || cap,
+      calls,
+      share_pct: totalCapCalls > 0 ? Math.round((calls / totalCapCalls) * 100) : 0,
+    }
+  }).filter(x => x.calls > 0).sort((a, b) => b.calls - a.calls).slice(0, 3)
+
   const firstDay = since ? localDate(since) : stats.earliest
   if (firstDay) {
     stats.shareStats.daysCount = Math.round((Date.parse(localDate(until)) - Date.parse(firstDay)) / 86400000) + 1
+    stats.shareStats.daysSpan = stats.shareStats.daysCount
   }
+  stats.shareStats.activeDays = activeDates.length
+  stats.shareStats.longestStreak = longestStreak
+  stats.shareStats.maxTurns = maxTurns
+  stats.shareStats.topTools = Object.entries(stats.toolUsage).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k)
+  stats.shareStats.topCapabilities = topCapabilities
+  stats.shareStats.models = [...observedModels]
+  stats.shareStats.projects = [...projectsSet].sort()
   if (observedModels.size) stats.shareStats.modelsCount = observedModels.size
+
+  const toolboxSummaryLines = CAPABILITY_ORDER.filter(cap => caps[cap]).map(cap => {
+    const c = caps[cap]
+    const tools = Object.entries(c.tools).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k}×${v}`).join('、')
+    return `- ${CAPABILITY_LABELS[cap]}：${c.calls} 次，出现在 ${c.sessions} 段会话${c.errors ? `，报错 ${c.errors} 次` : ''}（${tools}）`
+  })
+  if (unknownTools.length) {
+    toolboxSummaryLines.push(`- 未归类：${unknownTools.map(u => `${u.name}×${u.calls}`).join('、')}`)
+  }
 
   const lines = [
     `# Antigravity 协作摘要（${label}）`,
     `范围内有用户输入的会话：${stats.withUserInput} 段，总轮次：${stats.totalTurns} 次，工具调用：${stats.totalToolCalls} 次`,
     '',
     ...(!cloud ? [
-      '## 工具调用分布',
-      Object.entries(stats.toolUsage)
-        .sort((a, b) => b[1] - a[1])
-        .map(([tool, cnt]) => `- ${tool}: ${cnt} 次`)
-        .join('\n') || '- 暂无工具调用',
+      '## 工具与行为分布（按做法归类）',
+      toolboxSummaryLines.join('\n') || '- 暂无工具调用',
       '',
     ] : []),
     '## 对话切片与真实样本（用于提炼镜子与出处）',

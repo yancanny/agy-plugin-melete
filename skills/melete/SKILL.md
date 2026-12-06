@@ -44,18 +44,27 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 
 | 路径 | 环境 | 做法 |
 |---|---|---|
-| A 完整回顾 | 能执行命令、读本地文件（Claude Code、Codex、WorkBuddy、DSH 等） | 读本机对话记录；DSH 记录优先用 `scripts/dsh-digest.ts` |
+| A 完整回顾 | 能执行命令、读本地文件（Antigravity、Claude Code、Codex、WorkBuddy、DSH 等） | **装在哪个 Agent 里，就默认优先复盘当前 Agent 自己的本机历史**；用 `scripts/melete-digest.mjs` 先 `--detect` 清点，再按选定来源与范围生成摘要 |
 | B 上传文件 | 对话里有代码沙箱，用户上传了导出文件 | 分析上传的文件 |
 | C 自省回顾 | 纯对话 | 只用平台记忆和当前对话；开头写明“这次只能看到 AI 记得的部分，覆盖范围有限” |
 
-路径 A 里已知的记录位置（会随版本变化，读之前先看一眼结构）：
+路径 A 里默认优先读取当前宿主自己的会话目录；仅当用户主动希望一并复盘其他工具，或当前宿主没有本地记录时，再列出检测到的其他来源请用户确认（首次列出并一次问全）。`auto` 无法识别宿主时，先用 `--detect` 列出来源并确认，再传入明确的 `--source`。常见来源位置（会随版本变化，可先用 `node <SKILL_ROOT>/scripts/melete-digest.mjs --detect` 侦测）：
 
 | 来源 | 位置 |
 |---|---|
-| DSH | `~/.dsh/sessions/`（可用 `scripts/dsh-digest.ts`；支持 `--domain H\|A\|S\|I`） |
-| Claude Code | `~/.claude/projects/*/*.jsonl` |
-| Codex | `~/.codex/sessions/**/*.jsonl` |
-| WorkBuddy | `~/.workbuddy/sessions/` |
+| Antigravity | `~/.gemini/antigravity/brain/*/`（支持 `scripts/melete-digest.mjs --source antigravity`） |
+| Claude Code | `~/.claude/projects/*/*.jsonl`（支持 `scripts/melete-digest.mjs --source claude`） |
+| Codex | `~/.codex/sessions/**/*.jsonl`（支持 `scripts/melete-digest.mjs --source codex`） |
+| WorkBuddy | `~/.workbuddy/sessions/`（支持 `scripts/melete-digest.mjs --source workbuddy`） |
+| DSH | `~/.dsh/sessions/`（支持 `scripts/melete-digest.mjs --source dsh`，也可单独运行 `scripts/dsh-digest.ts`） |
+
+常用命令示例（按 3 月 1 日规则默认年度，支持 `--year`、`--days`、`--since` / `--until`、`--all`、`--domain H|A|S|I`、`--stats`、`--hide-projects`）：
+
+```bash
+node <SKILL_ROOT>/scripts/melete-digest.mjs --detect
+node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --year 2026 --stats
+node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --year 2026
+```
 
 只取**用户亲手写的话**和 AI 的回复；系统提示、Skill 目录、插件注入的内容不算用户的话。读取历史时主动留意**AI 行为信号**：用户纠偏打断三元组（AI 上轮动作 → 用户纠偏/喊停 → AI 随后回应）、工具报错/中止前后切片、AI 长回复的开头与转折，至少为 AI 侧保留约 25%–30% 的材料配额，避免「AI 的表现」被用户消息淹没。
 
@@ -110,4 +119,6 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 | `assets/share.html` | 分享长图与 HTML 的唯一模板 |
 | `scripts/render-share.mjs` | 填模板、检查、出长图（需要 Node 22 以上和本机 Chrome / Edge） |
 | `scripts/check-share.mjs` | 分享内容的确定性红线检查 |
-| `scripts/dsh-digest.ts` | 读 DSH 会话日志，生成摘要（含 AI 行为信号与 `--domain` 切片） |
+| `scripts/melete-digest.mjs` | 通用多宿主只读摘要与统计脚本（支持 Antigravity / Claude Code / Codex / WorkBuddy / DSH） |
+| `scripts/tool-capabilities.mjs` | 跨工具 10 类做法映射与 24h/12m 节律统计共用模块 |
+| `scripts/dsh-digest.ts` | 单独读取 DSH 会话日志的摘要脚本 |

@@ -5118,6 +5118,9 @@ body[data-ds-dark-theme] .mel-share-side .mel-share-hint { color: #9a948a; }
 .mel-review-top .mel-top { margin: 0; }
 .mel-review-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mel-review-actions > * { min-width: 0; max-width: 100%; }
+.mel-proj-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--t2); cursor: pointer; user-select: none; padding: 3px 6px; border-radius: 6px; }
+.mel-proj-toggle input { accent-color: var(--ac); cursor: pointer; margin: 0; }
+.mel-share-side .mel-proj-toggle { align-self: flex-start; padding: 2px 0; font-size: .8rem; }
 .mel-history-select { font: inherit; font-size: .82rem; color: var(--t1); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px; max-width: 185px; }
 .mel .mel-share-quiet { color: var(--ac); border: 1px solid color-mix(in srgb,var(--ac) 55%,var(--line)); background: color-mix(in srgb,var(--ac) 6%,var(--paper)); box-shadow: inset 0 1px 0 color-mix(in srgb,var(--ac) 16%,transparent); }
 .mel .mel-share-quiet:hover { background: color-mix(in srgb,var(--ac) 13%,var(--paper)); }
@@ -7221,12 +7224,17 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
       return !/^[HAS]$/.test(dom) && ![dim, code].some(value => /^[HAS][1-5](?:$|[^A-Z0-9])/.test(value))
     }
 
+    const IGNORED_PROJECTS = new Set(['', '?', '未知项目', '未命名项目', 'unknown'])
+
     function collectProjects(review) {
       const projs = new Set()
       if (!review) return projs
       if (review.meta?.project) projs.add(String(review.meta.project).trim())
       if (Array.isArray(review.meta?.projects)) {
         review.meta.projects.forEach(p => p && projs.add(String(p).trim()))
+      }
+      if (Array.isArray(review.meta?.shareStats?.projects)) {
+        review.meta.shareStats.projects.forEach(p => p && projs.add(String(p).trim()))
       }
       const allMirrors = [
         ...(review.mirrors || []),
@@ -7240,10 +7248,10 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
             const parts = e.where.split(/\s*·\s*/)
             if (parts.length >= 3) {
               const p = parts[1].trim()
-              if (p && p !== '未知项目') projs.add(p)
+              if (p && !IGNORED_PROJECTS.has(p)) projs.add(p)
             } else if (parts.length === 2) {
               const p = parts[0].trim()
-              if (p && !/^\d{4}-\d{2}-\d{2}$/.test(p) && p !== '未知项目') projs.add(p)
+              if (p && !/^\d{4}-\d{2}-\d{2}$/.test(p) && !IGNORED_PROJECTS.has(p)) projs.add(p)
             }
           }
         }
@@ -7256,12 +7264,40 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
         const m = /范围[：:]\s*([^\s，,。]+?)(?:工作区|的|\s)/.exec(review.scope)
         if (m && m[1] && m[1].length >= 2 && m[1].length <= 25) projs.add(m[1].trim())
       }
-      return projs
+      return new Set([...projs].filter(p => p.length >= 2 && !IGNORED_PROJECTS.has(p)))
     }
 
-    function cleanPrivacy(s, projects = null) {
+    function replaceProjectsSmoothly(text, projects = [], lang = 'zh') {
+      if (typeof text !== 'string' || !text) return ''
+      const isCjkPlaceholder = /^(?:zh|ja)/i.test(String(lang || 'zh'))
+      const placeholder = isCjkPlaceholder ? '某项目' : 'a project'
+
+      const uniqueProjects = [...new Set(
+        [...(projects || [])].map(p => String(p || '').trim()).filter(p => p.length >= 2 && !IGNORED_PROJECTS.has(p) && p !== placeholder),
+      )].sort((a, b) => b.length - a.length)
+
+      const withKnownNames = uniqueProjects.length ? replaceKnownNames(text, uniqueProjects, placeholder) : text
+      return withKnownNames.replace(/([在和与及对把从到给])(?:(?![在和与及对把从到给的了里中])\p{Script=Han}){2,10}(?:项目|工程|计划|工作区|研究中心)(?=[中里内])/gu, (_, prefix) =>
+        prefix + placeholder)
+    }
+
+    function replaceKnownNames(text, uniqueProjects, placeholder) {
+      const names = uniqueProjects.map(name => {
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const left = /^[A-Za-z0-9_]/.test(name) ? '(?<![A-Za-z0-9_])' : ''
+        const right = /[A-Za-z0-9_]$/.test(name) ? '(?![A-Za-z0-9_])' : ''
+        return left + escaped + right
+      }).join('|')
+      const quoted = ['「」', '“”', '""'].map(([left, right]) => left + '(?:' + names + ')' + right)
+      return text.replace(new RegExp([...quoted, names].join('|'), 'gi'), placeholder)
+    }
+
+    function cleanPrivacy(s, projects = null, { hideProjects = false, lang = 'zh' } = {}) {
       if (typeof s !== 'string') return ''
       let out = s
+        .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]+/gi, '')
+        .replace(/\b(?:sk|pk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{10,}\b/g, '')
+        .replace(/\b(?:api[_-]?key|access[_-]?token|password|secret)\s*["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '')
         .replace(/\[(?:邮箱|电话|密钥|长串|项目|出处|密码|私密|token|key|secret)[^\]]*\]/gi, '')
         .replace(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '')
         .replace(/(?:\+?\d{1,4}[-.\s]?)?(?:\(?\d{2,4}\)?[-.\s]?)?\d{3,4}[-.\s]?\d{3,5}\b/g, '')
@@ -7269,15 +7305,9 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
         .replace(/\b[0-9a-fA-F]{6,}\b/g, '')
         .replace(/#\d+\b/g, '')
         .replace(/(?:[A-Za-z]:)?[\/\\~](?:[^\s\/\\:*?"<>|\r\n]+[\/\\])+[^\s\/\\:*?"<>|\r\n]*/g, '')
-        .replace(/[“「]?([A-Za-z0-9_\u4e00-\u9fa5]{2,12}(?:计划|工程|项目|工作区|研究中心))[”」]?/g, '')
 
-      if (projects && typeof projects[Symbol.iterator] === 'function') {
-        for (const p of projects) {
-          if (typeof p === 'string' && p.trim().length >= 2) {
-            const escaped = p.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-            out = out.replace(new RegExp(escaped, 'g'), '')
-          }
-        }
+      if (hideProjects) {
+        out = replaceProjectsSmoothly(out, projects, lang)
       }
 
       return out.replace(/\s+/g, ' ').trim()
@@ -7298,36 +7328,44 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
     // 所以不硬拦截自由正文，而是在分享时列出"可能涉及隐私"的地方，由用户一键隐藏或改写。
     const PRIVACY_TEXT = {
       zh: { title: '隐私提醒', found: '发现 {n} 处可能涉及隐私，导出前请看一眼', none: '没发现明显的隐私线索，导出前仍请自己看一眼', show: '展开', hide: '收起', hideBlock: '隐藏这一块', hidden: '已隐藏',
-        done: '已在本机去掉：邮箱、电话、密钥、会话编号、文件路径{p}。', proj: '，以及从出处认出的 {n} 个项目名', inner: '「自己」这一域永远不会出现在分享里。',
-        unsure: '本机认不全所有项目名、人名和公司名，所以不确定的内容不会被自动删掉，而是列在下面。', auto: '「我的做法」「一个瞬间」是从复盘正文里自动摘的，原样放进了预览。', full: '「导出这份复盘」会包含全部镜子正文（不含「自己」这一域），同样只去掉了上面那些。',
+        hideProjects: '隐藏项目名',
+        done: '已在本机去掉：邮箱、电话、密钥、会话编号、文件路径{p}。', proj: '，并已将 {n} 个项目名替换为「某项目」', projKept: '；当前保留项目名（可随时开启隐藏）', inner: '「自己」这一域永远不会出现在分享里。',
+        unsure: '本机认不全所有项目名、人名和公司名，所以不确定的内容列在下面供你核对。', auto: '「我的做法」「一个瞬间」是从复盘正文里自动摘的，原样放进了预览。', full: '「导出这份复盘」会包含全部镜子正文（不含「自己」这一域），同样会处理上面这些项。',
         name: '可能是项目名、产品名、公司名或人名', quote: '引号里可能是原话或具体名称', num: '数字可能对应金额、日期、编号或排名', life: '涉及工作单位、求职、收入、健康或家人', file: '像文件名、账号或链接' },
       en: { title: 'Privacy check', found: '{n} spots may be private. Take a look before exporting', none: 'Nothing obviously private found. Still take a look before exporting', show: 'Show', hide: 'Hide', hideBlock: 'Hide this block', hidden: 'Hidden',
-        done: 'Already removed on this device: emails, phone numbers, keys, session IDs, file paths{p}.', proj: ', and {n} project names found in the sources', inner: 'The “Yourself” domain never appears in a share.',
-        unsure: 'This device cannot recognise every project, person or company name, so uncertain text is listed below instead of being deleted.', auto: '"My practices" and "A moment" were picked from the review text as is.', full: '"Export this review" includes all mirror text (the “Yourself” domain excluded), with only the items above removed.',
+        hideProjects: 'Hide project names',
+        done: 'Already removed on this device: emails, phone numbers, keys, session IDs, file paths{p}.', proj: ', and replaced {n} project names with "a project"', projKept: '; project names are kept by default (toggle to hide)', inner: 'The “Yourself” domain never appears in a share.',
+        unsure: 'This device cannot recognise every project, person or company name, so uncertain text is listed below for your review.', auto: '"My practices" and "A moment" were picked from the review text as is.', full: '"Export this review" includes all mirror text (the “Yourself” domain excluded), with the same protections applied.',
         name: 'may be a project, product, company or person name', quote: 'quoted text may be an exact phrase or a specific name', num: 'numbers may be amounts, dates, IDs or rankings', life: 'mentions work, job search, income, health or family', file: 'looks like a file name, account or link' },
       ja: { title: 'プライバシーの確認', found: '{n} か所にプライバシーに関わる可能性があります。書き出す前にご確認ください', none: '目立つ手がかりはありませんでしたが、書き出す前にご確認ください', show: '開く', hide: '閉じる', hideBlock: 'このブロックを隠す', hidden: '非表示',
-        done: '端末内で除去済み：メール、電話番号、鍵、会話ID、ファイルパス{p}。', proj: '、出典から分かったプロジェクト名 {n} 件', inner: '「自分」の領域は共有に一切含まれません。',
-        unsure: 'プロジェクト名・人名・会社名をすべて見分けることはできないため、不確かなものは削除せず下に挙げています。', auto: '「私のやり方」「ひとつの瞬間」は振り返り本文からそのまま抜き出しています。', full: '「この振り返りを書き出す」には全ての鏡の本文（「自分」の領域を除く）が含まれます。',
+        hideProjects: 'プロジェクト名を隠す',
+        done: '端末内で除去済み：メール、電話番号、鍵、会話ID、ファイルパス{p}。', proj: '、およびプロジェクト名 {n} 件を「某项目」に置換済み', projKept: '（プロジェクト名は表示中・必要に応じて隠せます）', inner: '「自分」の領域は共有に一切含まれません。',
+        unsure: 'プロジェクト名・人名・会社名をすべて見分けることはできないため、不確かなものを下に挙げています。', auto: '「私のやり方」「ひとつの瞬間」は振り返り本文からそのまま抜き出しています。', full: '「この振り返りを書き出す」には全ての鏡の本文（「自分」の領域を除く）が含まれます。',
         name: 'プロジェクト名・製品名・会社名・人名の可能性', quote: '引用符内は原文や固有名の可能性', num: '数字は金額・日付・番号・順位の可能性', life: '勤務先・就職・収入・健康・家族に関わる内容', file: 'ファイル名・アカウント・リンクのようです' },
       es: { title: 'Revisión de privacidad', found: '{n} puntos pueden ser privados. Revísalos antes de exportar', none: 'No se encontró nada claramente privado. Revísalo igualmente antes de exportar', show: 'Ver', hide: 'Ocultar', hideBlock: 'Ocultar este bloque', hidden: 'Oculto',
-        done: 'Ya eliminado en este equipo: correos, teléfonos, claves, IDs de sesión, rutas{p}.', proj: ' y {n} nombres de proyecto hallados en las fuentes', inner: 'El dominio «Tú» nunca aparece al compartir.',
-        unsure: 'Este equipo no reconoce todos los nombres de proyectos, personas o empresas; lo dudoso se lista abajo en lugar de borrarse.', auto: '"Mi forma de trabajar" y "Un momento" se tomaron tal cual del texto del análisis.', full: '"Exportar este análisis" incluye todo el texto de los espejos (sin el dominio «Tú»).',
+        hideProjects: 'Ocultar nombres de proyectos',
+        done: 'Ya eliminado en este equipo: correos, teléfonos, claves, IDs de sesión, rutas{p}.', proj: ' y {n} nombres de proyecto sustituidos por «a project»', projKept: ' (se conservan los nombres de proyecto; puedes ocultarlos)', inner: 'El dominio «Tú» nunca aparece al compartir.',
+        unsure: 'Este equipo no reconoce todos los nombres de proyectos, personas o empresas; lo dudoso se lista abajo.', auto: '"Mi forma de trabajar" y "Un momento" se tomaron tal cual del texto del análisis.', full: '"Exportar este análisis" incluye todo el texto de los espejos (sin el dominio «Tú»).',
         name: 'puede ser un nombre de proyecto, producto, empresa o persona', quote: 'el texto entre comillas puede ser literal o un nombre', num: 'los números pueden ser importes, fechas, IDs o posiciones', life: 'menciona trabajo, búsqueda de empleo, ingresos, salud o familia', file: 'parece un archivo, cuenta o enlace' },
       fr: { title: 'Vérification de confidentialité', found: '{n} passages peuvent être privés. Jetez un œil avant d’exporter', none: 'Rien de manifestement privé. Jetez quand même un œil avant d’exporter', show: 'Afficher', hide: 'Masquer', hideBlock: 'Masquer ce bloc', hidden: 'Masqué',
-        done: 'Déjà retiré sur cet appareil : courriels, téléphones, clés, identifiants de session, chemins{p}.', proj: ', et {n} noms de projet trouvés dans les sources', inner: 'Le domaine « Vous-même » n’apparaît jamais dans un partage.',
-        unsure: 'Cet appareil ne reconnaît pas tous les noms de projets, de personnes ou d’entreprises ; le doute est listé ci-dessous plutôt que supprimé.', auto: '« Ma façon de faire » et « Un moment » sont repris tels quels du texte du débrief.', full: '« Exporter ce débrief » inclut tout le texte des miroirs (hors du domaine « Vous-même »).',
+        hideProjects: 'Masquer les noms de projet',
+        done: 'Déjà retiré sur cet appareil : courriels, téléphones, clés, identifiants de session, chemins{p}.', proj: ', et {n} noms de projet remplacés par « a project »', projKept: ' (noms de projet conservés par défaut ; masquables ici)', inner: 'Le domaine « Vous-même » n’apparaît jamais dans un partage.',
+        unsure: 'Cet appareil ne reconnaît pas tous les noms de projets, de personnes ou d’entreprises ; le doute est listé ci-dessous.', auto: '« Ma façon de faire » et « Un moment » sont repris tels quels du texte du débrief.', full: '« Exporter ce débrief » inclut tout le texte des miroirs (hors du domaine « Vous-même »).',
         name: 'peut être un nom de projet, de produit, d’entreprise ou de personne', quote: 'le texte entre guillemets peut être une citation ou un nom', num: 'les nombres peuvent être des montants, dates, identifiants ou classements', life: 'évoque travail, recherche d’emploi, revenus, santé ou famille', file: 'ressemble à un fichier, un compte ou un lien' },
       de: { title: 'Datenschutz-Check', found: '{n} Stellen könnten privat sein. Bitte vor dem Export ansehen', none: 'Nichts offensichtlich Privates gefunden. Bitte trotzdem vor dem Export ansehen', show: 'Zeigen', hide: 'Einklappen', hideBlock: 'Block ausblenden', hidden: 'Ausgeblendet',
-        done: 'Bereits lokal entfernt: E-Mails, Telefonnummern, Schlüssel, Sitzungs-IDs, Dateipfade{p}.', proj: ' sowie {n} aus den Quellen erkannte Projektnamen', inner: 'Der Bereich „Du selbst“ erscheint nie in einer Freigabe.',
-        unsure: 'Dieses Gerät erkennt nicht alle Projekt-, Personen- oder Firmennamen; Unsicheres wird unten aufgelistet statt gelöscht.', auto: '„Meine Arbeitsweise“ und „Ein Moment“ stammen unverändert aus dem Rückblick.', full: '„Diesen Rückblick exportieren“ enthält alle Spiegeltexte (ohne den Bereich „Du selbst“).',
+        hideProjects: 'Projektnamen ausblenden',
+        done: 'Bereits lokal entfernt: E-Mails, Telefonnummern, Schlüssel, Sitzungs-IDs, Dateipfade{p}.', proj: ' sowie {n} Projektnamen durch „a project“ ersetzt', projKept: ' (Projektnamen bleiben sichtbar; bei Bedarf ausblendbar)', inner: 'Der Bereich „Du selbst“ erscheint nie in einer Freigabe.',
+        unsure: 'Dieses Gerät erkennt nicht alle Projekt-, Personen- oder Firmennamen; Unsicheres wird unten aufgelistet.', auto: '„Meine Arbeitsweise“ und „Ein Moment“ stammen unverändert aus dem Rückblick.', full: '„Diesen Rückblick exportieren“ enthält alle Spiegeltexte (ohne den Bereich „Du selbst“).',
         name: 'könnte ein Projekt-, Produkt-, Firmen- oder Personenname sein', quote: 'Text in Anführungszeichen könnte ein Zitat oder Name sein', num: 'Zahlen könnten Beträge, Daten, IDs oder Ränge sein', life: 'betrifft Arbeitgeber, Jobsuche, Einkommen, Gesundheit oder Familie', file: 'sieht aus wie Datei, Konto oder Link' },
       ru: { title: 'Проверка приватности', found: 'Найдено мест, где может быть личное: {n}. Посмотрите перед экспортом', none: 'Явно личного не найдено. Всё равно посмотрите перед экспортом', show: 'Показать', hide: 'Свернуть', hideBlock: 'Скрыть блок', hidden: 'Скрыто',
-        done: 'Уже удалено на этом устройстве: почта, телефоны, ключи, номера сессий, пути к файлам{p}.', proj: ', а также названия проектов из источников: {n}', inner: 'Область «Вы сами» никогда не попадает в публикацию.',
-        unsure: 'Устройство не может распознать все названия проектов, имена и компании, поэтому сомнительное не удаляется, а перечислено ниже.', auto: '«Мой подход» и «Один момент» взяты из текста разбора как есть.', full: '«Экспорт разбора» включает весь текст граней (без области «Вы сами»).',
+        hideProjects: 'Скрывать названия проектов',
+        done: 'Уже удалено на этом устройстве: почта, телефоны, ключи, номера сессий, пути к файлам{p}.', proj: ', а названия проектов ({n}) заменены на «a project»', projKept: ' (названия проектов сохраняются; при желании можно скрыть)', inner: 'Область «Вы сами» никогда не попадает в публикацию.',
+        unsure: 'Устройство не может распознать все названия проектов, имена и компании, поэтому сомнительное перечислено ниже.', auto: '«Мой подход» и «Один момент» взяты из текста разбора как есть.', full: '«Экспорт разбора» включает весь текст граней (без области «Вы сами»).',
         name: 'может быть названием проекта, продукта, компании или именем', quote: 'текст в кавычках может быть цитатой или названием', num: 'числа могут быть суммами, датами, номерами или местами', life: 'касается работы, поиска работы, дохода, здоровья или семьи', file: 'похоже на файл, аккаунт или ссылку' },
       pt: { title: 'Verificação de privacidade', found: '{n} trechos podem ser privados. Dê uma olhada antes de exportar', none: 'Nada claramente privado. Mesmo assim, dê uma olhada antes de exportar', show: 'Mostrar', hide: 'Recolher', hideBlock: 'Ocultar este bloco', hidden: 'Oculto',
-        done: 'Já removido neste dispositivo: e-mails, telefones, chaves, IDs de sessão, caminhos{p}.', proj: ' e {n} nomes de projeto encontrados nas fontes', inner: 'O domínio «Você mesmo» nunca aparece ao compartilhar.',
-        unsure: 'Este dispositivo não reconhece todos os nomes de projetos, pessoas ou empresas; o que é incerto aparece abaixo em vez de ser apagado.', auto: '"Meu jeito de fazer" e "Um momento" foram tirados do texto da análise como estão.', full: '"Exportar esta análise" inclui todo o texto dos espelhos (sem o domínio «Você mesmo»).',
+        hideProjects: 'Ocultar nomes de projetos',
+        done: 'Já removido neste dispositivo: e-mails, telefones, chaves, IDs de sessão, caminhos{p}.', proj: ' e {n} nomes de projeto substituídos por "a project"', projKept: ' (nomes de projeto mantidos por padrão; oculte quando quiser)', inner: 'O domínio «Você mesmo» nunca aparece ao compartilhar.',
+        unsure: 'Este dispositivo não reconhece todos os nomes de projetos, pessoas ou empresas; o que é incerto aparece abaixo.', auto: '"Meu jeito de fazer" e "Um momento" foram tirados do texto da análise como estão.', full: '"Exportar esta análise" inclui todo o texto dos espelhos (sem o domínio «Você mesmo»).',
         name: 'pode ser nome de projeto, produto, empresa ou pessoa', quote: 'texto entre aspas pode ser literal ou um nome', num: 'números podem ser valores, datas, IDs ou posições', life: 'menciona trabalho, busca de emprego, renda, saúde ou família', file: 'parece arquivo, conta ou link' },
     }
     function privacyText(lang) { return PRIVACY_TEXT[(lang || 'zh').slice(0, 2)] || PRIVACY_TEXT.en }
@@ -7400,7 +7438,7 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
           h('button', { type: 'button', className: 'mel-btn mel-btn-subtle', onClick: () => setOpen(!open) }, open ? P.hide : P.show)),
         open ? h('div', null,
           h('ul', null,
-            h('li', null, P.done.replace('{p}', data.projectCount ? P.proj.replace('{n}', data.projectCount) : '')),
+            h('li', null, P.done.replace('{p}', data.projectCount ? (data.hideProjects ? P.proj.replace('{n}', data.projectCount) : (P.projKept || '')) : '')),
             h('li', null, P.inner),
             h('li', null, P.unsure),
             data.autoPicked ? h('li', null, P.auto) : null,
@@ -7414,7 +7452,7 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
                 : h('button', { type: 'button', className: 'mel-btn mel-btn-subtle', onClick: () => toggleBlock(it.block) }, P.hideBlock)))) : null) : null)
     }
 
-    function buildShareData(review, lang, userEdits = {}) {
+    function buildShareData(review, lang, userEdits = {}, { hideProjects = false } = {}) {
       const isZh = (lang || '').startsWith('zh')
       const langPrefix = (lang || 'zh').slice(0, 2)
       const safeDefaultCover = SAFE_DEFAULT_HEADLINES[langPrefix] || SAFE_DEFAULT_HEADLINES.zh
@@ -7427,7 +7465,7 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
       const canUseSummary = review?.meta?.generation?.stages === 2 || !hasPrivate
       const share = canUseSummary ? review?.share || {} : {}
       const projs = collectProjects(review)
-      const clean = s => cleanPrivacy(s, projs)
+      const clean = s => cleanPrivacy(s, projs, { hideProjects, lang })
 
       let headline = ''
       if (userEdits.headline !== undefined) {
@@ -7526,6 +7564,7 @@ body[data-ds-dark-theme] .mel .mel-wrap-review .mel-card { background: color-mix
 
       return {
         autoPicked,
+        hideProjects,
         projectCount: projs.size,
         headline,
         lines,
@@ -7668,14 +7707,17 @@ ${clone.outerHTML}
     function escapeAttr(s) { return String(s).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]) }
 
 
-    function ShareDrawer({ review, t, style, lang, onClose }) {
+    function ShareDrawer({ review, t, style, lang, hideProjects = false, onToggleHideProjects, onClose }) {
       const dark = document.body.hasAttribute('data-ds-dark-theme') || document.body.getAttribute('data-theme') === 'dark'
       const [shareStyle, setShareStyle] = useState(STYLE_IDS.includes(style) ? style : 'greek')
       const [theme, setTheme] = useState(dark ? 'dark' : 'light')
       const [userEdits, setUserEdits] = useState({})
+      const [localHideProjects, setLocalHideProjects] = useState(hideProjects)
+      const hideProj = onToggleHideProjects ? hideProjects : localHideProjects
+      const setHideProj = v => (onToggleHideProjects ? onToggleHideProjects(v) : setLocalHideProjects(v))
       const [hiddenBlocks, setHiddenBlocks] = useState(() => {
         const s = new Set()
-        const d0 = buildShareData(review, lang, {})
+        const d0 = buildShareData(review, lang, {}, { hideProjects: hideProj })
         if (!d0.hasStats) s.add('nums')
         if (!d0.practices || !d0.practices.length) s.add('practices')
         if (!d0.moment) s.add('moment')
@@ -7691,8 +7733,9 @@ ${clone.outerHTML}
       const [zoom, setZoom] = useState(0.6)
       const stageRef = useRef(null)
       const cardRef = useRef(null)
-      const data = buildShareData(review, lang, userEdits)
+      const data = buildShareData(review, lang, userEdits, { hideProjects: hideProj })
       const isZh = (lang || '').startsWith('zh')
+      const P = privacyText(lang)
 
       useEffect(() => {
         const fit = () => {
@@ -7829,6 +7872,9 @@ ${clone.outerHTML}
           seg(STYLE_IDS.map(id => [id, t(id)]), shareStyle, setShareStyle),
           h('p', { className: 'mel-share-hint', style: { marginTop: -6 } }, STYLE_ENDONYM[shareStyle] || ''),
           seg([['light', t('shareLight')], ['dark', t('shareDark')]], theme, setTheme),
+          h('label', { className: 'mel-proj-toggle' },
+            h('input', { type: 'checkbox', checked: hideProj, onChange: e => setHideProj(e.target.checked) }),
+            h('span', null, P.hideProjects)),
           h(PrivacyPanel, { data, hiddenBlocks, toggleBlock, lang, t }),
           h('p', { className: 'mel-share-hint' }, t('shareHideBlockHint')),
           h('div', { className: 'mel-share-actions' },
@@ -7906,11 +7952,12 @@ ${clone.outerHTML}
       }
       const [confirmDel, setConfirmDel] = useState(false)
       const [shareOpen, setShareOpen] = useState(false)
+      const [hideProjects, setHideProjects] = useState(false)
       const [exportToast, setExportToast] = useState('')
 
       const handleExportReview = async () => {
         try {
-          const res = await api('/export/review', { id: meta.id })
+          const res = await api('/export/review', { id: meta.id, hideProjects })
           if (res?.ok) {
             setExportToast(t('shareExportedToast'))
             setTimeout(() => setExportToast(''), 4000)
@@ -8095,6 +8142,9 @@ ${clone.outerHTML}
       return h(React.Fragment, null,
         h('header', { className: 'mel-review-top' }, tabs,
           h('div', { className: 'mel-review-actions' }, history,
+            h('label', { className: 'mel-proj-toggle' },
+              h('input', { type: 'checkbox', checked: hideProjects, onChange: e => setHideProjects(e.target.checked) }),
+              h('span', null, privacyText(lang).hideProjects)),
             h('button', { type: 'button', className: 'mel-btn mel-btn-subtle', onClick: handleExportReview }, t('exportReviewBtn')),
             h('button', { type: 'button', className: 'mel-btn mel-share-quiet', onClick: () => setShareOpen(true) }, '✦ ' + t('sharePostcardBtn')))),
         exportToast ? h('p', { role: 'status', className: 'mel-sub' }, exportToast) : null,
@@ -8123,7 +8173,7 @@ ${clone.outerHTML}
           ...foot.filter(Boolean).map((line, i) => h('p', { key: i }, line))),
         h('div', { className: 'mel-foot' }, deleteControl),
         evidenceCard ? h(EvidenceDrawer, { m: evidenceCard, t, copy, reportId: meta.id, onClose: () => setEvidenceCard(null) }) : null,
-        shareOpen ? h(ShareDrawer, { review, t, style, lang, onClose: () => setShareOpen(false) }) : null)
+        shareOpen ? h(ShareDrawer, { review, t, style, lang, hideProjects, onToggleHideProjects: setHideProjects, onClose: () => setShareOpen(false) }) : null)
     }
 
     // ---------- 主面板 ----------
