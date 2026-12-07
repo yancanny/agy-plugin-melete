@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { runInNewContext } from 'node:vm'
+import { Script, runInNewContext } from 'node:vm'
+import { loadSharedUiSource } from '../src/shared-ui.js'
 
 const source = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8')
 let module
@@ -75,4 +76,9 @@ test('legacy private letter is sealed in the shared reading panel', () => {
   }))
   assert.ok(tree.some(node => node.props?.className === 'mel-card mel-envelope'))
   assert.doesNotMatch(JSON.stringify(tree), /Synthetic letter body/)
+})
+
+test('Antigravity can mount the current DSH client through its shared UI adapter', async () => {
+  const source = await loadSharedUiSource()
+  assert.equal(typeof new Script(source).runInNewContext(), 'function')
 })

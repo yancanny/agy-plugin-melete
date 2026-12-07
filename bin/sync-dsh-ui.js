@@ -21,7 +21,7 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"' },
 })
 await writeFile(join(root, 'dist/client.js'), client)
-for (const name of ['review-stages.js', 'review-export.js']) {
+for (const name of ['review-stages.js', 'review-export.js', 'review-html-renderer.mjs']) {
   await copyFile(join(source, 'src', name), join(root, 'src', name))
 }
 for (const name of GALLERY_ASSETS) await copyFile(join(source, 'assets', name), join(root, 'assets', name))

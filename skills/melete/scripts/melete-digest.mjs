@@ -603,12 +603,16 @@ function replyIdentity(item) {
   return labels.length ? ` [${labels.join(' · ')}]` : ''
 }
 
+function digestCitation(session, item, project) {
+  return `${dayOf(item.time || session.created)} · ${SOURCE_LABELS[session.source]}（${session.source} / 本机） · ${project} · ${shortIdOf(session.id)} #${item.seq}`
+}
+
 function renderDigestSessions(real, sources, label, skipped, { userClip, aiClip, perSession, note, auto, toolboxText, statsSummary, hideProjects, projects }) {
   const fmtProj = p => (hideProjects ? replaceProjectsSmoothly(p, [p], 'zh') : redact(p))
   const out = [
     `# Melete 多宿主协作摘要 · ${label}`,
     '',
-    `> 纳入来源：${sources.map(s => SOURCE_LABELS[s] || s).join('、')}`,
+    `> 纳入来源：${sources.map(s => SOURCE_LABELS[s]).join('、') || '无'}`,
     `> 共 ${real.length} 段有用户亲手输入的会话；另有 ${auto} 段无用户输入（自动或子 Agent），只计数。`,
     statsSummary ? `> ${statsSummary}` : '',
     note ? `> ${note}` : '',
@@ -641,7 +645,7 @@ function renderDigestSessions(real, sources, label, skipped, { userClip, aiClip,
       if (!it) { out.push(`- ……（中间略去 ${items.length - perSession} 条）`); continue }
       const rawTxt = clip(it.text.replace(/\s+/g, ' '), it.who === '用户' ? userClip : aiClip)
       const txt = hideProjects ? replaceProjectsSmoothly(rawTxt, projects, 'zh') : rawTxt
-      out.push(`- ${it.who}（#${it.seq}）${it.who === 'AI' ? replyIdentity(it) : ''}：${txt} · ${dayOf(it.time || s.created)} · ${s.source} · ${proj} · ${sid} #${it.seq}`)
+      out.push(`- ${it.who}（#${it.seq}）${it.who === 'AI' ? replyIdentity(it) : ''}：${txt} · ${digestCitation(s, it, proj)}`)
     }
     out.push('')
   }
@@ -650,9 +654,9 @@ function renderDigestSessions(real, sources, label, skipped, { userClip, aiClip,
 
 function buildDomainSlices(base, signalsText, maximum) {
   const lines = base.split('\n')
-  const user = lines.filter(line => /^- 用户（#\d+）/.test(line) && /[\w-]+\s*#\d/.test(line))
+  const user = lines.filter(line => /^- 用户（#\d+）/.test(line) && /[\w-]+ #\d+$/.test(line))
   const scene = lines.filter(line => /^#{1,3} |^- 模型/.test(line))
-  const paired = lines.filter(line => /[\w-]+\s*#\d/.test(line))
+  const paired = [...lines, ...signalsText.split('\n')].filter(line => /^- (?:用户|AI|工具事件)/.test(line) && /[\w-]+ #\d+$/.test(line))
   const societal = /(?:客户|同事|需求方|外部|反馈|交付|发布|读者|观众|用户反馈|批评|\b(?:client|team|feedback|publish|customer|audience|stakeholder)\b)/i
   const external = paired.filter(line => societal.test(line))
   const compact = (groups, cap = maximum) => {
@@ -701,11 +705,16 @@ export function buildMultiHostDigest({
   const bySource = {}
 
   for (const src of chosen) {
+    if (!safeEntry(sourceRoot(src), 'dir')) {
+      bySource[src] = { status: 'unavailable' }
+      continue
+    }
     const { all, inRange } = readAllForSource(src, since, until, skipped)
     allRoster.push(...all)
     allInRange.push(...inRange)
     const srcCalc = computeRhythmAndStats(inRange, { since, until, provider: src, allSessions: all })
     bySource[src] = {
+      status: inRange.length ? 'read' : 'no_records_in_range',
       sessions: inRange.length,
       withUserInput: srcCalc.shareStats.withUserInput,
       userMessages: srcCalc.shareStats.userMessages,
@@ -720,6 +729,9 @@ export function buildMultiHostDigest({
     provider: chosen.length === 1 ? chosen[0] : 'multi',
     allSessions: allRoster,
   })
+  const availableSources = chosen.filter(src => bySource[src].status === 'read')
+  const coverageNote = chosen.filter(src => bySource[src].status !== 'read').map(src =>
+    `${SOURCE_LABELS[src]}：${bySource[src].status === 'unavailable' ? '本机目录不存在或不可访问' : '范围内没有可读记录'}`).join('；')
   const projects = calc.shareStats.projects
   const real = allInRange.filter(s => s.user.length > 0).sort((a, b) => a.created - b.created)
   const auto = allInRange.length - real.length
@@ -728,7 +740,7 @@ export function buildMultiHostDigest({
   const describeSignal = (session, item, who, value) => {
     const proj = hideProjects ? replaceProjectsSmoothly(session.project || '', [session.project], 'zh') : redact(session.project || '未知项目')
     const val = hideProjects ? replaceProjectsSmoothly(value, projects, 'zh') : value
-    return `- ${who}${who.startsWith('AI') ? replyIdentity(item) : ''}：${val} · ${dayOf(item.time || session.created)} · ${session.source} · ${proj} · ${shortIdOf(session.id)} #${item.seq}`
+    return `- ${who}${who.startsWith('AI') ? replyIdentity(item) : ''}：${val} · ${digestCitation(session, item, proj)}`
   }
 
   const signals = summarizeAiSignals(real, Math.floor(maxChars * 0.28), describeSignal, redact)
@@ -740,15 +752,15 @@ export function buildMultiHostDigest({
   let text = ''
   let used = real
   for (const [u, a, n] of tiers) {
-    text = renderDigestSessions(real, chosen, label, skipped, { userClip: u, aiClip: a, perSession: n, note: '', auto, toolboxText, statsSummary, hideProjects, projects })
+    text = renderDigestSessions(real, availableSources, label, skipped, { userClip: u, aiClip: a, perSession: n, note: coverageNote, auto, toolboxText, statsSummary, hideProjects, projects })
     if (text.length <= baseBudget) break
   }
   if (text.length > baseBudget && real.length > 0) {
     const [u, a, n] = tiers[tiers.length - 1]
     for (let k = 2; k <= real.length; k++) {
       used = real.filter((_, idx) => idx % k === 0)
-      const note = `会话太多，沿时间均匀抽取了 ${used.length} 段（共 ${real.length} 段）。`
-      text = renderDigestSessions(used, chosen, label, skipped, { userClip: u, aiClip: a, perSession: n, note, auto, toolboxText, statsSummary, hideProjects, projects })
+      const note = [coverageNote, `会话太多，沿时间均匀抽取了 ${used.length} 段（共 ${real.length} 段）。`].filter(Boolean).join('。')
+      text = renderDigestSessions(used, availableSources, label, skipped, { userClip: u, aiClip: a, perSession: n, note, auto, toolboxText, statsSummary, hideProjects, projects })
       if (text.length <= baseBudget) break
     }
   }

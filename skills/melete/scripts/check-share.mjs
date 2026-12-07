@@ -74,15 +74,15 @@ export function checkShare(raw, { isHtml = false, data = null, includeSelf = fal
     if (/\{\{[^}]+\}\}/.test(raw)) errors.push('还有没填的占位符 {{…}}');
   }
 
-  const isDeck = Boolean(data && (data.deck || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.society) || Array.isArray(data.matchedDims) || Array.isArray(data.methods)));
+  const isDeck = Boolean(data && (data.deck || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.ai_side?.mirrors) || Array.isArray(data.self) || Array.isArray(data.inner) || Array.isArray(data.society) || Array.isArray(data.matchedDims) || Array.isArray(data.methods)));
 
   if (data) {
-    if (data.aiSource !== undefined && (typeof data.aiSource !== 'string' || data.aiSource.length > 160 || /[\r\n<>]/.test(data.aiSource) || (data.aiSource.trim() && !data.ai && !(data.aiCards || []).length))) {
+    if (data.aiSource !== undefined && (typeof data.aiSource !== 'string' || data.aiSource.length > 160 || /[\r\n<>]/.test(data.aiSource) || (data.aiSource.trim() && !data.ai && !(data.aiCards || []).length && !(data.ai_side?.mirrors || []).length))) {
       errors.push('aiSource 必须是跟在 AI 表现后的一行短来源名称')
     }
     if (isDeck) {
       if ((data.numbers || []).length > 4) errors.push(`数字超过上限：${data.numbers.length} > 4`);
-      const totalCards = (data.usage || []).length + (data.aiCards || []).length + (data.society || []).length + (data.mirrors || []).length;
+      const totalCards = (data.usage || []).length + (data.aiCards || data.ai_side?.mirrors || []).length + (data.society || []).length + (data.mirrors || []).length;
       if (!totalCards) errors.push('至少要有一条公开观察');
     } else {
       const lim = LIMITS[data.kind] || LIMITS.year;

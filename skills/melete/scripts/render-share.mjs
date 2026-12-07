@@ -18,6 +18,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkShare, readShareFile, shareText } from './check-share.mjs';
 
+import { isSelfObservation } from './review-html-renderer.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 
 const LABELS = {
@@ -205,10 +207,10 @@ export function matchSkillMethods(matchedDims = [], lang = 'zh', limit = 3) {
 }
 
 function isDeckData(data) {
-  return Boolean(data && (data.deck || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.society) || Array.isArray(data.matchedDims) || Array.isArray(data.methods)));
+  return Boolean(data && (data.deck || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.ai_side?.mirrors) || Array.isArray(data.society) || Array.isArray(data.self) || Array.isArray(data.inner) || Array.isArray(data.matchedDims) || Array.isArray(data.methods) || data.advice || data.chapterQuestions));
 }
 
-const CIV_STYLES = {
+export const CIV_STYLES = {
   greek: { name: '古希腊', mark: 'Μ', nums: ['Αʹ', 'Βʹ', 'Γʹ', 'Δʹ', 'Εʹ', 'Ϛʹ'], light: { paper: '#f6f1e6', card: '#fffdfa', ac: '#2f5f8f', ac2: '#b0683e' }, dark: { paper: '#10141d', card: '#181e2b', ac: '#9dc0e6', ac2: '#e0a27c' } },
   chinese: { name: '中国古代', mark: '复盘', nums: ['卷壹', '卷贰', '卷叁', '卷肆', '卷伍', '卷陆'], light: { paper: '#f5ecdb', card: '#fffdf7', ac: '#b4392a', ac2: '#2d6f7e' }, dark: { paper: '#14110e', card: '#1e1915', ac: '#e8a294', ac2: '#93c7cf' } },
   babylonian: { name: '古巴比伦', mark: '✶', nums: ['▾', '▾▾', '▾▾▾', '▾▾▾▾', '▾▾▾▾▾', '✶'], light: { paper: '#f4ecda', card: '#fdf9f0', ac: '#2b4a94', ac2: '#b8862b' }, dark: { paper: '#0c0f1d', card: '#14192d', ac: '#a8bff0', ac2: '#e6c27a' } },
@@ -233,16 +235,16 @@ export function pickCivilizationStyle(lang = 'zh', explicit = '') {
 }
 
 const SHARE_LOCALES = JSON.parse(readFileSync(join(here, '..', 'references', 'share-locales.json'), 'utf8'));
-const shareLocale = lang => SHARE_LOCALES[String(lang || 'zh').slice(0, 2).toLowerCase()] || SHARE_LOCALES.en;
+export const shareLocale = lang => SHARE_LOCALES[String(lang || 'zh').slice(0, 2).toLowerCase()] || SHARE_LOCALES.en;
 
-function formatSkillDim(raw, locale) {
+export function formatSkillDim(raw, locale) {
   const value = String(raw || '').trim();
   const code = (value.toUpperCase().match(/^[HASIT]\d+(?:\.\d+)?/) || [''])[0];
   return locale.dimensions[code] || locale.dimensions[code.split('.')[0]] || value;
 }
 
-export function renderDeckHtml(data, { includeSelf = false, style = '', theme = 'auto' } = {}) {
-  const lang = data.lang || 'zh';
+export function renderDeckHtml(data, { includeSelf = true, style = '', theme = 'auto' } = {}) {
+  const lang = data.lang || data.meta?.lang || 'zh';
   const isZh = lang.startsWith('zh');
   const locale = shareLocale(lang);
   const styleId = pickCivilizationStyle(lang, style || data.style);
@@ -253,17 +255,32 @@ export function renderDeckHtml(data, { includeSelf = false, style = '', theme = 
   const sourceNote = isZh
     ? 'AI 生成的个人复盘，基于分享者选定的会话。' + (aiSource ? ' 名称仅标明对应记录的来源，所提及的厂商未审核或背书。' : '')
     : 'AI-generated personal review of selected sessions.' + (aiSource ? ' Names identify the cited sources. No provider review or endorsement.' : '');
+  const rawAiCards = Array.isArray(data.aiCards) && data.aiCards.length ? data.aiCards : (Array.isArray(data.ai_side?.mirrors) ? data.ai_side.mirrors : []);
   const methods = Array.isArray(data.methods) && data.methods.length
     ? data.methods.slice(0, 3)
-    : matchSkillMethods(data.matchedDims || [...(data.usage || []), ...(data.aiCards || []), ...(data.society || []), ...(data.mirrors || [])].map(c => c.dimension), lang, 3);
-  const publicCards = list => (Array.isArray(list) ? list : []).filter(card =>
-    ![card?.dimension, card?.domain, card?.code].some(value => /^(?:I[1-6]|I$|self|inner)/i.test(value || '')));
-  const usageCards = publicCards( Array.isArray(data.usage) && data.usage.length ? data.usage : data.mirrors);
-  const aiCards = publicCards(Array.isArray(data.aiCards) && data.aiCards.length ? data.aiCards : (data.ai ? [{ title: labels.ai, line: data.ai }] : []));
+    : matchSkillMethods(data.matchedDims || [...(data.usage || []), ...rawAiCards, ...(data.society || []), ...(data.mirrors || [])].map(c => c.dimension), lang, 3);
+  const publicCards = list => (Array.isArray(list) ? list : []).filter(card => card && !isSelfObservation(card));
+  const usageCards = publicCards(Array.isArray(data.usage) && data.usage.length ? data.usage : data.mirrors);
+  const aiCards = publicCards(rawAiCards.length ? rawAiCards : (data.ai ? [{ title: labels.ai, line: data.ai }] : []));
   const societyCards = publicCards(data.society);
-  const selfCards = includeSelf && Array.isArray(data.self) ? data.self : [];
+  const selfCards = includeSelf ? (Array.isArray(data.self) ? data.self : Array.isArray(data.inner) ? data.inner : []) : [];
+  const legacyPrivateOverview = !includeSelf && data.meta?.generation?.stages !== 2 &&
+    Boolean(data.self?.length || data.inner?.length || data.self_letter ||
+      [data.usage, data.mirrors, rawAiCards, data.society].some(list => Array.isArray(list) && list.some(isSelfObservation)));
+  const usageAdvice = data.usageAdvice || data.advice?.H?.[0]?.body || '';
+  const aiAdvice = data.aiAdvice || data.advice?.A?.[0]?.body || '';
+  const societyAdvice = data.societyAdvice || data.advice?.S?.[0]?.body || '';
+  const selfAdvice = data.selfAdvice || data.advice?.I?.[0]?.body || '';
+  const noteToAi = data.noteToAi || data.ai_side?.note_to_ai || '';
+  const usageQuestion = data.usageQuestion || data.chapterQuestions?.H || '';
+  const aiQuestion = data.aiQuestion || data.chapterQuestions?.A || '';
+  const societyQuestion = data.societyQuestion || data.chapterQuestions?.S || '';
+  const selfQuestion = data.selfQuestion || data.chapterQuestions?.I || '';
+  const monthlyPulse = Array.isArray(data.monthlyPulse) ? data.monthlyPulse : data.meta?.rhythmDetail?.monthly_intensity;
+  const anchorTime = data.anchorTime || data.meta?.rhythmDetail?.anchor_moment || '';
+  const rangeText = typeof data.range === 'string' && data.range ? data.range : (data.meta?.rangeLabel || (typeof data.meta?.range === 'string' ? data.meta.range : ''));
 
-  const coverNote = data.shareCoverNote || data.summary || '';
+  const coverNote = legacyPrivateOverview ? '' : (data.shareCoverNote || data.prelude || data.summary || '');
   const pages = [];
   pages.push({
     id: 'overview',
@@ -271,22 +288,22 @@ export function renderDeckHtml(data, { includeSelf = false, style = '', theme = 
     sub: locale.pages.overview.sub,
     body: () => `
       <div class="hero">
-        <div class="top"><span class="mark">${isZh ? '复盘' : 'Μ'}</span><span class="word">Melete</span><span class="range">${esc(data.range || '')}</span></div>
-        <h1 class="headline">${esc(data.title || '')}</h1>
+        <div class="top"><span class="mark">${isZh ? '复盘' : 'Μ'}</span><span class="word">Melete</span><span class="range">${esc(rangeText)}</span></div>
+        <h1 class="headline">${esc(legacyPrivateOverview ? locale.pages.overview.title : (data.title || ''))}</h1>
         ${coverNote ? `<p class="summary">${emph(coverNote)}</p>` : ''}
       </div>
       <div class="content">
         ${(data.numbers || []).length ? `<div class="nums">${(data.numbers || []).slice(0, 4).map(n => `<div class="num"><b>${esc(n.value)}</b><span>${esc(n.label)}</span></div>`).join('')}</div>` : ''}
-        ${Array.isArray(data.monthlyPulse) && data.monthlyPulse.length === 12 && data.monthlyPulse.some(v => v > 0) ? (() => {
-          const mx = Math.max(1, ...data.monthlyPulse);
-          const bars = data.monthlyPulse.map((v, i) => {
+        ${Array.isArray(monthlyPulse) && monthlyPulse.length === 12 && monthlyPulse.some(v => v > 0) ? (() => {
+          const mx = Math.max(1, ...monthlyPulse);
+          const bars = monthlyPulse.map((v, i) => {
             const bh = Math.max(8, Math.round(84 * (v / mx)));
             const x = 10 + i * 70;
             return `<rect x="${x}" y="${96 - bh}" width="46" height="${bh}" rx="8" fill="var(--ac)" opacity="${(0.28 + 0.72 * v / mx).toFixed(2)}"/><text x="${x + 23}" y="122" text-anchor="middle" font-size="18" fill="var(--sub)">${i + 1}</text>`;
           }).join('');
-          return `<div class="panel"><div class="panel-head"><span>${esc(locale.pulseTitle)}</span>${data.anchorTime ? `<b>${esc(data.anchorTime)}</b>` : ''}</div><svg viewBox="0 0 856 132" width="100%" height="132">${bars}</svg></div>`;
+          return `<div class="panel"><div class="panel-head"><span>${esc(locale.pulseTitle)}</span>${anchorTime ? `<b>${esc(anchorTime)}</b>` : ''}</div><svg viewBox="0 0 856 132" width="100%" height="132">${bars}</svg></div>`;
         })() : ''}
-        ${data.question ? `<div class="q">${esc(data.question)}</div>` : ''}
+        ${!legacyPrivateOverview && data.question ? `<div class="q">${esc(data.question)}</div>` : ''}
       </div>`,
   });
 
@@ -324,39 +341,39 @@ function skillMomentTag(rawDim, isZh) {
     return `<div class="glossary"><div class="box-k">${esc(locale.glossaryTitle)}</div>${items.slice(0, 6).map(g => `<div class="gl-item"><b>${esc(g.term)}</b>${esc(g.definition)}</div>`).join('')}</div>`;
   };
 
-  if (usageCards.length || data.usageAdvice || data.usageQuestion) {
+  if (usageCards.length || usageAdvice || usageQuestion) {
     pages.push({
       id: 'usage',
       title: locale.pages.usage.title,
       sub: locale.pages.usage.sub,
-      body: () => `<div class="content">${usageCards.length ? renderCards(usageCards) : ''}${data.usageAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceH)}</div><p>${emph(data.usageAdvice)}</p></div>` : ''}${renderGlossary(usageCards)}${data.usageQuestion ? `<div class="q">${esc(data.usageQuestion)}</div>` : ''}</div>`,
+      body: () => `<div class="content">${usageCards.length ? renderCards(usageCards) : ''}${usageAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceH)}</div><p>${emph(usageAdvice)}</p></div>` : ''}${renderGlossary(usageCards)}${usageQuestion ? `<div class="q">${esc(usageQuestion)}</div>` : ''}</div>`,
     });
   }
 
-  if (aiCards.length || data.noteToAi || data.aiAdvice || data.aiQuestion) {
+  if (aiCards.length || noteToAi || aiAdvice || aiQuestion) {
     pages.push({
       id: 'ai',
       title: locale.pages.ai.title,
       sub: locale.pages.ai.sub,
-      body: () => `<div class="content">${aiCards.length ? renderCards(aiCards, Boolean(aiSource)) : ''}${aiSource ? `<div class="pill">${esc(aiSource)}</div>` : ''}${data.noteToAi ? `<div class="box ai-box"><div class="box-k">${esc(locale.noteToAiTitle)}</div><p>${esc(data.noteToAi)}</p></div>` : ''}${data.aiAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceA)}</div><p>${emph(data.aiAdvice)}</p></div>` : ''}${renderGlossary(aiCards)}${data.aiQuestion ? `<div class="q">${esc(data.aiQuestion)}</div>` : ''}</div>`,
+      body: () => `<div class="content">${aiCards.length ? renderCards(aiCards, Boolean(aiSource)) : ''}${aiSource ? `<div class="pill">${esc(aiSource)}</div>` : ''}${noteToAi ? `<div class="box ai-box"><div class="box-k">${esc(locale.noteToAiTitle)}</div><p>${esc(noteToAi)}</p></div>` : ''}${aiAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceA)}</div><p>${emph(aiAdvice)}</p></div>` : ''}${renderGlossary(aiCards)}${aiQuestion ? `<div class="q">${esc(aiQuestion)}</div>` : ''}</div>`,
     });
   }
 
-  if (societyCards.length || data.societyAdvice || data.societyQuestion) {
+  if (societyCards.length || societyAdvice || societyQuestion) {
     pages.push({
       id: 'society',
       title: locale.pages.society.title,
       sub: locale.pages.society.sub,
-      body: () => `<div class="content">${societyCards.length ? renderCards(societyCards) : ''}${data.societyAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceS)}</div><p>${emph(data.societyAdvice)}</p></div>` : ''}${renderGlossary(societyCards)}${data.societyQuestion ? `<div class="q">${esc(data.societyQuestion)}</div>` : ''}</div>`,
+      body: () => `<div class="content">${societyCards.length ? renderCards(societyCards) : ''}${societyAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceS)}</div><p>${emph(societyAdvice)}</p></div>` : ''}${renderGlossary(societyCards)}${societyQuestion ? `<div class="q">${esc(societyQuestion)}</div>` : ''}</div>`,
     });
   }
 
-  if (includeSelf && (selfCards.length || data.selfAdvice || data.selfQuestion)) {
+  if (includeSelf && (selfCards.length || selfAdvice || selfQuestion)) {
     pages.push({
       id: 'self',
       title: locale.pages.self.title,
       sub: locale.pages.self.sub,
-      body: () => `<div class="content">${selfCards.length ? renderCards(selfCards) : ''}${data.selfAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceI)}</div><p>${emph(data.selfAdvice)}</p></div>` : ''}${renderGlossary(selfCards)}${data.selfQuestion ? `<div class="q">${esc(data.selfQuestion)}</div>` : ''}<div class="health-note">${isZh ? '私密自省页 · 外发前请自行决定是否上传。AI 的判断并不准确，涉及健康与心理请以专业医生诊断为准。' : 'Private page · Decide before sharing publicly. AI observations are not medical advice.'}</div></div>`,
+      body: () => `<div class="content">${selfCards.length ? renderCards(selfCards) : ''}${selfAdvice ? `<div class="box"><div class="box-k">${esc(locale.adviceI)}</div><p>${emph(selfAdvice)}</p></div>` : ''}${renderGlossary(selfCards)}${selfQuestion ? `<div class="q">${esc(selfQuestion)}</div>` : ''}<div class="health-note">${isZh ? '提示：如需公开分享请留意个人隐私内容。AI 的判断并不准确，涉及健康与心理请以专业医生诊断为准。' : 'Note: Mind personal privacy before sharing publicly. AI observations are not medical advice.'}</div></div>`,
     });
   }
 
@@ -387,7 +404,7 @@ function skillMomentTag(rawDim, isZh) {
   const sections = pages.map((p, i) => {
     const num = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
     const vol = styleId === 'chinese' && isZh ? (civ.nums[i] || String(i + 1)) : String(i + 1).padStart(2, '0');
-    const head = p.id === 'overview' ? '' : `<header class="inner-head"><div class="top"><span class="mark">${esc(civ.mark)}</span><span class="word">Melete</span><span class="range">${esc(data.range || '')}</span><span class="pno">${num}</span></div><div class="kicker">${esc(vol)}</div><h1>${esc(p.title)}</h1><p class="sub">${esc(p.sub)}</p>${renderDirBar(p.id)}</header>`;
+    const head = p.id === 'overview' ? '' : `<header class="inner-head"><div class="top"><span class="mark">${esc(civ.mark)}</span><span class="word">Melete</span><span class="range">${esc(rangeText)}</span><span class="pno">${num}</span></div><div class="kicker">${esc(vol)}</div><h1>${esc(p.title)}</h1><p class="sub">${esc(p.sub)}</p>${renderDirBar(p.id)}</header>`;
     const foot = data.signature === false ? '' : `<footer class="foot"><p class="sn">${esc(sourceNote)}</p><div class="foot-row"><span>Melete · ${esc(labels.signature)}</span><span class="pno">${num}</span></div></footer>`;
     return `<section class="mel-page" data-page="${esc(p.id)}" data-style="${esc(styleId)}">${head}${p.body()}${foot}</section>`;
   }).join('\n');
@@ -552,21 +569,43 @@ async function screenshotPages(browser, htmlFile, outDir, makePngName, width = 1
 async function main() {
   const args = process.argv.slice(2);
   const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
-  const taken = new Set(['--out', '--name', '--browser', '--tool', '--period', '--style', '--theme'].map(opt).filter(Boolean));
+  const taken = new Set(['--out', '--name', '--browser', '--tool', '--period', '--style', '--theme', '--redactions'].map(opt).filter(Boolean));
   const input = args.find((a) => !a.startsWith('--') && !taken.has(a));
   if (!input) {
-    console.error('用法：node render-share.mjs share.json --out <目录> [--png] [--html] [--style greek|chinese|...] [--theme light|dark|auto] [--tool <名>] [--period <周期>] [--include-self]');
+    console.error('用法：node render-share.mjs review.json --out <目录> [--png] [--html] [--style greek|chinese|...] [--theme light|dark|auto] [--tool <名>] [--period <周期>] [--hide-projects] [--redactions <json>] [--no-self]');
     process.exit(2);
   }
   const wantPng = args.includes('--png');
   const wantHtml = args.includes('--html') || !wantPng;
-  const includeSelf = args.includes('--include-self');
   const chosenTheme = opt('--theme') || 'auto';
   const outDir = resolve(opt('--out') || '.');
   const explicitName = opt('--name');
   const data = JSON.parse(readShareFile(input));
+  const deck = isDeckData(data);
+  const includeSelf = args.includes('--no-self') || args.includes('--public-only')
+    ? false
+    : (args.includes('--include-self') || deck);
+  const redactionPath = opt('--redactions');
+  if (redactionPath) {
+    const redactions = JSON.parse(readShareFile(redactionPath));
+    if (!redactions || typeof redactions !== 'object' || Array.isArray(redactions) || Object.values(redactions).some(v => typeof v !== 'string')) {
+      throw new Error('匿名化清单需要使用名称到替换文本的 JSON 对象');
+    }
+    const keys = Object.keys(redactions).filter(k => k.trim()).sort((a, b) => b.length - a.length);
+    if (keys.length) {
+      const re = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu');
+      const applyRedactions = value => {
+        if (Array.isArray(value)) return value.map(applyRedactions);
+        if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, applyRedactions(v)]));
+        return typeof value === 'string' ? value.replace(re, m => redactions[m]) : value;
+      };
+      for (const key of Object.keys(data)) {
+        if (!['lang', 'kind', 'style', 'matchedDims'].includes(key)) data[key] = applyRedactions(data[key]);
+      }
+    }
+  }
   if (args.includes('--hide-projects')) {
-    const names = [data.meta?.project, ...(data.meta?.projects || []), ...(data.projectNames || [])]
+    const names = [data.meta?.project, ...(data.meta?.projects || []), ...(data.meta?.shareStats?.projects || []), ...(data.projectNames || [])]
     const alternatives = [...new Set(names.filter(name => typeof name === 'string' && name.trim().length >= 2))]
       .sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
@@ -575,23 +614,23 @@ async function main() {
       function hide(value) {
         if (Array.isArray(value)) return value.map(hide)
         if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, hide(entry)]))
-        return typeof value === 'string' ? value.replace(projects, /^(zh|ja)/i.test(data.lang || 'zh') ? '某项目' : 'a project') : value
+        return typeof value === 'string' ? value.replace(projects, /^(zh|ja)/i.test(data.lang || data.meta?.lang || 'zh') ? '某项目' : 'a project') : value
       }
       for (const key of Object.keys(data)) {
         if (!['lang', 'kind', 'style', 'meta', 'projectNames', 'matchedDims'].includes(key)) data[key] = hide(data[key])
       }
     }
   }
-  data.lang ||= 'zh';
+  data.lang ||= data.meta?.lang || 'zh';
   data.kind ||= 'year';
   if (data.signature === undefined) data.signature = true;
 
-  const deck = isDeckData(data);
   const cleanTok = s => String(s || '').replace(/[^\p{L}\p{N}_.-]+/gu, '').replace(/\.+/g, '.').replace(/^[._-]+|[._-]+$/g, '').slice(0, 32);
   const now = new Date();
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
   const locale = shareLocale(data.lang);
-  const period = cleanTok(opt('--period') || (data.kind === 'year' ? ((String(data.range || '').match(/\d{4}/) || [String(now.getFullYear())])[0] + locale.yearSuffix) : (data.periodLabel || locale.allPeriod)));
+  const rangeStr = typeof data.range === 'string' && data.range ? data.range : (data.meta?.rangeLabel || '');
+  const period = cleanTok(opt('--period') || (data.kind === 'year' ? ((rangeStr.match(/\d{4}/) || [String(now.getFullYear())])[0] + locale.yearSuffix) : (data.periodLabel || locale.allPeriod)));
   const tool = cleanTok(opt('--tool') || 'Skill');
   const base = explicitName || (deck ? [locale.filePrefix, period, tool, stamp].filter(Boolean).join('-') : 'melete-share');
 
@@ -603,7 +642,7 @@ async function main() {
     ? renderDeckHtml(data, { includeSelf, style: finalStyle, theme: chosenTheme })
     : fill(readFileSync(join(here, '..', 'assets', 'share.html'), 'utf8'), data);
 
-  const a = checkShare(shareText(data, { includeSelf }), { data, includeSelf });
+  const a = checkShare(deck ? '' : shareText(data, { includeSelf }), { data, includeSelf });
   const b = checkShare(html, { isHtml: true, includeSelf });
   const errors = [...new Set([...a.errors, ...b.errors])];
   const warns = [...new Set([...a.warns, ...b.warns])];

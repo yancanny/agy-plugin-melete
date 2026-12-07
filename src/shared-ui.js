@@ -28,8 +28,9 @@ export function adaptDshClient(source) {
   replace('position: fixed; inset: 0; z-index: 10000; display: grid;', 'position: absolute; inset: 0; z-index: 10000; display: grid;')
   source = source.replaceAll('@media (max-width: 860px) {', '@media (max-width: 1120px) {')
   replace("const customOk = range.kind !== 'custom' || (from && to && from <= to)", "const customOk = range.kind !== 'custom' || (from && to && from <= to && to <= todayText())")
-  replace("if (['reading', 'writing', 'saving', 'partial_failed'].includes(s.job.state)) setView('running')\n            else setView('home')", "if (s.settings.defaultDays !== null) setRange(rangeFromDefault(s.settings.defaultDays))\n            if (['reading', 'writing', 'saving', 'partial_failed'].includes(s.job.state)) setView('running')\n            else setView('home')")
-  replace("setRange(rangeFromDefault(s.settings.defaultDays))\n              if", "if (s.settings.defaultDays !== null) setRange(rangeFromDefault(s.settings.defaultDays))\n              if")
+  replace("const initialRange = s => s.edition === 'Magpie' && s.settings.defaultDays == null",
+    "const initialRange = s => s.settings.defaultDays == null")
+  replace("if (s.edition === 'Magpie') setRange(initialRange(s))", "setRange(initialRange(s))")
   replace("h('span', null, t('privacyNote', { model: model || '—' }))",
     "h('span', null, hostText(lang, (state && state.localModel && state.localModel.kind) === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("h('p', { className: 'mel-sub', style: { margin: 0 } }, t('privacyText'))",
@@ -48,7 +49,6 @@ export function adaptDshClient(source) {
   replace('foot.push(costLine)', "if (usageLine) foot.push(usageLine)")
   replace("const errorText = code => (", "const errorText = code => hostText(lang, code) || (")
   replace("baseT(key, vars))", String.raw`hostText(lang, key) || String(baseT(key, vars)).replace(/\bDSH\b/g, 'Antigravity'))`)
-  replace("const current = rangeFromDefault(settings.defaultDays)", "const current = settings.defaultDays === null ? { kind: 'year' } : rangeFromDefault(settings.defaultDays)")
   replace("...RANGE_OPTIONS.filter(o => o.id !== 'custom').map(o => {", "...[{ id: 'year', label: 'homeByYear' }, ...RANGE_OPTIONS.filter(o => o.id !== 'custom')].map(o => {")
   replace("const n = o.id === 'all' ? 0 : Number(o.id)", "const n = o.id === 'year' ? null : o.id === 'all' ? 0 : Number(o.id)")
   replace("setRange(rangeFromDefault(n))", "if (n === null) setSelectedYear(defaultYear); setRange(n === null ? { kind: 'year', year: defaultYear } : rangeFromDefault(n))")

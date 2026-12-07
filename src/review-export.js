@@ -1,3 +1,17 @@
+import { readFileSync } from 'node:fs'
+import { renderMeleteReviewHtml } from './review-html-renderer.mjs'
+
+let cachedMethods = null
+function loadMethods() {
+  if (cachedMethods !== null) return cachedMethods
+  try {
+    cachedMethods = JSON.parse(readFileSync(new URL('../lens/methods.json', import.meta.url), 'utf8'))
+  } catch {
+    cachedMethods = []
+  }
+  return cachedMethods
+}
+
 function isPrivateObservation(card) {
   const markers = [card?.dimension, card?.domain, card?.code]
   return markers.some(value => typeof value === 'string' &&
@@ -143,7 +157,7 @@ function sourceExportNote(zh, named) {
     : (zh ? 'AI 生成的个人复盘，基于分享者选定的会话。' : 'AI-generated personal review of selected sessions.')
 }
 
-export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false } = {}) {
+export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false, style = '' } = {}) {
   const meta = review.meta || {}
   const candidates = [
     ...array(review.mirrors), ...array(review.ai_side?.mirrors), ...array(review.society),
@@ -151,7 +165,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   ]
   const allMirrors = candidates.filter(isPublicObservation)
   const privateCards = [
-    ...array(review.self), ...array(review.inner),
+    ...array(review.self), ...array(review.inner), ...array(review.self_letter),
     ...candidates.filter(isPrivateObservation),
   ]
   const projs = collectProjects(review, [...allMirrors, ...privateCards])
@@ -159,89 +173,80 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
   const lang = typeof meta.lang === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,8})?$/.test(meta.lang) ? meta.lang : 'zh'
   const sourceNames = exportSourceNames(review)
-  const clean = value => {
+  const cleanText = value => {
     if (typeof value !== 'string') return ''
     for (const quote of excerpts) value = value.replaceAll(quote, '')
-    return escapeHtml(sanitizeExportText(withoutSourceNames(value, sourceNames), projs, { hideProjects, lang }))
+    return withoutSourceNames(sanitizeExportText(value, projs, { hideProjects, lang }), sourceNames)
   }
   const isZh = lang.startsWith('zh')
   const title = isZh ? 'Melete 复盘' : 'Melete Review'
-  const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? escapeHtml(meta.range) : clean(meta.range)
+  const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? meta.range : cleanText(meta.range)
   const canUseSummary = meta.generation?.stages === 2 || !(privateCards.length ||
     [review.self, review.inner, review.self_letter].some(group => group && !Array.isArray(group)))
 
-  const mirrorCards = allMirrors.map(m => {
-    const dim = clean(m.dimension || '')
-    const t = clean(m.title || '')
-    const b = clean(m.body || m.seen)
-    const q = clean(m.ask || m.question || '')
+  const mapCard = m => {
     const names = showVerifiedSources && /^A[1-5]/.test(m.dimension || '') ? verifiedSourceLabels(m) : []
-    return `
-    <article class="card">
-      ${dim ? `<div class="kicker">${dim}</div>` : ''}
-      ${t ? `<h3>${t}</h3>` : ''}
-      ${b ? `<p class="body">${b}</p>` : ''}
-      ${names.length ? `<p class="desc">${escapeHtml(names.join(' / '))}</p>` : ''}
-      ${[m.mechanism, m.judgment, m.counterHypothesis].filter(Boolean).map(value => `<p>${clean(value)}</p>`).join('')}
-      ${array(m.glossary).map(item => `<p><b>${clean(item.term)}</b> ${clean(item.definition)}</p>`).join('')}
-      ${q ? `<blockquote class="q">${q}</blockquote>` : ''}
-    </article>`
-  }).join('')
+    return {
+      dimension: cleanText(m.dimension || ''),
+      title: cleanText(m.title || ''),
+      body: cleanText(m.body || m.seen || ''),
+      mechanism: cleanText(m.mechanism || ''),
+      judgment: cleanText(m.judgment || ''),
+      counterHypothesis: cleanText(m.counterHypothesis || ''),
+      source: names.map(name => sanitizeExportText(name, projs, { hideProjects, lang })).filter(Boolean).join(' / '),
+      ask: cleanText(m.ask || m.question || ''),
+      glossary: array(m.glossary).map(item => ({ term: cleanText(item.term), definition: cleanText(item.definition) })).filter(g => g.term && g.definition),
+    }
+  }
 
-  const advice = ['H', 'A', 'S'].flatMap(domain => array(review.advice?.[domain]).map(item =>
-    `<article class="card"><h3>${clean(item.title)}</h3><p>${clean(item.body)}</p></article>`)).join('')
-  const openQ = canUseSummary ? clean(review.question || review.questions?.[0]) : ''
-  const prelude = canUseSummary ? clean(review.prelude) : ''
-  const coda = canUseSummary ? clean(review.coda) : ''
+  const hCards = [...array(review.mirrors), ...array([review.tooling?.human])].filter(isPublicObservation).map(mapCard)
+  const aCards = [...array(review.ai_side?.mirrors), ...array([review.tooling?.ai])].filter(isPublicObservation).map(mapCard)
+  const sCards = [...array(review.society), ...array([review.tooling?.society])].filter(isPublicObservation).map(mapCard)
+  const mapAdvice = d => array(review.advice?.[d]).map(item => ({ title: cleanText(item.title), body: cleanText(item.body) })).filter(a => a.title || a.body)
 
-  return `<!doctype html>
-<html lang="${escapeHtml(lang)}">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Melete</title>
-<style>
-:root{--bg:#f8f6f0;--card:#ffffff;--ink:#222120;--sub:#66625c;--line:rgba(0,0,0,0.08);--ac:#3a6a9a}
-@media(prefers-color-scheme:dark){:root{--bg:#1a191c;--card:#242328;--ink:#ede9df;--sub:#a39d93;--line:rgba(255,255,255,0.1);--ac:#8fb0d2}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,sans-serif;padding:40px 20px}
-.wrap{overflow-wrap:anywhere;max-width:760px;margin:0 auto}
-header{margin-bottom:36px;border-bottom:1px solid var(--line);padding-bottom:24px}
-.brand{font-size:22px;font-weight:600;letter-spacing:0.04em}
-.range{font-size:14px;color:var(--sub);margin:8px 0 16px}
-h1{font-size:32px;line-height:1.3;margin:0 0 12px}
-.prelude,.coda{color:var(--sub);font-size:16px;line-height:1.9;margin:16px 0 0}
-.coda{margin:36px 0 0;text-align:center}
-.desc{color:var(--sub);font-size:15px;margin:4px 0}
-.cards{display:flex;flex-direction:column;gap:20px;margin-top:28px}
-.card{overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 28px;box-shadow:0 4px 16px rgba(0,0,0,0.03)}
-.kicker{font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ac);margin-bottom:8px}
-h3{font-size:20px;margin:0 0 12px}
-.body{margin:0 0 16px;font-size:15px;line-height:1.75}
-.q{margin:16px 0 0;padding:12px 18px;border-left:3px solid var(--ac);background:rgba(0,0,0,0.02);font-style:italic;color:var(--ink)}
-.question-card{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;text-align:center;font-size:18px}
-footer{margin-top:48px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);text-align:center}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <div class="brand">Melete</div>
-    <div class="range">${range}</div>
-    <h1>${title}</h1>
-    ${prelude ? `<p class="prelude">${prelude}</p>` : ''}
-  </header>
-  <main class="cards">
-    ${mirrorCards}
-    ${advice}
-    ${openQ ? `<div class="question-card"><div class="kicker">${isZh ? '留给自己的问题' : 'An open question'}</div><p>${openQ}</p></div>` : ''}
-  </main>
-  ${coda ? `<p class="coda">${coda}</p>` : ''}
-  <footer>
-    <p>${escapeHtml(sourceExportNote(isZh, showVerifiedSources))}</p>
-  </footer>
-</div>
-</body>
-</html>`
+  const domains = [
+    {
+      id: 'H', name: isZh ? '你的用法' : 'How you use AI',
+      sub: isZh ? '你怎样把事交给 AI、怎样拍板与留白' : 'How you steer, verify, and collaborate',
+      adviceTitle: isZh ? '优化建议' : 'Workflow suggestions',
+      cards: hCards, advice: mapAdvice('H'),
+      question: cleanText(review.chapterQuestions?.H || ''),
+    },
+    {
+      id: 'A', name: isZh ? 'AI 的表现' : 'How AI performed',
+      sub: isZh ? '它是否诚实、守分寸、能止损、听劝' : 'Delivery, honesty, boundaries, and steering',
+      adviceTitle: isZh ? '风险防范' : 'Risk & guardrails',
+      cards: aCards, advice: mapAdvice('A'),
+      noteToAi: cleanText(review.ai_side?.note_to_ai || ''),
+      question: cleanText(review.chapterQuestions?.A || ''),
+    },
+    {
+      id: 'S', name: isZh ? '社会互动' : 'Social interaction',
+      sub: isZh ? '你们一起产出的东西，怎样走向他人与世界' : 'How your joint work meets other people',
+      adviceTitle: isZh ? '外部应对' : 'Outward collaboration',
+      cards: sCards, advice: mapAdvice('S'),
+      question: cleanText(review.chapterQuestions?.S || ''),
+    },
+  ]
+
+  const openQ = canUseSummary ? cleanText(review.question || review.questions?.[0] || '') : ''
+  const prelude = canUseSummary ? cleanText(review.prelude || '') : ''
+  const coda = canUseSummary ? cleanText(review.coda || '') : ''
+  const monthlyPulse = Array.isArray(meta.rhythmDetail?.monthly_intensity) ? meta.rhythmDetail.monthly_intensity : []
+  const anchorTime = cleanText(meta.rhythmDetail?.anchor_moment || '')
+
+  return renderMeleteReviewHtml({
+    lang,
+    style: style || meta.style || '',
+    title,
+    range,
+    prelude,
+    coda,
+    question: openQ,
+    monthlyPulse,
+    anchorTime,
+    domains,
+    methods: loadMethods(),
+    footerNote: sourceExportNote(isZh, showVerifiedSources),
+  })
 }
