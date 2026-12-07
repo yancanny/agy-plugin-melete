@@ -109,7 +109,41 @@ function sanitizeExportText(s, projects = null, { hideProjects = false, lang = '
   return out.replace(/\s+/g, ' ').trim()
 }
 
-export function exportReviewHtml(review, { hideProjects = false } = {}) {
+function exportSourceNames(review) {
+  const stats = review.meta?.shareStats?.models || review.meta?.stats?.models || []
+  const events = (review.ai_side?.mirrors || []).flatMap(card => card.evidence || [])
+  return [...new Set(['DSH', 'Codex', 'Antigravity', 'DeepSeek', 'Claude', 'Gemini', 'WorkBuddy',
+    ...stats, review.meta?.by, review.meta?.model,
+    ...events.flatMap(e => [e.identity?.model, e.identity?.agent, ...(e.identity?.timeline || []).map(item => item.model)]),
+  ].flatMap(value => typeof value === 'string' ? [value, ...value.split('/')] : []).filter(value => value.length >= 2))]
+    .sort((a, b) => b.length - a.length)
+}
+
+function withoutSourceNames(value, names) {
+  if (typeof value !== 'string') return ''
+  return names.reduce((text, name) => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const left = /^\w/.test(name) ? '(?<![A-Za-z0-9_])' : ''
+    const right = /\w$/.test(name) ? '(?![A-Za-z0-9_])' : ''
+    return text.replace(new RegExp(left + escaped + right, 'gi'), 'AI')
+  }, value.replace(/(?<![A-Za-z0-9])(?:gpt|o[134]|gemini|claude|deepseek|codex|grok|qwen|llama|mistral)[._-][a-z0-9]+(?:[._-][a-z0-9]+)*/gi, 'AI'))
+}
+
+function verifiedSourceLabels(card) {
+  return [...new Set((card.evidence || []).flatMap(e => {
+    const info = e.identity
+    if (!info || !['event', 'request'].includes(info.basis) || (!info.model && !info.agent) || e.who === 'user') return []
+    return [[info.host || ({ dsh: 'DSH', codex: 'Codex' })[e.source], info.agent, info.model].filter(Boolean).join(' · ')]
+  }))]
+}
+
+function sourceExportNote(zh, named) {
+  return named
+    ? (zh ? 'AI 生成的个人复盘。名称仅标明对应记录的来源，观察限于所选会话。Melete 独立整理，所提及的厂商未审核或背书。' : 'AI-generated personal review. Names identify the cited sources. Observations are limited to the selected sessions. Prepared independently by Melete, without review or endorsement by the providers named.')
+    : (zh ? 'AI 生成的个人复盘，基于分享者选定的会话。' : 'AI-generated personal review of selected sessions.')
+}
+
+export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false } = {}) {
   const meta = review.meta || {}
   const candidates = [
     ...array(review.mirrors), ...array(review.ai_side?.mirrors), ...array(review.society),
@@ -124,10 +158,11 @@ export function exportReviewHtml(review, { hideProjects = false } = {}) {
   const excerpts = new Set([...allMirrors, ...privateCards].flatMap(card => array(card.evidence).map(item => item.quote))
     .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
   const lang = typeof meta.lang === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,8})?$/.test(meta.lang) ? meta.lang : 'zh'
+  const sourceNames = exportSourceNames(review)
   const clean = value => {
     if (typeof value !== 'string') return ''
     for (const quote of excerpts) value = value.replaceAll(quote, '')
-    return escapeHtml(sanitizeExportText(value, projs, { hideProjects, lang }))
+    return escapeHtml(sanitizeExportText(withoutSourceNames(value, sourceNames), projs, { hideProjects, lang }))
   }
   const isZh = lang.startsWith('zh')
   const title = isZh ? 'Melete 复盘' : 'Melete Review'
@@ -140,11 +175,13 @@ export function exportReviewHtml(review, { hideProjects = false } = {}) {
     const t = clean(m.title || '')
     const b = clean(m.body || m.seen)
     const q = clean(m.ask || m.question || '')
+    const names = showVerifiedSources && /^A[1-5]/.test(m.dimension || '') ? verifiedSourceLabels(m) : []
     return `
     <article class="card">
       ${dim ? `<div class="kicker">${dim}</div>` : ''}
       ${t ? `<h3>${t}</h3>` : ''}
       ${b ? `<p class="body">${b}</p>` : ''}
+      ${names.length ? `<p class="desc">${escapeHtml(names.join(' / '))}</p>` : ''}
       ${[m.mechanism, m.judgment, m.counterHypothesis].filter(Boolean).map(value => `<p>${clean(value)}</p>`).join('')}
       ${array(m.glossary).map(item => `<p><b>${clean(item.term)}</b> ${clean(item.definition)}</p>`).join('')}
       ${q ? `<blockquote class="q">${q}</blockquote>` : ''}
@@ -202,7 +239,7 @@ footer{margin-top:48px;padding-top:24px;border-top:1px solid var(--line);font-si
   </main>
   ${coda ? `<p class="coda">${coda}</p>` : ''}
   <footer>
-    <p>${isZh ? 'Melete · 在你的设备上生成' : 'Melete · Generated on your device'}</p>
+    <p>${escapeHtml(sourceExportNote(isZh, showVerifiedSources))}</p>
   </footer>
 </div>
 </body>

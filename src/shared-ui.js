@@ -25,8 +25,10 @@ export function adaptDshClient(source) {
   replace("localStorage.setItem('melete_custom_voices'", "localStorage.setItem('agy_melete_custom_voices'")
   replace("const REPO_URL = 'https://github.com/yancanny/dsh-plugin-melete'", "const REPO_URL = 'https://github.com/yancanny/agy-plugin-melete'")
   source = source.replaceAll('var(--dsh-frame-top-clearance, 48px)', 'var(--dsh-frame-top-clearance, 8px)')
+  replace('position: fixed; inset: 0; z-index: 10000; display: grid;', 'position: absolute; inset: 0; z-index: 10000; display: grid;')
+  source = source.replaceAll('@media (max-width: 860px) {', '@media (max-width: 1120px) {')
   replace("const customOk = range.kind !== 'custom' || (from && to && from <= to)", "const customOk = range.kind !== 'custom' || (from && to && from <= to && to <= todayText())")
-  replace("if (['reading', 'writing', 'saving'].includes(s.job.state)) setView('running')\n            else setView('home')", "if (s.settings.defaultDays !== null) setRange(rangeFromDefault(s.settings.defaultDays))\n            if (['reading', 'writing', 'saving'].includes(s.job.state)) setView('running')\n            else setView('home')")
+  replace("if (['reading', 'writing', 'saving', 'partial_failed'].includes(s.job.state)) setView('running')\n            else setView('home')", "if (s.settings.defaultDays !== null) setRange(rangeFromDefault(s.settings.defaultDays))\n            if (['reading', 'writing', 'saving', 'partial_failed'].includes(s.job.state)) setView('running')\n            else setView('home')")
   replace("setRange(rangeFromDefault(s.settings.defaultDays))\n              if", "if (s.settings.defaultDays !== null) setRange(rangeFromDefault(s.settings.defaultDays))\n              if")
   replace("h('span', null, t('privacyNote', { model: model || '—' }))",
     "h('span', null, hostText(lang, (state && state.localModel && state.localModel.kind) === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
@@ -37,7 +39,7 @@ export function adaptDshClient(source) {
   replace("if (savingSettings) return", "if (savingSettings || submitting) return")
   replace("setNotice('')\n          try {\n            await api('/review'", "setNotice('')\n          setSubmitting(true)\n          try {\n            await api('/review'")
   replace("setErrorAction('start')\n          }\n        }\n        const handleRetry", "setErrorAction('start')\n          } finally { setSubmitting(false) }\n        }\n        const handleRetry")
-  replace("disabled: !model || savingSettings,\n                onClick: start", "disabled: !model || savingSettings || submitting,\n                'aria-busy': submitting,\n                onClick: start")
+  replace("disabled: (isMagpie ? !hasSelectedSource : !model) || savingSettings,\n                onClick: start", "disabled: !model || savingSettings || submitting,\n                'aria-busy': submitting,\n                onClick: start")
   replace("h('span', null, t('start') + '　↗')", "h('span', null, submitting ? t('run1') : t('start') + '　↗')")
   replace("}, t('homeAll'))),", `}, t('homeAll'))),
     h('div', { className: 'mel-seg' }, ...RANGE_OPTIONS.filter(o => /^\\d+$/.test(o.id)).map(o =>

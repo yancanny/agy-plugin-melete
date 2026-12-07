@@ -19,7 +19,7 @@ const STYLES = new Set(['auto', 'greek', 'chinese', 'babylonian', 'indian', 'egy
 
 /** 允许的数字、字母、点、下划线与连字符，禁止路径穿越。 */
 export const SAFE_ID = /^[0-9A-Za-z][0-9A-Za-z._-]{2,79}$/
-export const SAFE_FILENAME = /^[0-9A-Za-z_.\-\u4e00-\u9fa5]{1,120}$/
+export const SAFE_FILENAME = /^(?!.*\.\.)[\p{L}\p{N}_.-]{1,140}$/u
 
 export function resolveDataRoot(explicitDir) {
   if (typeof explicitDir === 'string' && explicitDir.trim()) {

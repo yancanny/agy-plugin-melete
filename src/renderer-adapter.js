@@ -1124,6 +1124,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
       tab.setAttribute('aria-selected', state.activeDomain === d.id ? 'true' : 'false')
       tab.textContent = d.label
       tab.addEventListener('click', () => {
+        if (state.activeDomain !== d.id) state.unlockedSelfIds.clear()
         state.activeDomain = d.id
         renderPanel()
       })
@@ -1602,6 +1603,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
         if (state.page === page) button.setAttribute('aria-current', 'page')
         button.addEventListener('click', () => {
           if (state.page === page) return
+          state.unlockedSelfIds.clear()
           state.page = page
           renderPanel()
           if (page === 'history') refresh()
@@ -1727,7 +1729,17 @@ export function installMeleteAdapter(win, doc, config = {}) {
           badge.style.marginBottom = '12px'
           mdCard.appendChild(badge)
 
-          renderMarkdownDocument(mdCard, state.activeReview.markdown || '')
+          const markdown = state.activeReview.markdown || ''
+          const privateStart = markdown.search(/^#{1,3} +(自我观察|写给你自己的信|健康与心理提示|Self[- ]observation|Health and wellbeing)/im)
+          renderMarkdownDocument(mdCard, privateStart < 0 ? markdown : markdown.slice(0, privateStart))
+          if (privateStart >= 0) {
+            const envelope = doc.createElement('details')
+            const seal = doc.createElement('summary')
+            seal.textContent = t.selfOpenBtn
+            envelope.appendChild(seal)
+            renderMarkdownDocument(envelope, markdown.slice(privateStart))
+            mdCard.appendChild(envelope)
+          }
           readerInner.appendChild(mdCard)
         } else {
           renderStructuredReport(readerInner, state.activeReview, t)
@@ -1825,6 +1837,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
   async function selectReview(id) {
     if (!id) return
     state.activeId = id
+    state.unlockedSelfIds.clear()
     state.activeDomain = 'human'
     state.loading = true
     renderPanel()
@@ -1889,6 +1902,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
   function closePanel({ restoreFocus = false, keepReview = false } = {}) {
     if (!keepReview) followReview = false
     state.open = false
+    state.unlockedSelfIds.clear()
     const panel = doc.getElementById(PANEL_ID)
     if (panel) panel.classList.remove('melete-open')
     releaseHostSurfaceAttr()

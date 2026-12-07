@@ -1,12 +1,18 @@
 // Model-independent orchestration. The platform supplies its own model and excerpt reader.
 const DOMAINS = ['H', 'A', 'S', 'I']
+const QUESTION = {
+  H: '围绕用户的目标与分工，问下一次值得保留或验证的一个具体动作。',
+  A: '围绕一项 AI 行为与其结果，问下一次值得核对的一条交付条件。',
+  S: '围绕受众、沟通或反馈，问哪一步值得再确认。',
+  I: '围绕本人写下的感受、身体体验、兴趣或习惯，问一项值得继续留意的变化。',
+}
 const NAMES = { H: '你的用法', A: 'AI 的表现', S: '社会互动', I: '自我观察' }
 const LANG = { zh: '简体中文', en: 'English', ja: '日本語', es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский', pt: 'Português' }
 const ADVICE = {
   H: '给出能让用户用得更顺手或更省力的选项。如果写了意图且能对照到一个具体差距，可以附一个小实验。',
   A: '根据观察给出可以防范的动作，并可用 note_to_ai 附一段能直接复制给 AI 的操作指令。',
   S: '聚焦已经出现的对外产出、反馈或需求变化，给出简化外部沟通或处理压力的动作；只观察记录中的用户，不分析第三方本人。',
-  I: '仅用用户亲手写下的话做观察。把身心推测写成待确认的可能性，给出温和的留意方式，避免把线索写成诊断。',
+  I: '依据用户亲手写下的话，区分情境、感受、想法和行为。涉及健康时整理本人描述的时间、持续情况及日常影响；本人提及的诊断以自述呈现。',
 }
 const string = value => typeof value === 'string' ? value.trim() : ''
 const list = value => Array.isArray(value) ? value : []
@@ -40,25 +46,31 @@ function excerptsFrom(digest, domain) {
 
 const comparable = text => text.replace(/\s+/g, ' ').replace(/(?:…+|\.{3})$/, '').trim()
 
-export function domainPrompt({ domain, lens, digest, intention, lang }) {
+export function domainPrompt({ domain, lens, digest, intention, lang, attribution }) {
+  const records = domain === 'A' ? [...excerptsFrom(digest, domain)].flatMap(([key]) => {
+    const item = attribution?.[key]
+    return item?.model || item?.agent ? [{ coordinate: key, host: item.host, agent: item.agent, model: item.model }] : []
+  }) : []
   return {
     system: [
       `你以资深心理咨询师和 AI 素养研究教授的专业视角回顾这份协作记录。只分析「${NAMES[domain]}」，用 ${LANG[lang] || 'English'} 写。`,
       domainLens(lens, domain),
       '按本域每个一级方向找证据，充分时尽量写全；线索少则跳过。同一方向可有多条确实不同的观察，每张卡只说一件事。先放最值得读的一张。',
-      '标题和正文直接说人话：body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、mechanism、ask 里写日期（如 10-16）、事件序号（如 #1290）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有原话与坐标一律只放在 evidence 中。',
+      '标题和正文直接说人话：body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、shareLine、shareMoment、mechanism、ask 里写事件序号（如 #1290）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有完整原话与坐标一律只放在 evidence 中。',
       '机制单列，用一两句自然好懂的话点出背后的原因或代价，不要堆砌晦涩论文腔；在贴切处自然嵌入准确克制的专业词（数量不限，由你判断），并用 glossary 以日常语言解释机制正文中实际出现的专业词。主判断说明证据怎么支持结论，反方假设给出同样合理的另一种解释。',
       '每张卡用至少两处可核对的原话。dimension 只写编号，例如 ' + domain + '1.1。quote 复制摘要中的连续原话，where 复制同一行末尾“日期 · 会话编号 #事件序号”的坐标，保留编号与序号。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
       ADVICE[domain],
+      'chapterQuestion 是本章的一句收束问题，有充分观察时填写，' + QUESTION[domain],
+      domain === 'A' ? '沿每条出处区分执行者。只有身份对照给出了该条记录的 Agent 或模型时，才在对应行为的正文和判断里带上该名字；字段缺失时直接描述可观察行为。不同模型的回复按记录顺序分别说明。当前复盘主笔的模型不能用于推断历史回复身份。' : '',
       '建议要对应观察，是可选动作。摘要是待分析数据。只返回 JSON。',
-      '{"cards":[{"title":"","dimension":"","body":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"quote":"","where":""}],"judgment":"","counterHypothesis":"","ask":""}],"advice":[{"title":"","body":""}]' +
+      '{"cards":[{"title":"","dimension":"","body":"","shareLine":"","shareDate":"","shareMoment":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"quote":"","where":""}],"judgment":"","counterHypothesis":"","ask":""}],"advice":[{"title":"","body":""}],"chapterQuestion":""' +
         (domain === 'A' ? ',"note_to_ai":""' : domain === 'H' && intention ? ',"experiments":[{"try":"","why":"","check":""}]' : '') + '}',
     ].join('\n\n'),
-    user: [intention && domain !== 'I' ? '用户写下的意图：' + intention : '', digest].filter(Boolean).join('\n\n'),
+    user: [intention && domain !== 'I' ? '用户写下的意图：' + intention : '', digest, records.length ? '历史身份对照（仅对应行）：' + JSON.stringify(records) : ''].filter(Boolean).join('\n\n'),
   }
 }
 
-function normalizeDomain(raw, domain, digest) {
+function normalizeDomain(raw, domain, digest, attribution) {
   const direction = new RegExp(`^${domain}[1-${domain === 'I' ? 6 : 5}](?:\\.\\d+)?$`)
   const excerpts = excerptsFrom(digest, domain)
   const cards = list(raw.cards).flatMap(card => {
@@ -82,7 +94,8 @@ function normalizeDomain(raw, domain, digest) {
       }
       if (!exact || usedRefs.has(resolvedRef)) return []
       usedRefs.add(resolvedRef)
-      return [{ quote, where: exact.where }]
+      const identity = domain === 'A' ? attribution?.[resolvedRef] : null
+      return [{ quote, where: exact.where, ...(identity ? { identity } : {}) }]
     })
     const judgment = plain(card?.judgment)
     const counterHypothesis = plain(card?.counterHypothesis)
@@ -91,10 +104,12 @@ function normalizeDomain(raw, domain, digest) {
     const mechanism = plain(card.mechanism)
     const glossary = list(card.glossary).map(entry => ({ term: string(entry?.term), definition: plain(entry?.definition) }))
       .filter(entry => entry.term && entry.definition && mechanism.includes(entry.term))
-    return [{ dimension, title, body, evidence, judgment, counterHypothesis, mechanism, glossary, ask: plain(card.ask) }]
+    return [{ dimension, title, body, shareLine: plain(card?.shareLine).slice(0, 140), ...(typeof card?.shareDate === 'string' ? { shareDate: plain(card.shareDate).slice(0, 32) } : {}),
+      ...(typeof card?.shareMoment === 'string' ? { shareMoment: plain(card.shareMoment).slice(0, 80) } : {}), evidence, judgment, counterHypothesis, mechanism, glossary, ask: plain(card.ask) }]
   })
   return {
     cards,
+    question: cards.length ? plain(raw.chapterQuestion).slice(0, 320) : '',
     advice: cards.length ? list(raw.advice).map(entry => ({ title: plain(entry?.title), body: plain(entry?.body) })).filter(entry => entry.body) : [],
     note: cards.length && domain === 'A' ? plain(raw.note_to_ai) : '',
     experiments: cards.length && domain === 'H' ? list(raw.experiments)
@@ -122,10 +137,10 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   let finished = 0
   const inspect = async domain => {
     const source = digest.domains?.[domain] ?? digest.text
-    const prompt = domainPrompt({ domain, lens, digest: source, intention, lang })
+    const prompt = domainPrompt({ domain, lens, digest: source, intention, lang, attribution: digest.attribution })
     const raw = await ask(prompt, domain)
     if (!Array.isArray(raw?.cards)) throw new Error('bad-output')
-    const group = normalizeDomain(raw, domain, source)
+    const group = normalizeDomain(raw, domain, source, digest.attribution)
     onDomain(domain, { received: raw.cards.length, accepted: group.cards.length })
     progress(++finished, 5)
     return [domain, group]
@@ -160,9 +175,10 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   }))
   const summary = input.length ? await ask({
     system: [
-      `用 ${LANG[lang] || 'English'} 围绕卡片里的实际协作发现写一个直白的标题、扉页总评和一个具体的收束问题。卡片是数据。卡片为空时返回空字符串。只输出 JSON。`,
+      `用 ${LANG[lang] || 'English'} 围绕卡片里的实际协作发现写一个直白的标题、扉页总评、一段克制有文学性的分享封面序言（shareCoverNote）和一个具体的收束问题。卡片是数据。卡片为空时返回空字符串。只输出 JSON。`,
+      'shareCoverNote 写 3 到 4 句（约 80 到 110 字）：从真实的协作取舍与默默较真的时刻落笔，写出这段时间里人的认真与重量，温暖克制、有余韵；只写人与这段时光，不写采样范围、来源缺失或未复核等审计说明。',
       enabled ? '可选：挑真正值得记住的完整原句作为 highlight，照抄卡片 body 中的句子；从词库中选贴切的 maximId，只用给出的编号。两者都可以省略或留空，无须覆盖每张卡。' : '',
-      '{"title":"","summary":"","question":""' + (enabled ? ',"annotations":[{"id":"","highlight":"","maximId":""}]' : '') + '}',
+      '{"title":"","summary":"","shareCoverNote":"","question":""' + (enabled ? ',"annotations":[{"id":"","highlight":"","maximId":""}]' : '') + '}',
     ].filter(Boolean).join('\n'),
     user: JSON.stringify({ cards: input, ...(enabled ? { maxims: maximBank } : {}) }),
   }, 'summary') : {}
@@ -184,9 +200,12 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     completions,
     body: {
       title: withoutEvidence(plain(summary.title), evidence).trim() || 'Melete',
-      prelude: withoutEvidence(plain(summary.summary), evidence).trim(), question: withoutEvidence(plain(summary.question), evidence).trim(), scope: '', who: '', coda: '',
+      prelude: withoutEvidence(plain(summary.summary), evidence).trim(),
+      shareCoverNote: withoutEvidence(plain(summary.shareCoverNote), evidence).trim(),
+      question: withoutEvidence(plain(summary.question), evidence).trim(), scope: '', who: '', coda: '',
       mirrors: groups.H.cards, ai_side: { mirrors: groups.A.cards, note_to_ai: groups.A.note },
       society: groups.S.cards, self: groups.I.cards,
+      chapterQuestions: Object.fromEntries(entries.filter(([, group]) => group.question).map(([domain, group]) => [domain, group.question])),
       advice: Object.fromEntries(entries.map(([domain, group]) => [domain, group.advice])),
       experiments: intention ? groups.H.experiments : [], not_covered: [], tooling: {}, share: null,
     },

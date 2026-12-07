@@ -36,7 +36,7 @@ for (const enabled of [false, true]) {
         assert.doesNotMatch(prompt.system, /\{.*maxim|8\s*\/\s*4/)
         const card = makeCard(stage + '1.1')
         if (stage === 'I') card.body = 'PRIVATE'
-        return JSON.stringify({ cards: stage === 'H' ? Array.from({ length: 9 }, (_, index) => ({
+        return JSON.stringify({ chapterQuestion: stage + ' follow-up?', cards: stage === 'H' ? Array.from({ length: 9 }, (_, index) => ({
           ...card, dimension: 'H' + (index % 5 + 1) + '.1',
         })) : [card], advice: [{ title: 'A check', body: 'Try one check.' }] })
       },
@@ -51,6 +51,7 @@ for (const enabled of [false, true]) {
     assert.equal(body.mirrors[0].evidence.length, 2)
     assert.equal(body.self.length, 1)
     assert.equal(body.advice.I.length, 1)
+    assert.deepEqual(body.chapterQuestions, { H: 'H follow-up?', A: 'A follow-up?', S: 'S follow-up?', I: 'I follow-up?' })
     assert.match(toMarkdown({ ...body, meta: { sources: [], lang: 'en' } }), /Task framing/)
   })
 }
@@ -65,7 +66,9 @@ test('ordinary paired replies can support an AI finding but cannot support a sel
     `  ↳ [AI #3] 「${second}」 · ${where2.replace('#2', '#3')}`,
   ].join('\n')
   const { body } = await runReviewStages({
-    lens: loadLens().text, digest: { text }, lang: 'en', enabled: false, parse: JSON.parse,
+    lens: loadLens().text, digest: { text, attribution: {
+      '1234abcd#2': { host: 'DSH', role: 'assistant', model: 'TestModel Alpha', basis: 'request' },
+    } }, lang: 'en', enabled: false, parse: JSON.parse,
     complete: async (prompt, stage) => {
       if (stage === 'summary') {
         assert.doesNotMatch(prompt.user, /assistant checked/)
@@ -74,11 +77,14 @@ test('ordinary paired replies can support an AI finding but cannot support a sel
       if (stage !== 'A' && stage !== 'I') return '{"cards":[]}'
       const card = makeCard(stage + '1.1')
       card.evidence = [{ quote: first, where: where2 }, { quote: second, where: where2.replace('#2', '#3') }]
+      if (stage === 'A') assert.match(prompt.user, /TestModel Alpha/)
       return JSON.stringify({ cards: [card] })
     },
   })
   assert.equal(body.ai_side.mirrors.length, 1)
   assert.equal(body.self.length, 0)
+  assert.equal(body.ai_side.mirrors[0].evidence[0].identity.model, 'TestModel Alpha')
+  assert.equal(body.ai_side.mirrors[0].evidence[1].identity, undefined)
   assert.equal(body.prelude, 'The comparison was brief.')
 })
 

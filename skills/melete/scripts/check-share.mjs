@@ -8,6 +8,8 @@
 
 import { constants, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isStaticHtml } from './static-html.mjs';
+export { isStaticHtml } from './static-html.mjs';
 
 const LIMITS = { year: { numbers: 3, mirrors: 3 }, short: { numbers: 2, mirrors: 2 } };
 const TEXT_LIMITS = { title: 24, ai: 60, question: 40, experiment: 60 };
@@ -53,37 +55,55 @@ function textOf(input, isHtml) {
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
 }
 
-export function checkShare(raw, { isHtml = false, data = null } = {}) {
+export function shareText(data, { includeSelf = false } = {}) {
+  const publicData = { ...data }
+  if (!includeSelf) for (const key of ['self', 'inner', 'selfAdvice', 'selfQuestion', 'self_letter']) delete publicData[key]
+  return Object.values(publicData).flatMap(function strings(value) {
+    if (typeof value === 'string') return [value]
+    if (value && typeof value === 'object') return Object.values(value).flatMap(strings)
+    return []
+  }).join('\n')
+}
+
+export function checkShare(raw, { isHtml = false, data = null, includeSelf = false } = {}) {
   const errors = [];
   const warns = [];
 
-  // 3. 静态安全与模板完整性
   if (isHtml) {
-    const markup = decodeEntities(raw.replace(/<!--[\s\S]*?-->/g, ''))
-    if (/<(?:script|link|iframe|frame|object|embed|base|form|input|audio|video|source|track|image|use|foreignobject)\b/i.test(markup) ||
-        /<[^>]+\s(?:on[a-z]+|src|srcset|href|xlink:href|ping|action|formaction|poster|data)\s*=/i.test(markup) ||
-        /<meta\b[^>]*http-equiv\s*=\s*["']?refresh/i.test(markup) ||
-        /@import\b|url\s*\(/i.test(markup)) {
-      errors.push('分享 HTML 只允许静态内联内容')
-    }
+    if (!isStaticHtml(raw)) errors.push('分享 HTML 只允许静态内联内容')
     if (/\{\{[^}]+\}\}/.test(raw)) errors.push('还有没填的占位符 {{…}}');
   }
 
+  const isDeck = Boolean(data && (data.deck || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.society) || Array.isArray(data.matchedDims) || Array.isArray(data.methods)));
+
   if (data) {
-    const lim = LIMITS[data.kind] || LIMITS.year;
-    if ((data.numbers || []).length > lim.numbers) errors.push(`数字超过上限：${data.numbers.length} > ${lim.numbers}`);
-    if ((data.mirrors || []).length > lim.mirrors) errors.push(`观察超过上限：${data.mirrors.length} > ${lim.mirrors}`);
-    if (!(data.mirrors || []).length) errors.push('至少要有一条观察');
-    for (const [k, n] of Object.entries(TEXT_LIMITS)) {
-      const v = String(data[k] || '').replaceAll('**', '');
-      if ([...v].length > n) warns.push(`${k} 有 ${[...v].length} 字，建议不超过 ${n} 字`);
+    if (data.aiSource !== undefined && (typeof data.aiSource !== 'string' || data.aiSource.length > 160 || /[\r\n<>]/.test(data.aiSource) || (data.aiSource.trim() && !data.ai && !(data.aiCards || []).length))) {
+      errors.push('aiSource 必须是跟在 AI 表现后的一行短来源名称')
+    }
+    if (isDeck) {
+      if ((data.numbers || []).length > 4) errors.push(`数字超过上限：${data.numbers.length} > 4`);
+      const totalCards = (data.usage || []).length + (data.aiCards || []).length + (data.society || []).length + (data.mirrors || []).length;
+      if (!totalCards) errors.push('至少要有一条公开观察');
+    } else {
+      const lim = LIMITS[data.kind] || LIMITS.year;
+      if ((data.numbers || []).length > lim.numbers) errors.push(`数字超过上限：${data.numbers.length} > ${lim.numbers}`);
+      if ((data.mirrors || []).length > lim.mirrors) errors.push(`观察超过上限：${data.mirrors.length} > ${lim.mirrors}`);
+      if (!(data.mirrors || []).length) errors.push('至少要有一条观察');
+      for (const [k, n] of Object.entries(TEXT_LIMITS)) {
+        const v = String(data[k] || '').replaceAll('**', '');
+        if ([...v].length > n) warns.push(`${k} 有 ${[...v].length} 字，建议不超过 ${n} 字`);
+      }
     }
   }
 
   const text = textOf(raw, isHtml);
 
-  if (SELF.test(text)) errors.push('出现了域四「自我观察」相关内容：这封信永远不进分享');
-  if (HEALTH.test(text)) errors.push('出现了健康猜测或诊断用语（只能留在域四「自我观察」里）');
+  if (!includeSelf) {
+    if (SELF.test(text)) errors.push('出现了域四「自我观察」相关内容：默认不进分享（如需导出请显式开启 --include-self）');
+    if (HEALTH.test(text)) errors.push('出现了健康猜测或诊断用语（默认只能留在域四「自我观察」里）');
+  } else if (HEALTH.test(text) && !/医生|clinician|medical advice/i.test(text)) {
+    errors.push('包含健康相关内容时必须保留“以医生诊断为准”的提示');
+  }
   for (const [re, what] of PRIVATE) {
     if (re.test(text)) errors.push(`可能含有${what}（已省略具体内容，请脱敏后重试）`);
   }
@@ -93,21 +113,20 @@ export function checkShare(raw, { isHtml = false, data = null } = {}) {
 }
 
 function main() {
-  const file = process.argv[2];
+  const args = process.argv.slice(2);
+  const includeSelf = args.includes('--include-self');
+  const file = args.find(a => !a.startsWith('--'));
   if (!file) {
-    console.error('用法：node check-share.mjs <share.json | share.html>');
+    console.error('用法：node check-share.mjs <share.json | share.html> [--include-self]');
     process.exit(2);
   }
   const raw = readShareFile(file);
   let res;
   if (/\.json$/i.test(file)) {
     const data = JSON.parse(raw);
-    const flat = [data.title, data.range, data.by, data.ai, data.question, data.experiment, data.name,
-      ...(data.numbers || []).flatMap((x) => [x.value, x.label]),
-      ...(data.mirrors || []).flatMap((x) => [x.title, x.line])].filter(Boolean).join('\n');
-    res = checkShare(flat, { data });
+    res = checkShare(shareText(data, { includeSelf }), { data, includeSelf });
   } else {
-    res = checkShare(raw, { isHtml: true });
+    res = checkShare(raw, { isHtml: true, includeSelf });
   }
   for (const e of res.errors) console.log('ERROR  ' + e);
   for (const w of res.warns) console.log('WARN   ' + w);

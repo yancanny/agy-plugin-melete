@@ -114,6 +114,45 @@ export function findLogs(since) {
   return out
 }
 
+export function identityLabel(value) {
+  const label = typeof value === 'string' ? value.trim() : ''
+  return /^[\p{L}\p{N}][\p{L}\p{N} ._/:+()@-]{0,99}$/u.test(label) && redact(label) === label ? label : ''
+}
+
+function requestKey(event, data) {
+  const request = data.requestId ?? event.requestId
+  const turn = data.turnId ?? event.turnId
+  return request ? 'request:' + request : turn ? 'turn:' + turn : ''
+}
+
+export function evidenceAttribution(sessions, host, keyOf, posOf) {
+  const records = {}
+  const sessionsByShortId = new Map()
+  for (const session of sessions) {
+    const key = keyOf(session)
+    if (key) sessionsByShortId.set(key, (sessionsByShortId.get(key) || 0) + 1)
+  }
+  for (const session of sessions) {
+    const key = keyOf(session)
+    if (sessionsByShortId.get(key) !== 1) continue
+    for (const [role, events] of [['assistant', session.ai], ['user', session.user]]) {
+      for (const event of events) {
+        const pos = posOf(event)
+        const coordinate = key.toLowerCase() + '#' + pos
+        if (Object.hasOwn(records, coordinate)) {
+          records[coordinate] = null
+          continue
+        }
+        records[coordinate] = {
+          host, role, agent: event.agent || '', model: event.model || '', basis: event.basis || '',
+          ...(role === 'assistant' && session.modelTimeline?.length ? { timeline: session.modelTimeline.slice(0, 30) } : {}),
+        }
+      }
+    }
+  }
+  return records
+}
+
 export function readSession(file, skipped = {}, range = null) {
   const bump = key => { skipped[key] = (skipped[key] ?? 0) + 1 }
   let text
@@ -146,9 +185,10 @@ export function readSession(file, skipped = {}, range = null) {
     ended: start,
     version: header.version, user: [], userTimestamps: [], ai: [], tools: Object.create(null), toolErrors: 0, sources: 0, aborts: 0, turns: 0,
     models: new Set(), approval: new Set(), sandbox: new Set(), deliverables: 0, changes: 0, subagents: 0,
-    depth: Number(header.delegationDepth) || 0, available: new Map(), plugins: new Set(), skills: new Set(),
+    depth: Number(header.delegationDepth) || 0, available: new Map(), plugins: new Set(), skills: new Set(), modelTimeline: [],
     toolErrorsBy: Object.create(null), callNames: new Map(), failures: [],
   }
+  const requests = new Map()
   for (let i = 1; i < lines.length; i++) {
     let o
     try { o = JSON.parse(lines[i]) } catch { continue }
@@ -174,7 +214,19 @@ export function readSession(file, skipped = {}, range = null) {
         break
       case 'assistant/message': {
         const txt = redact(textOf(d.message?.content))
-        if (txt) s.ai.push({ seq, text: txt, time })
+        const explicit = identityLabel(d.message?.model ?? d.model)
+        const context = requests.get(requestKey(o, d))
+        const explicitAgent = identityLabel(d.message?.agentName ?? d.agentName)
+        const model = explicit || context?.model || ''
+        const agent = explicitAgent || context?.agent || ''
+        const linked = (model && !explicit) || (agent && !explicitAgent)
+        if (explicit) {
+          s.models.add(explicit)
+          if (s.modelTimeline.at(-1)?.model !== explicit) s.modelTimeline.push({ model: explicit, time, seq })
+        }
+        if (txt) s.ai.push({ seq, text: txt, time, model,
+          agent, basis: linked ? 'request' : explicit || explicitAgent ? 'event' : '',
+        })
         break
       }
       case 'tool/call':
@@ -211,7 +263,21 @@ export function readSession(file, skipped = {}, range = null) {
           s.failures.push({ seq, text: '任务中止' })
         }
         break
-      case 'request/context': if (d.model) s.models.add(`${d.provider ?? ''}/${d.model}`); break
+      case 'request/context': {
+        const model = identityLabel(d.model)
+        const key = requestKey(o, d)
+        const agent = identityLabel(d.agentName)
+        if (model) {
+          s.models.add(d.provider ? `${d.provider}/${model}` : model)
+          if (s.modelTimeline.at(-1)?.model !== model) s.modelTimeline.push({ model, time, seq })
+        }
+        if (key && (model || agent)) {
+          const prior = requests.get(key)
+          if (!requests.has(key)) requests.set(key, { model, agent })
+          else if (prior?.model !== model || prior?.agent !== agent) requests.set(key, null)
+        }
+        break
+      }
       case 'approval/policy': if (d.policy) s.approval.add(String(d.policy)); break
       case 'sandbox/mode': if (d.mode) s.sandbox.add(String(d.mode)); break
       case 'deliverables/presented': s.deliverables += Array.isArray(d.files) ? d.files.length : 1; break
@@ -687,6 +753,7 @@ export function buildDigest({ since = 0, until = Date.now(), label = '', maxChar
 
   return {
     text, domains,
+    attribution: evidenceAttribution(real, 'DSH', session => citationId(session.id), event => event.seq),
     stats: {
       sessions: sessions.length, withUserInput: real.length, userMessages: real.reduce((n, x) => n + x.user.length, 0),
       used: sampledSessions, sampledSessions, aiSignalChars: signals.text.length, earliest: first ? `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(first.getDate())}` : '',

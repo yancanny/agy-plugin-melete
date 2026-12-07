@@ -20,6 +20,7 @@ import {
   redact as dshRedact,
   sessionsRoot as dshSessionsRoot,
   summarizeAiSignals,
+  identityLabel,
 } from './dsh-digest-core.js'
 import {
   CAPABILITY_LABELS,
@@ -200,20 +201,36 @@ function readCodexSessions(root, since, until, skipped) {
       changes: 0,
       subagents: 0,
       models: new Set(),
+      modelTimeline: [],
     }
 
+    const contexts = new Map()
+    const turnKey = d => d.turn_id ? 'turn:' + d.turn_id : d.request_id ? 'request:' + d.request_id : ''
     for (let i = 1; i < lines.length; i++) {
       let row
       try { row = JSON.parse(lines[i]) } catch { continue }
       const ts = row.timestamp ? Date.parse(row.timestamp) : 0
       const d = row.payload || {}
-      if (row.type === 'turn_context' && d.model) s.models.add(String(d.model))
       if (Number.isFinite(ts) && ts > 0) {
         if (!s.created || ts < s.created) s.created = ts
         if (ts > s.ended) s.ended = ts
       }
       if (!Number.isFinite(ts) || ts < since || ts > until || (!ts && since > 0)) continue
       const seq = i + 1
+      if (row.type === 'turn_context') {
+        const model = identityLabel(d.model)
+        const agent = identityLabel(d.agent_name)
+        const key = turnKey(d)
+        if (model) {
+          s.models.add(model)
+          if (s.modelTimeline.at(-1)?.model !== model) s.modelTimeline.push({ model, seq })
+        }
+        if (key && (model || agent)) {
+          const prior = contexts.get(key)
+          if (!contexts.has(key)) contexts.set(key, { model, agent })
+          else if (prior?.model !== model || prior?.agent !== agent) contexts.set(key, null)
+        }
+      }
       if (row.type === 'response_item') {
         if (d.type === 'message' && (d.role === 'user' || d.role === 'assistant')) {
           const txt = textFromContent(d.content).trim()
@@ -226,7 +243,11 @@ function readCodexSessions(root, since, until, skipped) {
             if (ts > 0) s.userTimestamps.push(ts)
             s.turns++
           } else {
-            s.ai.push({ seq, text: clean, time: ts || s.created })
+            const context = contexts.get(turnKey(d))
+            const model = identityLabel(d.model) || context?.model
+            const agent = identityLabel(d.agent_name) || context?.agent
+            if (model) s.models.add(model)
+            s.ai.push({ seq, text: clean, time: ts || s.created, model, agent })
           }
         } else if (d.type === 'function_call' || d.type === 'custom_tool_call') {
           const name = d.name || 'unknown_tool'
@@ -346,7 +367,8 @@ function readClaudeSessions(root, since, until, skipped) {
           }
         }
       } else if (row.type === 'assistant') {
-        if (msg.model && msg.model !== '<synthetic>') s.models.add(String(msg.model))
+        const model = identityLabel(msg.model)
+        if (model) s.models.add(model)
         const content = msg.content ?? row.content
         if (Array.isArray(content)) {
           for (const block of content) {
@@ -357,7 +379,7 @@ function readClaudeSessions(root, since, until, skipped) {
           }
         }
         const clean = redact(textFromContent(content))
-        if (clean) s.ai.push({ seq, text: clean, time: ts || s.created })
+        if (clean) s.ai.push({ seq, text: clean, time: ts || s.created, model, agent: identityLabel(msg.agentName) })
       }
     }
 
@@ -442,10 +464,11 @@ function readAgySessions(root, since, until, skipped) {
           s.turns++
         }
       } else if (source === 'MODEL' || type === 'PLANNER_RESPONSE') {
-        if (type === 'PLANNER_RESPONSE' && typeof entry.model === 'string' && entry.model.trim()) s.models.add(entry.model.trim())
+        const model = type === 'PLANNER_RESPONSE' ? identityLabel(entry.model) : ''
+        if (model) s.models.add(model)
         if (typeof entry.content === 'string') {
           const clean = redact(entry.content)
-          if (clean) s.ai.push({ seq, text: clean, time: ts || s.created })
+          if (clean) s.ai.push({ seq, text: clean, time: ts || s.created, model, agent: identityLabel(entry.agent_name ?? entry.agentName) })
         }
         if (Array.isArray(entry.tool_calls)) {
           for (const tc of entry.tool_calls) {
@@ -517,7 +540,9 @@ function readWorkBuddySessions(root, since, until, skipped) {
           if (ts > 0) s.userTimestamps.push(ts)
           s.turns++
         } else if (role === 'assistant' && clean) {
-          s.ai.push({ seq, text: clean, time: ts || s.created })
+          const model = identityLabel(row.message?.model ?? row.model)
+          if (model) s.models.add(model)
+          s.ai.push({ seq, text: clean, time: ts || s.created, model, agent: identityLabel(row.message?.agentName ?? row.agentName) })
         }
       }
     }
@@ -573,6 +598,11 @@ function renderToolboxSection(tb) {
   return out.join('\n')
 }
 
+function replyIdentity(item) {
+  const labels = [identityLabel(item.agent), identityLabel(item.model)].filter(Boolean)
+  return labels.length ? ` [${labels.join(' · ')}]` : ''
+}
+
 function renderDigestSessions(real, sources, label, skipped, { userClip, aiClip, perSession, note, auto, toolboxText, statsSummary, hideProjects, projects }) {
   const fmtProj = p => (hideProjects ? replaceProjectsSmoothly(p, [p], 'zh') : redact(p))
   const out = [
@@ -595,8 +625,11 @@ function renderDigestSessions(real, sources, label, skipped, { userClip, aiClip,
     const sid = shortIdOf(s.id)
     out.push(
       `## ${fmtTime(s.created)} · ${SOURCE_LABELS[s.source] || s.source} · ${proj} · ${sid}`,
-      `- 模型：${[...(s.models || [])].join('、') || '未记录'}；轮次 ${s.turns || s.user.length}，中止 ${s.aborts || 0} 次；工具：${tools}；报错 ${s.toolErrors || 0}`,
+      `- 模型（会话记录）：${[...(s.models || [])].join('、') || '未记录'}；轮次 ${s.turns || s.user.length}，中止 ${s.aborts || 0} 次；工具：${tools}；报错 ${s.toolErrors || 0}`,
     )
+    if (s.modelTimeline?.length > 1) {
+      out.push(`- 模型切换记录（会话级）：${s.modelTimeline.map(e => `#${e.seq} ${e.model}`).join(' → ')}`)
+    }
     const items = [
       ...s.user.map(u => ({ ...u, who: '用户' })),
       ...s.ai.map(a => ({ ...a, who: 'AI' })),
@@ -608,7 +641,7 @@ function renderDigestSessions(real, sources, label, skipped, { userClip, aiClip,
       if (!it) { out.push(`- ……（中间略去 ${items.length - perSession} 条）`); continue }
       const rawTxt = clip(it.text.replace(/\s+/g, ' '), it.who === '用户' ? userClip : aiClip)
       const txt = hideProjects ? replaceProjectsSmoothly(rawTxt, projects, 'zh') : rawTxt
-      out.push(`- ${it.who}（#${it.seq}）：${txt} · ${dayOf(it.time || s.created)} · ${s.source} · ${proj} · ${sid} #${it.seq}`)
+      out.push(`- ${it.who}（#${it.seq}）${it.who === 'AI' ? replyIdentity(it) : ''}：${txt} · ${dayOf(it.time || s.created)} · ${s.source} · ${proj} · ${sid} #${it.seq}`)
     }
     out.push('')
   }
@@ -695,7 +728,7 @@ export function buildMultiHostDigest({
   const describeSignal = (session, item, who, value) => {
     const proj = hideProjects ? replaceProjectsSmoothly(session.project || '', [session.project], 'zh') : redact(session.project || '未知项目')
     const val = hideProjects ? replaceProjectsSmoothly(value, projects, 'zh') : value
-    return `- ${who}：${val} · ${dayOf(item.time || session.created)} · ${session.source} · ${proj} · ${shortIdOf(session.id)} #${item.seq}`
+    return `- ${who}${who.startsWith('AI') ? replyIdentity(item) : ''}：${val} · ${dayOf(item.time || session.created)} · ${session.source} · ${proj} · ${shortIdOf(session.id)} #${item.seq}`
   }
 
   const signals = summarizeAiSignals(real, Math.floor(maxChars * 0.28), describeSignal, redact)

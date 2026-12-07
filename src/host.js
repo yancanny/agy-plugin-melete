@@ -1,3 +1,4 @@
+import { isStaticHtml } from './static-html.mjs'
 // agy-plugin-melete 本地环回受保护宿主桥接服务
 // 纯本地环回运行（127.0.0.1 / ::1），不暴露源会话记录（transcript）。
 // 向已登记的 Antigravity 桌面渲染器提供本地复盘任务和报告。
@@ -237,10 +238,10 @@ export async function createBridgeServer(options = {}) {
         if (typeof filename !== 'string' || typeof data !== 'string') return sendJson(res, 400, { error: 'bad-share' }, reflectedOrigin)
         const png = isBase64 === true && /\.png$/i.test(filename) && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(data)
         const html = isBase64 === false && /\.html$/i.test(filename) && /^<!doctype html>\s*<html[^>]*>\s*<head>/i.test(data)
-        if (!png && !html) {
+        if (!png && !(html && isStaticHtml(data))) {
           return sendJson(res, 400, { error: 'bad-share' }, reflectedOrigin)
         }
-        const offline = html ? data.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">`) : data
+        const offline = html ? data.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`) : data
         const saved = await store.saveShareFile({ filename, data: offline, isBase64 })
         return sendJson(res, 200, { ok: true, filename, path: saved }, reflectedOrigin)
       }
@@ -248,7 +249,7 @@ export async function createBridgeServer(options = {}) {
         const review = await store.readReview(input?.id)
         if (review?.format !== 'json') return sendJson(res, 404, { error: 'review-not-found' }, reflectedOrigin)
         const filename = `Melete-Review-${input.id}.html`
-        const saved = await store.saveShareFile({ filename, data: exportReviewHtml(review, { hideProjects: Boolean(input?.hideProjects) }) })
+        const saved = await store.saveShareFile({ filename, data: exportReviewHtml(review, { hideProjects: Boolean(input?.hideProjects), showVerifiedSources: input?.showVerifiedSources === true }) })
         return sendJson(res, 200, { ok: true, filename, path: saved }, reflectedOrigin)
       }
       const { status, error, ticket } = await localReviews.start(input)

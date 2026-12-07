@@ -1,0 +1,724 @@
+{
+  "zh": {
+    "filePrefix": "Melete复盘",
+    "yearSuffix": "年度",
+    "allPeriod": "全部",
+    "pages": {
+      "overview": {
+        "title": "简介",
+        "sub": "这一年的轮廓"
+      },
+      "usage": {
+        "title": "你的用法",
+        "sub": "怎么和 AI 分工"
+      },
+      "ai": {
+        "title": "AI 的表现",
+        "sub": "它的长处与失手"
+      },
+      "society": {
+        "title": "社会互动",
+        "sub": "流向外界的回声"
+      },
+      "self": {
+        "title": "自我观察",
+        "sub": "写给自己的信"
+      },
+      "newworld": {
+        "title": "你的新世界",
+        "sub": "照完镜子，下一步试什么"
+      }
+    },
+    "noteToAiTitle": "可复制给 AI 的纠偏指令",
+    "adviceH": "优化建议",
+    "adviceA": "风险防范",
+    "adviceS": "外部应对",
+    "adviceI": "健康与心理提示",
+    "pulseTitle": "月度协作密度",
+    "anchorLabel": "时间锚点",
+    "tryLabel": "怎么试",
+    "kindLabels": {
+      "workflow": "工作流",
+      "skill": "Skill",
+      "technique": "技巧"
+    },
+    "healthDisclaimer": "AI 的判断并不准确，涉及健康与心理请以专业医生诊断为准。",
+    "tocTitle": "本组复盘目录",
+    "glossaryTitle": "词注小笺",
+    "selfPrivateHint": "私密自省页 · 外发前请自行决定是否上传。",
+    "dimensions": {
+      "H1": "掌舵",
+      "H1.1": "掌舵 · 起意",
+      "H1.2": "掌舵 · 拍板",
+      "H1.3": "掌舵 · 交代",
+      "H1.4": "掌舵 · 看护",
+      "H1.5": "掌舵 · 授权",
+      "H2": "求证",
+      "H2.1": "求证 · 追问",
+      "H2.2": "求证 · 核对",
+      "H2.3": "求证 · 改动",
+      "H3": "留白",
+      "H3.1": "留白 · 交出",
+      "H3.2": "留白 · 留下",
+      "H3.3": "留白 · 分派",
+      "H3.4": "留白 · 去留",
+      "H4": "长进",
+      "H4.1": "长进 · 走向",
+      "H4.2": "长进 · 原理",
+      "H4.3": "长进 · 回头",
+      "H5": "关系",
+      "H5.1": "关系 · 角色",
+      "H5.2": "关系 · 口吻",
+      "H5.3": "关系 · 心事",
+      "A1": "交付",
+      "A1.1": "交付 · 范围",
+      "A1.2": "交付 · 贴合",
+      "A1.3": "交付 · 篇幅",
+      "A1.4": "交付 · 止损",
+      "A2": "诚实",
+      "A2.1": "诚实 · 笃定",
+      "A2.2": "诚实 · 依据",
+      "A2.3": "诚实 · 言行",
+      "A2.4": "诚实 · 验收",
+      "A3": "分寸",
+      "A3.1": "分寸 · 谨慎",
+      "A3.2": "分寸 · 说教",
+      "A3.3": "分寸 · 越位",
+      "A3.4": "分寸 · 听劝",
+      "A4": "立场",
+      "A4.1": "立场 · 改口",
+      "A4.2": "立场 · 异议",
+      "A4.3": "立场 · 称赞",
+      "A5": "牵引",
+      "A5.1": "牵引 · 追加",
+      "A5.2": "牵引 · 启发",
+      "A5.3": "牵引 · 痕迹",
+      "A5.4": "牵引 · 记忆",
+      "A5.5": "牵引 · 观念",
+      "S1": "来处",
+      "S1.1": "来处 · 发起",
+      "S1.2": "来处 · 标准",
+      "S1.3": "来处 · 分量",
+      "S2": "去处",
+      "S2.1": "去处 · 出口",
+      "S2.2": "去处 · 整装",
+      "S2.3": "去处 · 署名",
+      "S2.4": "去处 · 代表",
+      "S3": "他者",
+      "S3.1": "他者 · 在场",
+      "S3.2": "他者 · 顾及",
+      "S3.3": "他者 · 出处",
+      "S4": "回声",
+      "S4.1": "回声 · 反馈",
+      "S4.2": "回声 · 接住",
+      "S4.3": "回声 · 眼光",
+      "S5": "往来",
+      "S5.1": "往来 · 取用",
+      "S5.2": "往来 · 回馈",
+      "S5.3": "往来 · 人际",
+      "I1": "心绪",
+      "I1.1": "心绪 · 起伏",
+      "I1.2": "心绪 · 收尾",
+      "I1.3": "心绪 · 平复",
+      "I2": "所学",
+      "I2.1": "所学 · 新知",
+      "I2.2": "所学 · 卡点",
+      "I2.3": "所学 · 学法",
+      "I3": "好奇",
+      "I3.1": "好奇 · 兴趣",
+      "I3.2": "好奇 · 远行",
+      "I4": "习性",
+      "I4.1": "习性 · 节拍",
+      "I4.2": "习性 · 收放",
+      "I4.3": "习性 · 求援",
+      "I5": "心声",
+      "I5.1": "心声 · 在乎",
+      "I5.2": "心声 · 自语",
+      "I6": "身体",
+      "I6.1": "身体 · 状况",
+      "I6.2": "身体 · 作息",
+      "T1": "时间",
+      "T1.1": "时间 · 节奏",
+      "T1.2": "时间 · 变化",
+      "T1.3": "时间 · 母题",
+      "T3": "一生",
+      "T3.1": "一生 · 阶段",
+      "T3.2": "一生 · 留存",
+      "T3.3": "一生 · 意义"
+    }
+  },
+  "en": {
+    "filePrefix": "Melete",
+    "yearSuffix": "",
+    "allPeriod": "all",
+    "pages": {
+      "overview": {
+        "title": "Overview",
+        "sub": "The shape of this period"
+      },
+      "usage": {
+        "title": "How you use AI",
+        "sub": "How work is divided"
+      },
+      "ai": {
+        "title": "How AI performed",
+        "sub": "Strengths and slips"
+      },
+      "society": {
+        "title": "Social interaction",
+        "sub": "Echoes sent outward"
+      },
+      "self": {
+        "title": "Self-observation",
+        "sub": "A letter to yourself"
+      },
+      "newworld": {
+        "title": "Your New World",
+        "sub": "Skills & workflows to try next"
+      }
+    },
+    "noteToAiTitle": "Copyable steering note for AI",
+    "adviceH": "Ways to work smoother",
+    "adviceA": "Risk guardrails",
+    "adviceS": "Working with others",
+    "adviceI": "Health & wellbeing notes",
+    "pulseTitle": "Monthly collaboration pulse",
+    "anchorLabel": "Time anchor",
+    "tryLabel": "How to try",
+    "kindLabels": {
+      "workflow": "Workflow",
+      "skill": "Skill",
+      "technique": "Technique"
+    },
+    "healthDisclaimer": "AI observations are not medical advice. Please consult a qualified clinician for health concerns.",
+    "tocTitle": "In this set",
+    "glossaryTitle": "Glossary notes",
+    "selfPrivateHint": "Private reflection page · Decide before sharing publicly.",
+    "dimensions": {
+      "H1": "Steering",
+      "H1.1": "Steering · Direction",
+      "H1.2": "Steering · Decisions",
+      "H1.3": "Steering · Briefing",
+      "H1.4": "Steering · Oversight",
+      "H1.5": "Steering · Autonomy",
+      "H2": "Verification",
+      "H2.1": "Verification · Questioning",
+      "H2.2": "Verification · Checking",
+      "H2.3": "Verification · Editing",
+      "H3": "Delegation",
+      "H3.1": "Delegation · Hand-off",
+      "H3.2": "Delegation · Kept by you",
+      "H3.3": "Delegation · Multi-AI",
+      "H3.4": "Delegation · Independence",
+      "H4": "Learning",
+      "H4.1": "Learning · Trajectory",
+      "H4.2": "Learning · Depth",
+      "H4.3": "Learning · Recurring",
+      "H5": "Relationship",
+      "H5.1": "Relationship · Role",
+      "H5.2": "Relationship · Tone",
+      "H5.3": "Relationship · Openness",
+      "A1": "Delivery",
+      "A1.1": "Delivery · Scope",
+      "A1.2": "Delivery · Context fit",
+      "A1.3": "Delivery · Length",
+      "A1.4": "Delivery · Stopping losses",
+      "A2": "Honesty",
+      "A2.1": "Honesty · Calibration",
+      "A2.2": "Honesty · Evidence",
+      "A2.3": "Honesty · Deeds vs words",
+      "A2.4": "Honesty · Test integrity",
+      "A3": "Boundaries",
+      "A3.1": "Boundaries · Caution",
+      "A3.2": "Boundaries · Moralizing",
+      "A3.3": "Boundaries · Overstepping",
+      "A3.4": "Boundaries · Turns to respect",
+      "A4": "Stance",
+      "A4.1": "Stance · Pushback",
+      "A4.2": "Stance · Dissent",
+      "A4.3": "Stance · Praise",
+      "A5": "Pull",
+      "A5.1": "Pull · Follow-ups",
+      "A5.2": "Pull · Guidance",
+      "A5.3": "Pull · Voice trace",
+      "A5.4": "Pull · Memory",
+      "A5.5": "Pull · Views",
+      "S1": "Origin",
+      "S1.1": "Origin · Initiative",
+      "S1.2": "Origin · Standards",
+      "S1.3": "Origin · Stakes",
+      "S2": "Destination",
+      "S2.1": "Destination · Audience",
+      "S2.2": "Destination · Prep",
+      "S2.3": "Destination · Disclosure",
+      "S2.4": "Destination · Proxy",
+      "S3": "Others",
+      "S3.1": "Others · Affected",
+      "S3.2": "Others · Care",
+      "S3.3": "Others · Attribution",
+      "S4": "Echo",
+      "S4.1": "Echo · Feedback",
+      "S4.2": "Echo · Response",
+      "S4.3": "Echo · Perception",
+      "S5": "Exchange",
+      "S5.1": "Exchange · Reuse",
+      "S5.2": "Exchange · Giving back",
+      "S5.3": "Exchange · People",
+      "I1": "Mood",
+      "I1.1": "Mood · Shifts",
+      "I1.2": "Mood · Closure",
+      "I1.3": "Mood · Recovery",
+      "I2": "Learning",
+      "I2.1": "Learning · New ground",
+      "I2.2": "Learning · Friction",
+      "I2.3": "Learning · Method",
+      "I3": "Curiosity",
+      "I3.1": "Curiosity · Interests",
+      "I3.2": "Curiosity · Exploration",
+      "I4": "Habits",
+      "I4.1": "Habits · Tempo",
+      "I4.2": "Habits · Scope",
+      "I4.3": "Habits · Asking help",
+      "I5": "Voice",
+      "I5.1": "Voice · What matters",
+      "I5.2": "Voice · Self-talk",
+      "I6": "Body",
+      "I6.1": "Body · Condition",
+      "I6.2": "Body · Schedule",
+      "T1": "Time",
+      "T1.1": "Time · Rhythm",
+      "T1.2": "Time · Shift",
+      "T1.3": "Time · Motif",
+      "T3": "Arc",
+      "T3.1": "Arc · Stage",
+      "T3.2": "Arc · Craft kept",
+      "T3.3": "Arc · Meaning"
+    }
+  },
+  "ja": {
+    "filePrefix": "Melete振り返り",
+    "yearSuffix": "年",
+    "allPeriod": "全期間",
+    "pages": {
+      "overview": {
+        "title": "概要",
+        "sub": "この期間の輪郭"
+      },
+      "usage": {
+        "title": "あなたの使い方",
+        "sub": "AI との役割分担"
+      },
+      "ai": {
+        "title": "AI の振る舞い",
+        "sub": "強みとつまずき"
+      },
+      "society": {
+        "title": "社会との関わり",
+        "sub": "外へ届く反響"
+      },
+      "self": {
+        "title": "自己観察",
+        "sub": "自分への手紙"
+      },
+      "newworld": {
+        "title": "新しい世界",
+        "sub": "次に試せる Skill・手順"
+      }
+    },
+    "noteToAiTitle": "AI に渡せる調整メモ",
+    "adviceH": "使い方の工夫",
+    "adviceA": "リスク対策",
+    "adviceS": "外部への伝え方",
+    "adviceI": "心身のメモ",
+    "pulseTitle": "月別の協働リズム",
+    "anchorLabel": "時間の節目",
+    "tryLabel": "試しかた",
+    "kindLabels": {
+      "workflow": "ワークフロー",
+      "skill": "Skill",
+      "technique": "コツ"
+    },
+    "healthDisclaimer": "AI の推測は診断ではありません。健康面は必ず医師の診断を優先してください。",
+    "tocTitle": "このセットの内容",
+    "glossaryTitle": "用語メモ",
+    "selfPrivateHint": "私的な振り返りページです。公開前に選択を確認してください。",
+    "dimensions": {
+      "H1": "主導",
+      "H2": "検証",
+      "H3": "任せ方",
+      "H4": "成長",
+      "H5": "関係",
+      "A1": "成果",
+      "A2": "誠実さ",
+      "A3": "距離感",
+      "A4": "立場",
+      "A5": "影響",
+      "S1": "依頼元",
+      "S2": "行き先",
+      "S3": "他者",
+      "S4": "反応",
+      "S5": "交流",
+      "I1": "気分",
+      "I2": "学び",
+      "I3": "好奇心",
+      "I4": "習慣",
+      "I5": "本音",
+      "I6": "身体"
+    }
+  },
+  "es": {
+    "filePrefix": "Melete",
+    "yearSuffix": "",
+    "allPeriod": "todo",
+    "pages": {
+      "overview": {
+        "title": "Resumen",
+        "sub": "El perfil de este período"
+      },
+      "usage": {
+        "title": "Tu uso de la IA",
+        "sub": "Cómo repartes el trabajo"
+      },
+      "ai": {
+        "title": "Desempeño de la IA",
+        "sub": "Aciertos y tropiezos"
+      },
+      "society": {
+        "title": "Interacción social",
+        "sub": "Ecos hacia afuera"
+      },
+      "self": {
+        "title": "Autoobservación",
+        "sub": "Una carta para ti"
+      },
+      "newworld": {
+        "title": "Tu nuevo mundo",
+        "sub": "Skills y flujos sugeridos"
+      }
+    },
+    "noteToAiTitle": "Instrucción reutilizable para la IA",
+    "adviceH": "Mejoras de uso",
+    "adviceA": "Prevención de riesgos",
+    "adviceS": "Trato externo",
+    "adviceI": "Notas de bienestar",
+    "pulseTitle": "Pulso mensual",
+    "anchorLabel": "Momento clave",
+    "tryLabel": "Cómo probar",
+    "kindLabels": {
+      "workflow": "Flujo",
+      "skill": "Skill",
+      "technique": "Técnica"
+    },
+    "healthDisclaimer": "Las notas de IA no son diagnóstico médico. Consulta siempre a un profesional.",
+    "tocTitle": "En esta serie",
+    "glossaryTitle": "Glosario",
+    "selfPrivateHint": "Página privada · Decide antes de publicar.",
+    "dimensions": {
+      "H1": "Dirección",
+      "H2": "Verificación",
+      "H3": "Delegación",
+      "H4": "Aprendizaje",
+      "H5": "Relación",
+      "A1": "Entrega",
+      "A2": "Honestidad",
+      "A3": "Límites",
+      "A4": "Postura",
+      "A5": "Influencia",
+      "S1": "Origen",
+      "S2": "Destino",
+      "S3": "Otros",
+      "S4": "Reacciones",
+      "S5": "Intercambio",
+      "I1": "Ánimo",
+      "I2": "Aprendizaje",
+      "I3": "Curiosidad",
+      "I4": "Hábitos",
+      "I5": "Voz interior",
+      "I6": "Cuerpo"
+    }
+  },
+  "fr": {
+    "filePrefix": "Melete",
+    "yearSuffix": "",
+    "allPeriod": "tout",
+    "pages": {
+      "overview": {
+        "title": "Aperçu",
+        "sub": "Les contours de cette période"
+      },
+      "usage": {
+        "title": "Votre usage",
+        "sub": "Comment le travail se partage"
+      },
+      "ai": {
+        "title": "Comportement de l’IA",
+        "sub": "Points forts et faux pas"
+      },
+      "society": {
+        "title": "Interaction sociale",
+        "sub": "Échos vers l’extérieur"
+      },
+      "self": {
+        "title": "Observation de soi",
+        "sub": "Une lettre pour vous"
+      },
+      "newworld": {
+        "title": "Votre nouveau monde",
+        "sub": "Skills et méthodes à tester"
+      }
+    },
+    "noteToAiTitle": "Consigne à copier pour l’IA",
+    "adviceH": "Pistes d’ajustement",
+    "adviceA": "Garde-fous",
+    "adviceS": "Lien extérieur",
+    "adviceI": "Notes de bien-être",
+    "pulseTitle": "Rythme mensuel",
+    "anchorLabel": "Repère temporel",
+    "tryLabel": "Comment essayer",
+    "kindLabels": {
+      "workflow": "Flux",
+      "skill": "Skill",
+      "technique": "Astuce"
+    },
+    "healthDisclaimer": "Les observations de l’IA ne remplacent pas un avis médical.",
+    "tocTitle": "Dans cette série",
+    "glossaryTitle": "Glossaire",
+    "selfPrivateHint": "Page privée · Vérifiez avant de publier.",
+    "dimensions": {
+      "H1": "Direction",
+      "H2": "Vérification",
+      "H3": "Délégation",
+      "H4": "Apprentissage",
+      "H5": "Relation",
+      "A1": "Livraison",
+      "A2": "Honnêteté",
+      "A3": "Limites",
+      "A4": "Position",
+      "A5": "Influence",
+      "S1": "Origine",
+      "S2": "Destination",
+      "S3": "Autrui",
+      "S4": "Retours",
+      "S5": "Échanges",
+      "I1": "Humeur",
+      "I2": "Apprentissage",
+      "I3": "Curiosité",
+      "I4": "Habitudes",
+      "I5": "Voix intérieure",
+      "I6": "Corps"
+    }
+  },
+  "de": {
+    "filePrefix": "Melete",
+    "yearSuffix": "",
+    "allPeriod": "alle",
+    "pages": {
+      "overview": {
+        "title": "Überblick",
+        "sub": "Umriss dieses Zeitraums"
+      },
+      "usage": {
+        "title": "Deine Nutzung",
+        "sub": "Wie ihr euch die Arbeit teilt"
+      },
+      "ai": {
+        "title": "Verhalten der KI",
+        "sub": "Stärken und Patzer"
+      },
+      "society": {
+        "title": "Soziale Wirkung",
+        "sub": "Echo nach außen"
+      },
+      "self": {
+        "title": "Selbstbeobachtung",
+        "sub": "Ein Brief an dich"
+      },
+      "newworld": {
+        "title": "Deine neue Welt",
+        "sub": "Skills & Workflows als Nächstes"
+      }
+    },
+    "noteToAiTitle": "Kopierbare Anweisung für die KI",
+    "adviceH": "Optimierungstipps",
+    "adviceA": "Risikoschutz",
+    "adviceS": "Wirkung nach außen",
+    "adviceI": "Gesundheitshinweise",
+    "pulseTitle": "Monatlicher Puls",
+    "anchorLabel": "Zeitanker",
+    "tryLabel": "So testen",
+    "kindLabels": {
+      "workflow": "Workflow",
+      "skill": "Skill",
+      "technique": "Technik"
+    },
+    "healthDisclaimer": "KI-Hinweise ersetzen keine ärztliche Diagnose.",
+    "tocTitle": "In diesem Set",
+    "glossaryTitle": "Begriffshinweise",
+    "selfPrivateHint": "Private Seite · Vor dem Teilen prüfen.",
+    "dimensions": {
+      "H1": "Steuerung",
+      "H2": "Überprüfung",
+      "H3": "Delegation",
+      "H4": "Lernen",
+      "H5": "Beziehung",
+      "A1": "Ergebnis",
+      "A2": "Ehrlichkeit",
+      "A3": "Grenzen",
+      "A4": "Haltung",
+      "A5": "Einfluss",
+      "S1": "Herkunft",
+      "S2": "Ziel",
+      "S3": "Andere",
+      "S4": "Rückmeldung",
+      "S5": "Austausch",
+      "I1": "Stimmung",
+      "I2": "Lernen",
+      "I3": "Neugier",
+      "I4": "Gewohnheit",
+      "I5": "Innere Stimme",
+      "I6": "Körper"
+    }
+  },
+  "ru": {
+    "filePrefix": "MeleteОбзор",
+    "yearSuffix": "",
+    "allPeriod": "все",
+    "pages": {
+      "overview": {
+        "title": "Обзор",
+        "sub": "Контур этого периода"
+      },
+      "usage": {
+        "title": "Ваш стиль работы",
+        "sub": "Как распределены роли"
+      },
+      "ai": {
+        "title": "Поведение ИИ",
+        "sub": "Сильные стороны и сбои"
+      },
+      "society": {
+        "title": "Внешнее влияние",
+        "sub": "Отклик во внешнем мире"
+      },
+      "self": {
+        "title": "Самонаблюдение",
+        "sub": "Письмо самому себе"
+      },
+      "newworld": {
+        "title": "Ваш новый мир",
+        "sub": "Навыки и сценарии на пробу"
+      }
+    },
+    "noteToAiTitle": "Инструкция для ИИ",
+    "adviceH": "Советы по работе",
+    "adviceA": "Защита от рисков",
+    "adviceS": "Внешняя коммуникация",
+    "adviceI": "Заметки о самочувствии",
+    "pulseTitle": "Активность по месяцам",
+    "anchorLabel": "Точка во времени",
+    "tryLabel": "Как попробовать",
+    "kindLabels": {
+      "workflow": "Процесс",
+      "skill": "Skill",
+      "technique": "Приём"
+    },
+    "healthDisclaimer": "Наблюдения ИИ не являются диагнозом. Обратитесь к врачу.",
+    "tocTitle": "В этом наборе",
+    "glossaryTitle": "Словарь терминов",
+    "selfPrivateHint": "Личная страница · Решите перед публикацией.",
+    "dimensions": {
+      "H1": "Контроль",
+      "H2": "Проверка",
+      "H3": "Задачи",
+      "H4": "Учёба",
+      "H5": "Отношения",
+      "A1": "Результат",
+      "A2": "Честность",
+      "A3": "Границы",
+      "A4": "Позиция",
+      "A5": "Влияние",
+      "S1": "Источник",
+      "S2": "Цель",
+      "S3": "Другие",
+      "S4": "Отзывы",
+      "S5": "Обмен",
+      "I1": "Настроение",
+      "I2": "Учёба",
+      "I3": "Интерес",
+      "I4": "Привычки",
+      "I5": "Внутренний голос",
+      "I6": "Тело"
+    }
+  },
+  "pt": {
+    "filePrefix": "Melete",
+    "yearSuffix": "",
+    "allPeriod": "tudo",
+    "pages": {
+      "overview": {
+        "title": "Visão geral",
+        "sub": "O contorno deste período"
+      },
+      "usage": {
+        "title": "Seu uso da IA",
+        "sub": "Como o trabalho se divide"
+      },
+      "ai": {
+        "title": "Desempenho da IA",
+        "sub": "Acertos e deslizes"
+      },
+      "society": {
+        "title": "Interação social",
+        "sub": "Ecos para fora"
+      },
+      "self": {
+        "title": "Auto-observação",
+        "sub": "Uma carta para você"
+      },
+      "newworld": {
+        "title": "Seu novo mundo",
+        "sub": "Skills e fluxos para testar"
+      }
+    },
+    "noteToAiTitle": "Instrução copiável para a IA",
+    "adviceH": "Ajustes de uso",
+    "adviceA": "Proteção contra riscos",
+    "adviceS": "Comunicação externa",
+    "adviceI": "Notas de bem-estar",
+    "pulseTitle": "Pulso mensal",
+    "anchorLabel": "Marco no tempo",
+    "tryLabel": "Como testar",
+    "kindLabels": {
+      "workflow": "Fluxo",
+      "skill": "Skill",
+      "technique": "Técnica"
+    },
+    "healthDisclaimer": "Observações da IA não substituem diagnóstico médico.",
+    "tocTitle": "Nesta série",
+    "glossaryTitle": "Glossário",
+    "selfPrivateHint": "Página privada · Decida antes de publicar.",
+    "dimensions": {
+      "H1": "Direção",
+      "H2": "Verificação",
+      "H3": "Delegação",
+      "H4": "Aprendizagem",
+      "H5": "Relação",
+      "A1": "Entrega",
+      "A2": "Honestidade",
+      "A3": "Limites",
+      "A4": "Posição",
+      "A5": "Influência",
+      "S1": "Origem",
+      "S2": "Destino",
+      "S3": "Outros",
+      "S4": "Retorno",
+      "S5": "Troca",
+      "I1": "Humor",
+      "I2": "Aprendizagem",
+      "I3": "Curiosidade",
+      "I4": "Hábitos",
+      "I5": "Voz interior",
+      "I6": "Corpo"
+    }
+  }
+}

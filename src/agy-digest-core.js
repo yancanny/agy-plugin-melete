@@ -147,6 +147,39 @@ export function findLogs(since = 0) {
 /**
  * 读取并解析单个 Antigravity 会话
  */
+function identityLabel(value) {
+  const label = typeof value === 'string' ? value.trim() : ''
+  return /^[\p{L}\p{N}][\p{L}\p{N} ._/:+()@-]{0,99}$/u.test(label) && redact(label) === label ? label : ''
+}
+
+function evidenceAttribution(sessions, host, keyOf, posOf) {
+  const records = {}
+  const sessionsByShortId = new Map()
+  for (const session of sessions) {
+    const key = keyOf(session)
+    if (key) sessionsByShortId.set(key, (sessionsByShortId.get(key) || 0) + 1)
+  }
+  for (const session of sessions) {
+    const key = keyOf(session)
+    if (sessionsByShortId.get(key) !== 1) continue
+    for (const [role, events] of [['assistant', session.ai], ['user', session.user]]) {
+      for (const event of events) {
+        const pos = posOf(event)
+        const coordinate = key.toLowerCase() + '#' + pos
+        if (Object.hasOwn(records, coordinate)) {
+          records[coordinate] = null
+          continue
+        }
+        records[coordinate] = {
+          host, role, agent: event.agent || '', model: event.model || '', basis: event.basis || '',
+          ...(role === 'assistant' && session.modelTimeline?.length ? { timeline: session.modelTimeline.slice(0, 30) } : {}),
+        }
+      }
+    }
+  }
+  return records
+}
+
 export function readSession(file, sessId = 'unknown', skipped = {}, range) {
   const bump = key => { skipped[key] = (skipped[key] ?? 0) + 1 }
   let raw
@@ -183,6 +216,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
     turns: 0,
     aborts: 0,
     models: new Set(),
+    modelTimeline: [],
   }
 
   for (let i = 0; i < lines.length; i++) {
@@ -220,12 +254,17 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
         })
       }
     } else if (source === 'MODEL' || type === 'PLANNER_RESPONSE') {
-      if (type === 'PLANNER_RESPONSE' && typeof entry.model === 'string' && entry.model.trim()) s.models.add(entry.model.trim())
+      const model = type === 'PLANNER_RESPONSE' ? identityLabel(entry.model) : ''
+      if (model) {
+        s.models.add(model)
+        if (s.modelTimeline.at(-1)?.model !== model) s.modelTimeline.push({ model, time: t, seq: entry.step_index ?? i })
+      }
       if (typeof entry.content === 'string' && (!range?.cloud || type === 'PLANNER_RESPONSE')) {
         s.ai.push({
           step: entry.step_index ?? i,
           text: entry.content.trim(),
           time: t,
+          model, agent: identityLabel(entry.agent_name ?? entry.agentName), basis: model ? 'event' : '',
         })
       }
 
@@ -611,7 +650,8 @@ export function buildDigest({ since = 0, until = Date.now(), label = '选定范�
   stats.aiSignalChars = signals.text.length
   const base = text.slice(0, baseBudget)
   const domains = buildDomainDigests(base, signals.text, maxChars)
-  return { text: signals.text ? base + '\n\n' + signals.text : base, domains, stats }
+  return { text: signals.text ? base + '\n\n' + signals.text : base, domains, stats,
+    attribution: evidenceAttribution(evidence, 'Antigravity', s => s.id.slice(0, 8), e => e.step), }
 }
 
 /**

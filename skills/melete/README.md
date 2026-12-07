@@ -48,7 +48,7 @@ Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一
 SKILL.md                入口：流程与决策
 references/
   principles.md         复盘操作细则
-  lens/                 照见图谱 0.5.2：怎么看（CC BY 4.0）
+  lens/                 照见图谱 0.5.3：怎么看（CC BY 4.0）
   report-template.md    双层专家文风、四域结构与专属建议规范
   range.md              回看范围
   triggers.md           什么时候该用 Melete
@@ -85,7 +85,7 @@ Say “复盘” (debrief) to your AI, and Melete reads your past conversations 
 
 When you want to share, a second pass works strictly from the public three domains (never raw chat logs or Self-observation) to add optional highlights and render a local long image or self-contained HTML.
 
-Code under Apache-2.0; the Lens (`0.5.2`) and written spec under CC BY 4.0.
+Code under Apache-2.0; the Lens (`0.5.3`) and written spec under CC BY 4.0.
 
 ## Compare Melete versions
 
