@@ -280,6 +280,13 @@ export function renderDeckHtml(data, { includeSelf = true, style = '', theme = '
   const anchorTime = data.anchorTime || data.meta?.rhythmDetail?.anchor_moment || '';
   const rangeText = typeof data.range === 'string' && data.range ? data.range : (data.meta?.rangeLabel || (typeof data.meta?.range === 'string' ? data.meta.range : ''));
 
+  const recent = data.recentUpdate;
+  const recentCount = recent?.stats?.withUserInput;
+  const recentLine = Number.isInteger(recent?.year) && recent.year >= 2000 && recent.year <= 2100
+    && Number.isSafeInteger(recentCount) && recentCount >= 0
+    ? (isZh ? `${recent.year} 年以来近况 · ${recentCount} 段对话（独立统计）`
+      : `${recent.year} year to date · ${recentCount} conversations (counted separately)`)
+    : '';
   const coverNote = legacyPrivateOverview ? '' : (data.shareCoverNote || data.prelude || data.summary || '');
   const pages = [];
   pages.push({
@@ -303,6 +310,7 @@ export function renderDeckHtml(data, { includeSelf = true, style = '', theme = '
           }).join('');
           return `<div class="panel"><div class="panel-head"><span>${esc(locale.pulseTitle)}</span>${anchorTime ? `<b>${esc(anchorTime)}</b>` : ''}</div><svg viewBox="0 0 856 132" width="100%" height="132">${bars}</svg></div>`;
         })() : ''}
+        ${recentLine ? `<div class="panel">${esc(recentLine)}</div>` : ''}
         ${!legacyPrivateOverview && data.question ? `<div class="q">${esc(data.question)}</div>` : ''}
       </div>`,
   });
