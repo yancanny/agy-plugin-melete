@@ -1,0 +1,27 @@
+{
+  "name": "melete",
+  "skill_version": "0.5.3+local.1",
+  "lens_version": "0.5.3",
+  "commit": "bcec3a95a6858991b6c70f5794432e5c6c76ab46",
+  "commit_scope": "upstream_base",
+  "released_at": null,
+  "channel": "local",
+  "upstream": {
+    "repository": "https://github.com/yancanny/melete-skill",
+    "ref": "refs/heads/main"
+  },
+  "min_host_requirements": {
+    "text_review": "读取 Skill 规则与获准材料的对话宿主",
+    "local_scripts": {
+      "node": ">=22",
+      "capabilities": ["执行命令", "读取获准的本机资料", "按需写入本机交付目录"]
+    },
+    "direct_typescript_cli_without_flags": {
+      "node": "^22.18.0 || >=23.6.0"
+    },
+    "png": {
+      "browser": ["Chrome", "Edge", "Chromium"],
+      "capabilities": ["运行本机无头浏览器"]
+    }
+  }
+}

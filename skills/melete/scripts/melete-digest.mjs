@@ -803,14 +803,53 @@ export function defaultAnnualYear(now = new Date()) {
   return now.getMonth() < 2 ? now.getFullYear() - 1 : now.getFullYear()
 }
 
-function parseCliRange(args) {
+export function resolveDefaultRange(now = new Date()) {
+  const ref = now instanceof Date ? now : new Date(now)
+  const nowMs = ref.getTime()
+  const curYear = ref.getFullYear()
+  if (ref.getMonth() < 2) {
+    const prevYear = curYear - 1
+    const since = new Date(`${prevYear}-01-01T00:00:00`).getTime()
+    const until = new Date(`${prevYear}-12-31T23:59:59.999`).getTime()
+    const recentSince = new Date(`${curYear}-01-01T00:00:00`).getTime()
+    return {
+      kind: 'year',
+      year: prevYear,
+      since,
+      until,
+      label: `${prevYear} 年度`,
+      isDefault: true,
+      recentRange: {
+        kind: 'recent_ytd',
+        year: curYear,
+        since: recentSince,
+        until: nowMs,
+        label: `${curYear} 年以来近况（截至 ${dayOf(nowMs)}）`,
+      },
+    }
+  }
+  const since = new Date(`${curYear}-01-01T00:00:00`).getTime()
+  return {
+    kind: 'year',
+    year: curYear,
+    since,
+    until: nowMs,
+    label: `${curYear} 年度（截至 ${dayOf(nowMs)}）`,
+    isDefault: true,
+    recentRange: null,
+  }
+}
+
+export function parseCliRange(args) {
   const opt = name => {
     const idx = args.indexOf(name)
     return idx >= 0 ? args[idx + 1] : undefined
   }
-  const now = new Date()
+  const nowOpt = opt('--now')
+  const now = nowOpt ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(nowOpt) ? `${nowOpt}T12:00:00` : nowOpt) : new Date()
+  if (Number.isNaN(now.getTime())) throw new Error(`无效日期：${nowOpt}`)
   const nowMs = now.getTime()
-  if (args.includes('--all')) return { since: 0, until: nowMs, label: '全部记录' }
+  if (args.includes('--all')) return { kind: 'all', since: 0, until: nowMs, label: '全部记录', isDefault: false, recentRange: null }
   const yearOpt = opt('--year')
   if (yearOpt !== undefined) {
     const y = Number(yearOpt)
@@ -819,25 +858,22 @@ function parseCliRange(args) {
     }
     const since = new Date(`${y}-01-01T00:00:00`).getTime()
     const until = Math.min(new Date(`${y}-12-31T23:59:59.999`).getTime(), nowMs)
-    return { since, until, label: y === now.getFullYear() ? `${y} 年度（截至今天）` : `${y} 年度` }
+    return { kind: 'year', year: y, since, until, label: y === now.getFullYear() ? `${y} 年度（截至 ${dayOf(nowMs)}）` : `${y} 年度`, isDefault: false, recentRange: null }
   }
   const sinceOpt = opt('--since')
   const untilOpt = opt('--until')
   if (sinceOpt || untilOpt) {
     const since = sinceOpt ? new Date(`${sinceOpt}T00:00:00`).getTime() : 0
     const until = untilOpt ? Math.min(new Date(`${untilOpt}T23:59:59.999`).getTime(), nowMs) : nowMs
-    return { since, until, label: `${sinceOpt || '最早'} 至 ${untilOpt || '今天'}` }
+    return { kind: 'custom', since, until, label: `${sinceOpt || '最早'} 至 ${untilOpt || dayOf(nowMs)}`, isDefault: false, recentRange: null }
   }
   const daysOpt = opt('--days')
   if (daysOpt !== undefined) {
     const days = Number(daysOpt)
     if (!Number.isFinite(days) || days <= 0) throw new Error('--days 必须是正数')
-    return { since: nowMs - days * 86400_000, until: nowMs, label: days === 365 ? '近 1 年' : `最近 ${days} 天` }
+    return { kind: 'days', days, since: nowMs - days * 86400_000, until: nowMs, label: days === 365 ? '近 1 年' : `最近 ${days} 天`, isDefault: false, recentRange: null }
   }
-  const y = defaultAnnualYear(now)
-  const since = new Date(`${y}-01-01T00:00:00`).getTime()
-  const until = Math.min(new Date(`${y}-12-31T23:59:59.999`).getTime(), nowMs)
-  return { since, until, label: y === now.getFullYear() ? `${y} 年度（截至今天）` : `${y} 年度` }
+  return resolveDefaultRange(now)
 }
 
 function main() {
@@ -861,25 +897,48 @@ function main() {
     process.exit(2)
   }
 
-  const { since, until, label } = parseCliRange(args)
+  const rangeInfo = parseCliRange(args)
+  const { since, until, label, recentRange } = rangeInfo
   const maxChars = Number(opt('--max-chars') ?? 90_000)
   const hideProjects = args.includes('--hide-projects')
   const statsOnly = args.includes('--stats')
   const outPath = opt('--out')
 
   const res = buildMultiHostDigest({ sources: sourceArg, since, until, label, maxChars, hideProjects })
+  const recentRes = recentRange && !domain && !args.includes('--no-recent')
+    ? buildMultiHostDigest({
+        sources: sourceArg,
+        since: recentRange.since,
+        until: recentRange.until,
+        label: recentRange.label,
+        maxChars: Math.max(1_000, Math.min(18_000, Math.round(maxChars * 0.25))),
+        hideProjects,
+      })
+    : null
 
   if (statsOnly) {
     console.log(JSON.stringify({
       ...res.stats,
+      rangeKind: rangeInfo.kind,
+      year: rangeInfo.year ?? null,
       digestChars: (domain ? (res.domains[domain] ?? '') : res.text).length,
       domainChars: Object.fromEntries(Object.entries(res.domains).map(([k, v]) => [k, v.length])),
       skipped: res.skipped,
+      recent: recentRes ? {
+        isolated: true,
+        year: recentRange.year,
+        range: recentRange.label,
+        stats: recentRes.stats,
+        digestChars: recentRes.text.length,
+      } : null,
     }, null, 2))
     return
   }
 
-  const output = domain ? (res.domains[domain] ?? '') : res.text
+  let output = domain ? (res.domains[domain] ?? '') : res.text
+  if (!domain && recentRes) {
+    output += `\n\n---\n## ${recentRange.label}（独立近况，不计入主年度统计与判断）\n\n${recentRes.text}`
+  }
   if (outPath) {
     mkdirSync(dirname(outPath), { recursive: true })
     writeFileSync(outPath, output, { flag: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, mode: 0o600 })

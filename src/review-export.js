@@ -235,6 +235,17 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   const monthlyPulse = Array.isArray(meta.rhythmDetail?.monthly_intensity) ? meta.rhythmDetail.monthly_intensity : []
   const anchorTime = cleanText(meta.rhythmDetail?.anchor_moment || '')
 
+  const experiments = meta.intention && Array.isArray(review.experiments)
+    ? review.experiments.filter(e => e?.try).map(e => ({ try: cleanText(e.try), why: cleanText(e.why || ''), check: cleanText(e.check || '') }))
+    : []
+  const recentUpdate = review.recentUpdate ? {
+    year: review.recentUpdate.year,
+    title: cleanText(review.recentUpdate.title || ''),
+    range: /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(review.recentUpdate.range || '') ? review.recentUpdate.range : cleanText(review.recentUpdate.range || ''),
+    summary: cleanText(review.recentUpdate.summary || ''),
+    stats: review.recentUpdate.stats || null,
+  } : null
+
   return renderMeleteReviewHtml({
     lang,
     style: style || meta.style || '',
@@ -246,6 +257,8 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     monthlyPulse,
     anchorTime,
     domains,
+    experiments,
+    recentUpdate,
     methods: loadMethods(),
     footerNote: sourceExportNote(isZh, showVerifiedSources),
   })

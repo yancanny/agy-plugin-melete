@@ -87,6 +87,17 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
     question: redact(data.selfQuestion || data.chapterQuestions?.I || ''),
   } : null;
 
+  const experiments = (Array.isArray(data.experiments) ? data.experiments : [])
+    .filter(e => e?.try)
+    .map(e => ({ try: redact(e.try), why: redact(e.why || ''), check: redact(e.check || '') }));
+  const recentUpdate = data.recentUpdate ? {
+    year: data.recentUpdate.year,
+    title: redact(data.recentUpdate.title || ''),
+    range: redact(data.recentUpdate.range || ''),
+    summary: redact(data.recentUpdate.summary || ''),
+    stats: data.recentUpdate.stats || null,
+  } : null;
+
   return renderMeleteReviewHtml({
     lang,
     style: styleId,
@@ -100,6 +111,8 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
     anchorTime: redact(data.anchorTime || data.meta?.rhythmDetail?.anchor_moment || ''),
     domains,
     selfDomain,
+    experiments,
+    recentUpdate,
     methods: loadCatalogMethods(),
     formatDim: raw => formatSkillDim(raw, locale),
   });

@@ -2,7 +2,8 @@
 name: melete
 description: >-
   用 Melete 复盘用户和 AI 一起做事的方式，包括年度 AI 使用回顾、分工和 AI 表现。
-  支持交付文字复盘、多页 PNG 和详细交互 HTML。适用于个人 AI 使用回顾与分享。
+  支持交付文字复盘、多页 PNG 和详细交互 HTML，也支持 Melete 来源与版本查询。
+  普通复盘在存在经校验的兼容稳定新版且宿主支持干净安装更新时，会于开场告知并在交付时更新本机 Melete，可随时说「用本地版」取消。
 ---
 
 # Melete · 复盘你和 AI 的协作
@@ -25,7 +26,7 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 能自己定的事，自己定，交付时说明理由。**只在下面这些情况问用户**：
 
 - 纳入其他 Agent 的本机记录（列出清单与条数，并说明脱敏摘要由当前模型统一分析，一次确认）；
-- 安装依赖、下载任何东西；
+- 安装依赖、把新版写入本地 Skill；用户点名的只读来源核对按第 0 步进行；
 - 需要写入本 Skill 默认目录或宿主交付目录之外，且用户尚未指定目的地；
 - 回看范围（推荐一个，问一次；用户说“直接”“不用问”就不问）；
 - 完成首轮交付后，用户是否需要详细交互 HTML。
@@ -34,7 +35,7 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 
 ## 工作流
 
-### 0. 先确认这是 Melete 的事
+### 0. 来源与版本自检
 
 用户说“复盘”时，先看上下文：
 
@@ -42,7 +43,20 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 - 和上下文冲突、或说不清（例如正在做项目时说“复盘一下”）→ **先按用户原来的意思做**，做完补问一句：“要不要再用 Melete 复盘一下你使用 AI 的情况？”
 - 确实不是一回事 → 不调用 Melete。
 
-正例、反例见 `references/triggers.md`。
+只查询 Melete 的来源、版本或更新时，也走本步，到版本说明为止。触发判断详见 `references/triggers.md`。
+
+1. **锁定规则来源和资料来源。** 用户点名的仓库、分支、标签、提交或文件，就是本次 Melete 规则的来源。「GitHub 上的 Melete」默认指 `yancanny/melete-skill` 的 `main`。先解析为完整提交，从同一提交读取所需入口、图谱和规则，然后才读取会话正文、运行摘要或起草复盘。本地安装包仅在逐一核对本次要用的文件与该提交内容一致时可作为缓存。来源取不到时，按用户已允许的方式回退，否则请用户提供该版本文件或明确同意改用本地版。**仅要求用 GitHub 上的 Melete 时，不修改本机安装。** 有独立 Git 检出时，可运行 `node <SKILL_ROOT>/scripts/version-check.mjs --source github --candidate-dir <检出目录> --commit <已从上游核实的完整提交>`，其他仓库同时传 `--repository <GitHub HTTPS 仓库 URL>`。从连接器逐文件读取时，按固定提交直接核对。
+2. **默认离线，有验证稳定新版时在开场合并告知。** 每次开始 Melete 任务先从实际入口目录读取同级 `manifest.json`，并对照 `references/lens/export/lens.json` 的 `version`（可用 `scripts/version-check.mjs --inspect` 辅助核对）。普通复盘如已有通过验证、兼容的稳定新版（具备正式稳定发布物、来源提交与内容校验），且宿主能更新干净安装，可在开场合并一句：「这次会按 Melete 最新标准复盘，完成后会更新本机 Melete。想用本地版，直接说『用本地版』。」同一会话最多主动告知一次。
+   - 用户说「用本地版」即取消本次更新并采用本地规则；明确说「以后都用本地版」才记为长期偏好。
+   - 若宿主运行中收不到消息，把选择放进已有确认轮，或延后本机切换。
+   - 本机切换在交付时执行，并保留上一完整版本供回退；检测到用户本地编辑时保留原目录，必要时并行运行候选。
+   - 断网时继续本地复盘并说明「未核对上游」；安装失败也继续交付报告；DSH、Antigravity、Magpie 插件各管各的安装渠道。
+   - 当前 Skill 的随包助手仅提供只读检查。由支持更新的宿主管理经过验证的稳定发布物与安装切换。
+3. **分别记录本次规则版本与本机安装生效状态。** manifest 缺失、无效或与图谱导出不一致时，报告「本地安装来源／Skill 版本未核实」，可单独报告从导出读到的图谱版本；普通复盘按实际采用的来源写，避免把无法核实的版本称为最新。在结果说明中分别写明「本次所用规则版本（来源、提交与图谱版本）」和「本机安装生效状态」。
+4. **简化开场与范围确认。** 用户尚未指定范围且未说「直接复盘」时，显示具体年份（按运行当地日期计算），只引导用户说「开始复盘」，另提供「更多」（用户也可直接说出时间范围）：
+   - 点名 GitHub 且确已核实来源时（3 月 1 日至 12 月 31 日示例）：「请说『开始复盘』。我会按 GitHub 上最新的 Melete 标准，回看 2026 年截至今天可访问的记录。可直接指定时间范围，或说『更多』查看选项。」（1–2 月则写明回看上一完整年度并附上当年截至今天的简短近况。）
+   - 普通复盘按实际采用的来源写（本地版或已校验稳定版），不把无法核实的版本称为最新。
+   - 用户已经明确说「直接复盘」或已指定时间范围时，直接按对应范围执行，不再额外发问。
 
 ### 1. 判断环境，选路径
 
@@ -58,7 +72,7 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 - **覆盖说明**：回复开头列出实际读到的来源、时间范围和样本。说明哪些来源因权限、宿主能力或资料不足而未覆盖；数字限于可核对的统计，缺全量时直说。
 - **归属与证据**：每条跨源摘要及出处都带明确来源（本机或宿主内置历史／记忆，能核实时附宿主、Agent 与模型）。「你的用法」写各工具的分工，「AI 的表现」按各来源分别评价。用户亲手写的消息、AI 实际回复与纠偏过程是一等证据；工作区产出物或文档是二等佐证，只用于背景和验收。自我观察的证据限于用户亲手写的话及相应作息线索。
 
-常见本机来源：
+常见来源（含当前宿主授权的官方内置能力）：
 
 | 来源 | 位置 |
 |---|---|
@@ -67,20 +81,25 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 | Codex | `~/.codex/sessions/**/*.jsonl`（支持 `scripts/melete-digest.mjs --source codex`） |
 | WorkBuddy | `~/.workbuddy/sessions/`（支持 `scripts/melete-digest.mjs --source workbuddy`） |
 | DSH | `~/.dsh/sessions/`（支持 `scripts/melete-digest.mjs --source dsh`，也可单独运行 `scripts/dsh-digest.ts`） |
+| 豆包工作（DoubaoWork）／豆包（Doubao） | 路径 A 优先用当前宿主获准的官方内置历史检索。豆包工作 macOS 的 Agent 工作区可从 `~/Library/Application Support/DoubaoWork/Default/.doubaowork/agent_mode/workspace/` 查找 `.sessions/*/agents/*/system/trajectory.jsonl`，确认结构和覆盖后只读。用户上传的豆包会话导出走 B；纯对话走 C，交代可用历史、记忆或当前对话的覆盖。 |
 
 常用命令示例（按 3 月 1 日规则默认年度，支持 `--year`、`--days`、`--since` / `--until`、`--all`、`--domain H|A|S|I`、`--stats`、`--hide-projects`）：
 
 ```bash
 node <SKILL_ROOT>/scripts/melete-digest.mjs --detect
-node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --year 2026 --stats
-node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --year 2026
+node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --stats
+node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto
 ```
 
 只取**用户亲手写的话**和 AI 的回复；系统提示、Skill 目录、插件注入的内容不算用户的话。读取历史时主动留意**AI 行为信号**：用户纠偏打断三元组（AI 上轮动作 → 用户纠偏/喊停 → AI 随后回应）、工具报错/中止前后切片、AI 长回复的开头与转折，至少为 AI 侧保留约 25%–30% 的材料配额，避免「AI 的表现」被用户消息淹没。
 
 ### 2. 定回看范围
 
-按 `references/range.md`：默认推荐**年度**（3 月 1 日起推荐当年，1–2 月推荐上一年）；也可选 7 天、30 天、90 天、近 1 年、全部、自定义时间段。
+按 `references/range.md`（以用户当地日期为准）：
+- **3 月 1 日至 12 月 31 日**：默认回看当年 1 月 1 日至今。
+- **1 月 1 日至 2 月底**：默认以上一完整年度为主，末尾再附上当年截至今天的简短近况。两段覆盖与统计严格独立，近况不混入主报告年度判断。
+- 用户明确指定时间范围时，直接按给定范围执行。
+- 「全部历史」收在「更多」中；报告开头说明实际覆盖与深读样本。
 
 ### 3. 回看
 
@@ -89,6 +108,8 @@ node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --year 2026
 读 `references/lens/` 下的 `values.md`、`network.md`、`procedure.md` 及 `references/report-template.md`，按**双层专家文风**与四域目录撰写。各域文件用到时再读（AI 一侧重点参照 `a-ai-to-human.md`）。纯对话环境读不了多个文件时，用 `references/lens/export/lens-for-chat.md`（合订本）。
 
 - **按域出全，不硬凑上限**：充分时按各域一级方向尽量写全（先放最值得读的一张），线索不足的方向跳过并在末尾列出；多 Agent 并列归属、不张冠李戴。
+- **结果页只保留本次复盘的建议与小实验**：各域建议与本次观察、出处对应；用户写明意图且观察到可核对差距时，给出一个下次能检验的小实验。结果页不另塞「你的新世界」方法卡。社区方法库统一放在离线交互 HTML 的独立「你的新世界」页签（或在用户单独探索方法时从 `references/methods.json` 本机读取）。
+- **1–2 月当年近况独立落盘**：当按默认规则附当年近况时，将其单独写入 `review.json` 的 `recentUpdate`（含独立 `year`、`range`、`stats` 与简短近况正文），不计入主年度 `meta.stats` 与四域年度判断。
 - **先在后台写成结构化 `review.json`**：把四域完整观察（含完整正文、深层机制、词注、主判断 + 反方假设 + 脱敏出处、专属建议、纠偏指令、各章问题、长图短评 `shareLine` 和封面序言 `shareCoverNote`）一次性写入 `~/.melete/skill/reviews/<文件名>.json`（权限 `0600`，受限时落盘到 `./melete-output/`），作为 PNG 与离线 HTML 的唯一共用底稿，**不向用户输出或交付 `.md`**。
 - 范围长（90 天以上）时：先统计（按月、按任务类型、按来源分组），再挑代表性的对话与 AI 行为切片细看。
 
@@ -107,7 +128,7 @@ node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto --year 2026
    - 用 2–3 句点出最值得留意的发现（不贴整篇文字复盘，不交 `.md`）；
    - 直接附上多页 PNG 预览（宿主支持时）和实际生成文件路径；
    - 末尾附一句客观提醒与询问：「如需公开分享，请留意图中的个人隐私内容（尤其是「自我观察」页）；想把特定项目名或人名做脱敏替换可以直接告诉我。另外，要我用这份结果直接生成完整版离线交互 HTML 吗（含全部卡片出处、词注与「你的新世界」方法库）？」
-4. 仅在无法出图的纯对话环境，退回文字交付并说明当前环境的渲染能力；若用户明确只要文字，则按用户要求交付。
+4. 若脚本只生成 HTML，交付实际生成的 HTML 并说明出图能力。没有可用渲染工具或用户明确只要文字时，交付文字。
 
 ### 5. 完整版离线交互 HTML（与按需脱敏）
 
@@ -123,6 +144,7 @@ node <SKILL_ROOT>/scripts/render-review-html.mjs ~/.melete/skill/reviews/<文件
 
 | 文件 | 作用 |
 |---|---|
+| `manifest.json` | 本包的版本、来源基线、渠道与宿主运行要求 |
 | `references/principles.md` | 必守原则的操作细则 |
 | `references/lens/` | 照见图谱：怎么看（CC BY 4.0） |
 | `references/report-template.md` | 双层专家文风、四域结构与专属建议规范 |
@@ -134,6 +156,7 @@ node <SKILL_ROOT>/scripts/render-review-html.mjs ~/.melete/skill/reviews/<文件
 | `scripts/render-review-html.mjs` | 生成详细离线交互阅读版 |
 | `scripts/render-share.mjs` | 填模板、检查、出长图（需要 Node 22 以上和本机 Chrome / Edge） |
 | `scripts/check-share.mjs` | 分享内容的确定性红线检查 |
+| `scripts/version-check.mjs` | 本地版本检查和固定 Git 检出核验（离线、只读） |
 | `scripts/melete-digest.mjs` | 通用多宿主只读摘要与统计脚本（支持 Antigravity / Claude Code / Codex / WorkBuddy / DSH） |
 | `scripts/tool-capabilities.mjs` | 跨工具 10 类做法映射与 24h/12m 节律统计共用模块 |
 | `scripts/dsh-digest.ts` | 单独读取 DSH 会话日志的摘要脚本 |

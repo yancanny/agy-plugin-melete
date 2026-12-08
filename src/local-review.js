@@ -89,24 +89,35 @@ function parseLocalDay(value, endOfDay = false) {
 
 export function reviewRange(input, now = new Date()) {
   if (!input || typeof input !== 'object') return null
-  if (input.kind === 'all') return { since: 0, until: now.getTime(), kind: 'all' }
+  const curYear = now.getFullYear()
+  const isJanFeb = now.getMonth() < 2
+  if (input.kind === 'all') return { since: 0, until: now.getTime(), kind: 'all', recentRange: null }
   if (input.kind === 'days' && [7, 30, 90, 365].includes(input.days)) {
     const start = new Date(now)
     start.setDate(start.getDate() - input.days + 1)
-    return { since: start.setHours(0, 0, 0, 0), until: now.getTime(), kind: 'days' }
+    return { since: start.setHours(0, 0, 0, 0), until: now.getTime(), kind: 'days', recentRange: null }
   }
-  if (input.kind === 'year' && Number.isInteger(input.year) && input.year >= 2020 && input.year <= now.getFullYear()) {
+  if (input.kind === 'year' && Number.isInteger(input.year) && input.year >= 2020 && input.year <= curYear) {
+    const includeRecent = Boolean(input.includeRecentYtd && isJanFeb && input.year === curYear - 1)
     return {
       since: parseLocalDay(input.year + '-01-01'),
       until: Math.min(now.getTime(), parseLocalDay(input.year + '-12-31', true)),
       kind: 'year',
+      year: input.year,
+      recentRange: includeRecent ? {
+        kind: 'recent_ytd',
+        year: curYear,
+        since: parseLocalDay(curYear + '-01-01'),
+        until: now.getTime(),
+        label: `${curYear} 年以来近况`,
+      } : null,
     }
   }
   if (input.kind !== 'custom') return null
   const since = parseLocalDay(input.from)
   const until = Math.min(now.getTime(), parseLocalDay(input.to, true))
   return Number.isFinite(since) && Number.isFinite(until) && since <= until
-    ? { since, until, kind: 'custom' }
+    ? { since, until, kind: 'custom', recentRange: null }
     : null
 }
 
@@ -123,6 +134,36 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       const data = digest({ ...range, cloud: Boolean(ticket), ...(ticket ? { maxChars: 6000 } : {}), label: range.since ? day(new Date(range.since)) + ' ~ ' + end : '全部记录' })
       if (!data.stats.withUserInput) throw new Error('no-records')
       if (data.stats.sampledSessions === 0) throw new Error('no-records')
+      const recentData = range.recentRange
+        ? digest({ since: range.recentRange.since, until: range.recentRange.until, cloud: false, maxChars: 6000, label: range.recentRange.label })
+        : null
+      const recentUpdate = range.recentRange ? (() => {
+        const rStart = day(new Date(range.recentRange.since))
+        const rEnd = day(new Date(range.recentRange.until))
+        const rs = recentData?.stats || {}
+        const count = Number(rs.withUserInput || 0)
+        const msgs = Number(rs.userMessages || 0)
+        const isZh = String(lang || 'zh').startsWith('zh')
+        return {
+          year: range.recentRange.year,
+          isolated: true,
+          range: `${rStart} ~ ${rEnd}`,
+          stats: {
+            sessions: Number(rs.sessions || 0),
+            withUserInput: count,
+            userMessages: msgs,
+            earliest: rs.earliest || null,
+            latest: rs.latest || null,
+          },
+          summary: count > 0
+            ? (isZh
+              ? `${range.recentRange.year} 年以来（${rStart} 至 ${rEnd}）共记录 ${count} 段含用户发言的对话（${msgs} 条发言）。该段近况独立统计，不计入 ${range.year} 主年度判断。`
+              : `Since ${rStart} through ${rEnd}, ${count} sessions (${msgs} messages) were recorded in ${range.recentRange.year}. Kept separate from the ${range.year} annual review.`)
+            : (isZh
+              ? `${range.recentRange.year} 年以来（${rStart} 至 ${rEnd}）暂未发现含用户发言的记录。`
+              : `No user sessions recorded yet in ${range.recentRange.year} (${rStart} to ${rEnd}).`),
+        }
+      })() : null
       const lens = loadLens()
       job.state = 'writing'
       let nextTicket = ticket
@@ -152,6 +193,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       const id = now.toISOString().replace(/[:.]/g, '-') + '-' + randomBytes(3).toString('hex')
       const review = {
         ...body,
+        ...(recentUpdate ? { recentUpdate } : {}),
         meta: {
           format: 1, id, createdAt: now.toISOString(), by, lang, sources: ['antigravity'],
           lens: 'melete-official' + '@' + lens.version, rangeKind: range.kind,
