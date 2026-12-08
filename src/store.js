@@ -146,6 +146,7 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       if (STYLES.has(patch.style)) next.style = patch.style
       if (typeof patch.highlightsAndMaxims === 'boolean') next.highlightsAndMaxims = patch.highlightsAndMaxims
       if (typeof patch.occasionalSwitch === 'boolean') next.occasionalSwitch = patch.occasionalSwitch
+      if (typeof patch.checkUpdatesOnOpen === 'boolean') next.checkUpdatesOnOpen = patch.checkUpdatesOnOpen
       if (patch.defaultDays === null) next.defaultDays = null
       else if ([7, 30, 90, 365, 0].includes(patch.defaultDays)) next.defaultDays = patch.defaultDays
     }

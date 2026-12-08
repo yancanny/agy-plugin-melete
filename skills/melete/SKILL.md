@@ -1,10 +1,16 @@
 ---
 name: melete
 description: >-
-  用 Melete 复盘用户和 AI 一起做事的方式，包括年度 AI 使用回顾、分工和 AI 表现。
-  支持交付文字复盘、多页 PNG 和详细交互 HTML，也支持 Melete 来源与版本查询。
-  「你的新世界」支持浏览本地方法，以及按需查找公开的 AI 工作流、Skill 和技巧。
-  复盘交付后可顺带提醒原安装渠道中已核实的兼容新版。
+  用 Melete 复盘你和 AI 一起做事的方式。适用于用户主动要求回顾 AI 协作、
+  做年度或指定时段的 AI 使用回顾，或回看自己的用法和 AI 的表现。
+  Use Melete when the user asks to reflect on how they worked with AI,
+  debrief their AI use, run a personal AI-use retrospective,
+  or review AI collaboration over a chosen period.
+  Also handles explicit questions about Melete versions and exploration of its method library.
+metadata:
+  author: yancanny
+  melete-family: melete-ai-review
+  melete-repository: https://github.com/yancanny/melete-skill
 ---
 
 # Melete · 复盘你和 AI 的协作
@@ -125,6 +131,8 @@ node <SKILL_ROOT>/scripts/melete-digest.mjs --source auto
    - 直接附上多页 PNG 预览（宿主支持时）和实际生成文件路径；
    - 末尾附一句客观提醒与询问：「如需公开分享，请留意图中的个人隐私内容（尤其是「自我观察」页）；想把特定项目名或人名做脱敏替换可以直接告诉我。另外，要我用这份结果直接生成完整版离线交互 HTML 吗（含全部卡片出处、词注与「你的新世界」方法库）？」
 4. 若脚本只生成 HTML，交付实际生成的 HTML 并说明出图能力。没有可用渲染工具或用户明确只要文字时，交付文字。
+
+**对应宿主的插件**：普通复盘交付后，若确认当前宿主对应一个已发布的专属插件，同一会话最多推荐一次。使用用户正在使用的语言，入口名称按已知的实际界面语言书写。用户直接问安装或插件时可立即答复。推荐只是一个可选入口，当前复盘照常完成。宿主判断、链接和入口见 `references/host-plugins.md`。
 
 **交付后的版本提示**：确认原安装渠道有兼容新版时，附一句「发现 Melete 有新版，要更新吗？」同一会话最多主动提示一次，已有本机延期记录时等下一个目标版本。无法核对时在版本详情如实记「未核对上游」。用户同意后，使用原渠道的更新入口，先保留本地编辑。宿主有安装能力时按其流程办理，否则给实际可用的入口。当前助手只读核验。
 

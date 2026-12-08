@@ -1,3 +1,5 @@
+import { createPluginUpdates } from './plugin-updates.mjs'
+import { fileURLToPath } from 'node:url'
 import { isStaticHtml } from './static-html.mjs'
 // agy-plugin-melete 本地环回受保护宿主桥接服务
 // 纯本地环回运行（127.0.0.1 / ::1），不暴露源会话记录（transcript）。
@@ -11,7 +13,8 @@ import { SAFE_ID, createStore, resolveDataRoot, revealInFinder } from './store.j
 import { contextForReview, exportReviewHtml } from './report-actions.js'
 
 export const name = 'agy-plugin-melete'
-const VERSION = '0.1.0'
+const updates = createPluginUpdates(fileURLToPath(new URL('../', import.meta.url)), 'github')
+const VERSION = updates.version
 const EDITION = 'Antigravity'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1'])
@@ -193,7 +196,7 @@ export async function createBridgeServer(options = {}) {
     const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`)
     const path = url.pathname.replace(/^\/melete(?=\/|$)/, '') || '/'
 
-    const actions = ['/review', '/settings', '/cancel-dispatch', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/export/review']
+    const actions = ['/review', '/settings', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/export/review']
     if (method === 'POST' && actions.some(action => url.pathname === '/melete' + action)) {
       if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' })
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
@@ -208,6 +211,14 @@ export async function createBridgeServer(options = {}) {
       if (path === '/cancel-dispatch') {
         nativeCloud?.cancel(input?.ticket)
         return sendJson(res, 200, { ok: true }, reflectedOrigin)
+      }
+      if (path === '/check-update') {
+        const mode = input?.mode
+        if (mode !== 'manual' && mode !== 'auto') return sendJson(res, 400, { error: 'bad-update-mode' }, reflectedOrigin)
+        if (mode === 'auto' && (await store.readSettings()).checkUpdatesOnOpen !== true) {
+          return sendJson(res, 200, { status: 'disabled' }, reflectedOrigin)
+        }
+        return sendJson(res, 200, await updates.check(mode), reflectedOrigin)
       }
       if (path === '/settings') {
         if (!input || typeof input !== 'object' || Array.isArray(input) ||
@@ -266,6 +277,8 @@ export async function createBridgeServer(options = {}) {
         try { lensVersion = loadLens().version } catch {}
         return sendJson(res, 200, {
           version: VERSION,
+          updateChannel: updates.channel,
+          updateKey: updates.key,
           edition: EDITION,
           isolated: true,
           localModel: await localReviews.status(),

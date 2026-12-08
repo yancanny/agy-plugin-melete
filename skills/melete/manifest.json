@@ -1,11 +1,11 @@
 {
   "name": "melete",
-  "skill_version": "0.5.3+local.1",
+  "skill_version": "0.5.4",
   "lens_version": "0.5.3",
   "commit": "bcec3a95a6858991b6c70f5794432e5c6c76ab46",
   "commit_scope": "upstream_base",
   "released_at": null,
-  "channel": "local",
+  "channel": "github",
   "upstream": {
     "repository": "https://github.com/yancanny/melete-skill",
     "ref": "refs/heads/main"
