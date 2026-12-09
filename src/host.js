@@ -6,16 +6,29 @@ import { isStaticHtml } from './static-html.mjs'
 // 向已登记的 Antigravity 桌面渲染器提供本地复盘任务和报告。
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { dirname, join } from 'node:path'
 import { loadLens } from './review.js'
 import { createLocalReviews } from './local-review.js'
 import { SAFE_ID, createStore, resolveDataRoot, revealInFinder } from './store.js'
 import { contextForReview, exportReviewHtml } from './report-actions.js'
 
 export const name = 'agy-plugin-melete'
+const PLUGIN_DIR = fileURLToPath(new URL('../', import.meta.url))
 const updates = createPluginUpdates(fileURLToPath(new URL('../', import.meta.url)), 'github')
 const VERSION = updates.version
+const RELEASE = '2026.12.09 · Kairos Pro'
 const EDITION = 'Antigravity'
+
+function readChangelog() {
+  try {
+    const file = join(PLUGIN_DIR, 'CHANGELOG.md')
+    return existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
+  } catch {
+    return ''
+  }
+}
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1'])
 const LOOPBACK_HOSTNAME_RE = /^(127\.0\.0\.1|localhost|\[::1\])$/i
@@ -239,7 +252,12 @@ export async function createBridgeServer(options = {}) {
         return sendJson(res, 200, { ok: true }, reflectedOrigin)
       }
       if (path === '/share/reveal') {
-        const file = await store.findShareFile(input?.filename)
+        const filename = typeof input?.filename === 'string' ? input.filename : ''
+        if (!filename) {
+          revealInFinder(store.SHARES)
+          return sendJson(res, 200, { ok: true }, reflectedOrigin)
+        }
+        const file = await store.findShareFile(filename)
         if (!file) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
         revealInFinder(file)
         return sendJson(res, 200, { ok: true }, reflectedOrigin)
@@ -259,9 +277,19 @@ export async function createBridgeServer(options = {}) {
       if (path === '/export/review') {
         const review = await store.readReview(input?.id)
         if (review?.format !== 'json') return sendJson(res, 404, { error: 'review-not-found' }, reflectedOrigin)
+        const includeSelf = input?.includeSelf !== false
+        const style = typeof input?.style === 'string' ? input.style : ''
         const filename = `Melete-Review-${input.id}.html`
-        const saved = await store.saveShareFile({ filename, data: exportReviewHtml(review, { hideProjects: Boolean(input?.hideProjects), showVerifiedSources: input?.showVerifiedSources === true }) })
-        return sendJson(res, 200, { ok: true, filename, path: saved }, reflectedOrigin)
+        const saved = await store.saveShareFile({
+          filename,
+          data: exportReviewHtml(review, {
+            hideProjects: Boolean(input?.hideProjects),
+            showVerifiedSources: input?.showVerifiedSources === true,
+            includeSelf,
+            style,
+          }),
+        })
+        return sendJson(res, 200, { ok: true, filename, path: saved, includeSelf }, reflectedOrigin)
       }
       const { status, error, ticket } = await localReviews.start(input)
       return sendJson(res, status, error ? { error } : { ok: true, ticket }, reflectedOrigin)
@@ -277,6 +305,9 @@ export async function createBridgeServer(options = {}) {
         try { lensVersion = loadLens().version } catch {}
         return sendJson(res, 200, {
           version: VERSION,
+          release: RELEASE,
+          packageName: name,
+          platform: process.platform,
           updateChannel: updates.channel,
           updateKey: updates.key,
           edition: EDITION,
@@ -284,6 +315,8 @@ export async function createBridgeServer(options = {}) {
           localModel: await localReviews.status(),
           job: localReviews.job(),
           lensVersion,
+          framework: { id: 'melete-lens', name: { zh: '照见图谱', en: 'Lens' }, version: lensVersion },
+          changelog: readChangelog(),
           dataDir: store.ROOT,
           settings: await store.readSettings(),
           reviews: await store.listReviews(),

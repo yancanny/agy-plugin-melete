@@ -49,9 +49,6 @@ export function adaptDshClient(source) {
   replace('foot.push(costLine)', "if (usageLine) foot.push(usageLine)")
   replace("const errorText = code => (", "const errorText = code => hostText(lang, code) || (")
   replace("baseT(key, vars))", String.raw`hostText(lang, key) || String(baseT(key, vars)).replace(/\bDSH\b/g, 'Antigravity'))`)
-  replace("...RANGE_OPTIONS.filter(o => o.id !== 'custom').map(o => {", "...[{ id: 'year', label: 'homeByYear' }, ...RANGE_OPTIONS.filter(o => o.id !== 'custom')].map(o => {")
-  replace("const n = o.id === 'all' ? 0 : Number(o.id)", "const n = o.id === 'year' ? null : o.id === 'all' ? 0 : Number(o.id)")
-  replace("setRange(rangeFromDefault(n))", "if (n === null) setSelectedYear(defaultYear); setRange(n === null ? { kind: 'year', year: defaultYear } : rangeFromDefault(n))")
   replace("await api('/delete-all', { confirm: 'delete' })\n                        setReview(null)",
     "await api('/delete-all', { confirm: 'delete' })\n                        setCustomVoices([])\n                        setSelectedYear(defaultYear)\n                        setRange({ kind: 'year', year: defaultYear })\n                        setReview(null)")
   return source

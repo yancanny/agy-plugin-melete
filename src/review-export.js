@@ -157,7 +157,7 @@ function sourceExportNote(zh, named) {
     : (zh ? 'AI 生成的个人复盘，基于分享者选定的会话。' : 'AI-generated personal review of selected sessions.')
 }
 
-export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false, style = '' } = {}) {
+export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false, includeSelf = true, style = '' } = {}) {
   const meta = review.meta || {}
   const candidates = [
     ...array(review.mirrors), ...array(review.ai_side?.mirrors), ...array(review.society),
@@ -165,9 +165,10 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   ]
   const allMirrors = candidates.filter(isPublicObservation)
   const privateCards = [
-    ...array(review.self), ...array(review.inner), ...array(review.self_letter),
+    ...array(review.self), ...array(review.inner),
     ...candidates.filter(isPrivateObservation),
-  ]
+  ].filter(card => card && typeof card === 'object')
+  const privateLetter = typeof review.self_letter === 'string' ? review.self_letter.trim() : ''
   const projs = collectProjects(review, [...allMirrors, ...privateCards])
   const excerpts = new Set([...allMirrors, ...privateCards].flatMap(card => array(card.evidence).map(item => item.quote))
     .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
@@ -181,7 +182,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   const isZh = lang.startsWith('zh')
   const title = isZh ? 'Melete 复盘' : 'Melete Review'
   const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? meta.range : cleanText(meta.range)
-  const canUseSummary = meta.generation?.stages === 2 || !(privateCards.length ||
+  const canUseSummary = includeSelf || meta.generation?.stages === 2 || !(privateCards.length || privateLetter ||
     [review.self, review.inner, review.self_letter].some(group => group && !Array.isArray(group)))
 
   const mapCard = m => {
@@ -246,6 +247,20 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     stats: review.recentUpdate.stats || null,
   } : null
 
+  const selfAdviceParts = [
+    ...mapAdvice('I').map(a => [a.title, a.body].filter(Boolean).join('：')),
+    ...(privateLetter ? [cleanText(privateLetter)] : []),
+  ].filter(Boolean)
+  const selfCards = includeSelf ? privateCards.map(mapCard) : []
+  const selfQuestion = includeSelf ? cleanText(review.chapterQuestions?.I || '') : ''
+  const selfDomain = includeSelf && (selfCards.length || selfAdviceParts.length || selfQuestion)
+    ? {
+        cards: selfCards,
+        adviceText: selfAdviceParts.join('\n\n'),
+        question: selfQuestion,
+      }
+    : null
+
   return renderMeleteReviewHtml({
     lang,
     style: style || meta.style || '',
@@ -257,6 +272,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     monthlyPulse,
     anchorTime,
     domains,
+    selfDomain,
     experiments,
     recentUpdate,
     methods: loadMethods(),

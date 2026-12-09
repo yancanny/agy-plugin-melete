@@ -3,7 +3,7 @@ import { lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:f
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { execFile } from 'node:child_process'
-import { basename, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep, win32 } from 'node:path'
 
 export const DEFAULT_SETTINGS = Object.freeze({
   format: 2,
@@ -392,10 +392,28 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
   }
 }
 
-export function revealInFinder(filePath) {
-  if (process.platform === 'darwin' && typeof filePath === 'string' && existsSync(filePath)) {
-    execFile('open', ['-R', filePath], () => {})
+export function revealCommand(filePath, platform = process.platform, fileExists = existsSync(filePath)) {
+  if (typeof filePath !== 'string' || !filePath) return null
+  const dir = dirname(filePath)
+  if (platform === 'darwin') {
+    if (fileExists) return { cmd: 'open', args: ['-R', filePath] }
+    if (existsSync(dir)) return { cmd: 'open', args: [dir] }
+    return null
   }
+  if (platform === 'win32') {
+    if (fileExists) return { cmd: 'explorer.exe', args: [`/select,${win32.normalize(filePath)}`] }
+    if (existsSync(dir)) return { cmd: 'explorer.exe', args: [win32.normalize(dir)] }
+    return null
+  }
+  if (existsSync(dir)) return { cmd: 'xdg-open', args: [dir] }
+  return null
+}
+
+export function revealInFinder(filePath) {
+  const spec = revealCommand(filePath)
+  if (!spec) return false
+  execFile(spec.cmd, spec.args, () => {})
+  return true
 }
 
 const defaultStore = createStore(resolveDataRoot())

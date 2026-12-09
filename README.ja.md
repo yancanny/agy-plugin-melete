@@ -1,6 +1,6 @@
 # Melete for Antigravity
 
-[简体中文](README.zh-CN.md) · [English](README.md) · [Español](README.es.md) · 日本語 · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
+[简体中文](README.zh-CN.md) · [English](README.md) · [Español](README.es.md) · 日本語 · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
 AI とどう協力してきたかを振り返る。 インストール後、Google Antigravity のチャットで `/melete` と入力します。
 

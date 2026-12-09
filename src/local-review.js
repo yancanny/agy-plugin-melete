@@ -165,6 +165,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         }
       })() : null
       const lens = loadLens()
+      job.stats = data.stats
       job.state = 'writing'
       let nextTicket = ticket
       const { body, completions } = await runReviewStages({
@@ -231,7 +232,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         active = false
         return { status: 503, error: 'local-model-unavailable' }
       }
-      Object.assign(job, { state: 'reading', error: '', reviewId: '', progress: null })
+      Object.assign(job, { state: 'reading', error: '', reviewId: '', stats: null, progress: null })
       const ticket = model.dispatch?.()
       setImmediate(() => { void run(range, input, ticket) })
       return { status: 202, ticket }

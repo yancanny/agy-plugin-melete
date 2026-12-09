@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { exportReviewHtml } from '../src/review-export.js'
+import { revealCommand } from '../src/store.js'
 
-test('HTML retains public observations, keeps project names by default, and replaces them smoothly when requested', () => {
+test('HTML includes sealed self-observation by default, excludes it when includeSelf is false, and replaces project names on request', () => {
   const sampleReview = {
     meta: { lang: null, range: '2026-02-09 ~ 2026-02-10', projects: ['SampleWorkspace', '明光项目'] },
     title: 'Unreviewed title',
@@ -28,7 +29,12 @@ test('HTML retains public observations, keeps project names by default, and repl
   assert.match(html, /2026-02-09 ~ 2026-02-10/)
   assert.match(html, /&lt;script&gt;example&lt;\/script&gt;/)
   assert.match(html, /Content-Security-Policy/)
-  assert.doesNotMatch(html, /<script>|Unreviewed title|repeated source phrase|Legacy private|Misfiled|Mislabeled|Private tooling|Private sole|Private advice|Unverified domain/)
+  assert.match(html, /<details class="envelope">/)
+  assert.match(html, /Private sole observation/)
+  assert.doesNotMatch(html, /<script>|Unreviewed title|repeated source phrase|Private tooling|Unverified domain/)
+
+  const publicOnlyHtml = exportReviewHtml(sampleReview, { includeSelf: false })
+  assert.doesNotMatch(publicOnlyHtml, /<script>|Unreviewed title|repeated source phrase|Legacy private|Misfiled|Mislabeled|Private tooling|Private sole|Private advice|Unverified domain/)
 
   const hiddenHtml = exportReviewHtml(sampleReview, { hideProjects: true })
   assert.match(hiddenHtml, /在某项目和某项目中核对了输入，也对照了 SampleWorkspaceDocs 和项目节奏/)
@@ -36,13 +42,42 @@ test('HTML retains public observations, keeps project names by default, and repl
 })
 
 test('HTML tolerates malformed optional fields and keeps the separate public summary', () => {
-  const html = exportReviewHtml({
+  const review = {
     meta: { lang: 'en', generation: { stages: 2 } }, mirrors: {}, society: false,
     ai_side: { mirrors: [{ dimension: 'A1.2', body: 'Public AI observation', glossary: {} }] },
     self: [{ dimension: 'I1.1', body: 'Private marker' }], prelude: 'Public summary', question: 'An example question',
-  })
+  }
+  const html = exportReviewHtml(review)
   assert.match(html, /Public AI observation/)
   assert.match(html, /Public summary/)
   assert.match(html, /An example question/)
-  assert.doesNotMatch(html, /Private marker/)
+  assert.match(html, /Private marker/)
+  assert.doesNotMatch(exportReviewHtml(review, { includeSelf: false }), /Private marker/)
+})
+
+test('named exports opt in at the observation and exclude unconfirmed identities and private questions when includeSelf is false', () => {
+  const review = {
+    meta: { lang: 'en', generation: { stages: 2 } },
+    ai_side: { mirrors: [{
+      dimension: 'A1.1', title: 'Checked the result', body: 'FixtureAlpha and FixtureUncertain reported progress.',
+      evidence: [
+        { identity: { host: 'DSH', model: 'FixtureAlpha', basis: 'event', role: 'assistant' } },
+        { identity: { model: 'FixtureUncertain' } },
+      ],
+    }] },
+    chapterQuestions: { I: 'Synthetic private chapter question' },
+  }
+  assert.doesNotMatch(exportReviewHtml(review, { includeSelf: false }), /FixtureAlpha|FixtureUncertain|Synthetic private chapter/)
+  const named = exportReviewHtml(review, { showVerifiedSources: true, includeSelf: false })
+  assert.match(named, /DSH · FixtureAlpha/)
+  assert.match(named, /without review or endorsement/)
+  assert.doesNotMatch(named, /FixtureUncertain|Synthetic private chapter/)
+})
+
+test('revealCommand builds cross-platform file reveal commands for macOS and Windows', () => {
+  assert.deepEqual(revealCommand('/tmp/shares/report.html', 'darwin', true), { cmd: 'open', args: ['-R', '/tmp/shares/report.html'] })
+  assert.deepEqual(revealCommand('C:/Users/me/.melete/shares/report.html', 'win32', true), {
+    cmd: 'explorer.exe',
+    args: ['/select,C:\\Users\\me\\.melete\\shares\\report.html'],
+  })
 })

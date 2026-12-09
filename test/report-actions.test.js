@@ -40,8 +40,8 @@ test('citation lookup is limited to saved evidence, nearby messages and report d
   }
 })
 
-test('report export excludes self reflections, quotes, identifiers and active content', () => {
-  const html = exportReviewHtml({
+test('report export includes sealed self reflections by default and excludes them when includeSelf is false', () => {
+  const review = {
     meta: { lang: 'en' },
     title: 'Unknown Project',
     mirrors: [
@@ -50,9 +50,15 @@ test('report export excludes self reflections, quotes, identifiers and active co
       { dimension: 'A1.1', domain: 'I', body: 'misfiled self reflection' },
     ],
     inner: [{ dimension: 'I1.2', body: 'inner reflection' }],
-  })
+  }
+  const html = exportReviewHtml(review)
   assert.match(html, /&lt;script&gt;example&lt;\/script&gt;/)
-  assert.doesNotMatch(html, /<script>|example.test|1234abcd|#2\b|quoted words|reflection|Unknown Project/)
+  assert.match(html, /<details class="envelope">/)
+  assert.match(html, /self reflection/)
+  assert.doesNotMatch(html, /<script>|example.test|1234abcd|#2\b|quoted words|Unknown Project/)
+
+  const publicOnly = exportReviewHtml(review, { includeSelf: false })
+  assert.doesNotMatch(publicOnly, /<script>|example.test|1234abcd|#2\b|quoted words|reflection|Unknown Project/)
 })
 
 test('new reports preserve article and postcard fields while omitting private or unsupported observations', () => {
