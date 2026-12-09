@@ -28,6 +28,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
     zh: '复盘',
     en: 'Review',
     ja: '感想戦',
+    ko: '복기',
     es: 'Análisis',
     fr: 'Débrief',
     de: 'Nachlese',

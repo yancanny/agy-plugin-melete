@@ -114,7 +114,7 @@ test('the native job exposes one usable ticket at a time for four domains and th
     const id = '12345678-1234-1234-1234-123456789ab' + index
     const pre = await model.onHook({ event: 'pre', ticket, conversationId: id, modelName: 'synthetic' })
     assert.ok(pre.ok)
-    assert.ok(pre.prompt.system.includes(marker))
+    assert.ok((index === 4 ? pre.prompt.system : pre.prompt.user).includes(marker))
     if (index === 4) {
       assert.ok(!pre.prompt.user.includes(quote(1)))
       assert.ok(!pre.prompt.system.includes('maximId'))

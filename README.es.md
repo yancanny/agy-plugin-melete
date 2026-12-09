@@ -4,6 +4,8 @@
 
 Revisa cómo trabajas con la IA. Tras la instalación, escribe `/melete` en Google Antigravity.
 
+La interfaz y el registro de cambios de la aplicación están disponibles en nueve idiomas, incluido el coreano (한국어).
+
 **En el chat de tu agente de IA, escribe**
 
 ```text

@@ -385,7 +385,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     assert.equal(digestInput.kind, 'year')
     assert.equal(modelPrompts.length, 5)
     assert.match(modelPrompts[0].user, /想学会新东西/)
-    assert.match(modelPrompts[0].system, /你的用法/)
+    assert.match(modelPrompts[0].user, /你的用法/)
     assert.equal(domRead.state.newConvClicks, 0)
     assert.equal(domRead.state.sendClicks, 0)
     assert.match(p2.textContent, /新生成的合成复盘/)

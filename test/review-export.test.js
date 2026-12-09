@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join, win32 } from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { exportReviewHtml } from '../src/review-export.js'
@@ -80,4 +83,12 @@ test('revealCommand builds cross-platform file reveal commands for macOS and Win
     cmd: 'explorer.exe',
     args: ['/select,C:\\Users\\me\\.melete\\shares\\report.html'],
   })
+})
+
+test('directory reveal opens the directory on each desktop platform', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'melete-reveal-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  assert.deepEqual(revealCommand(dir, 'darwin'), { cmd: 'open', args: [dir] })
+  assert.deepEqual(revealCommand(dir, 'win32'), { cmd: 'explorer.exe', args: [win32.normalize(dir)] })
+  assert.deepEqual(revealCommand(dir, 'linux'), { cmd: 'xdg-open', args: [dir] })
 })

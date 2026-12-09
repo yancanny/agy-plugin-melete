@@ -4,6 +4,8 @@
 
 Reflect on how you work with AI. After installing, type `/melete` in Google Antigravity.
 
+The interface and in-app changelog are available in nine languages, including Korean (한국어).
+
 **In your AI agent chat, say**
 
 ```text
@@ -38,9 +40,9 @@ All four versions share the same four-mirror framework (how you use AI, how AI p
 | Version | How to use it | What history it reads | Interface & highlights | Best for |
 |---|---|---|---|---|
 | [Melete Skill](https://github.com/yancanny/melete-skill) | Drop it into any AI tool that supports Skills (or upload the guide to web chat) and ask for a review | Records from multiple AI tools (DSH, Claude Code, Codex, WorkBuddy), uploaded export files, or current chat memory | No separate UI — delivers the review in chat with local PNGs where supported, then offers interactive HTML | People who use several AI tools or want to try Melete right inside chat |
-| [Melete for DSH](https://github.com/yancanny/dsh-plugin-melete) | Enable it in DSH Plugins and open **Debrief** in the sidebar | DSH local history only | **Full-featured reference**: shared 8-civilization UI, Time Capsule, Voices stream, method library, 8 languages, unified PNG & interactive HTML export, plus **tool & plugin usage stats** | Daily DSH users who want the richest visual experience and tool-usage insights |
+| [Melete for DSH](https://github.com/yancanny/dsh-plugin-melete) | Enable it in DSH Plugins and open **Debrief** in the sidebar | DSH local history only | **Full-featured reference**: shared 8-civilization UI, Time Capsule, Voices stream, method library, 9 languages, unified PNG & interactive HTML export, plus **tool & plugin usage stats** | Daily DSH users who want the richest visual experience and tool-usage insights |
 | [Melete for Antigravity](https://github.com/yancanny/agy-plugin-melete) | Type `/melete` in Antigravity (or add the optional local helper for a fixed sidebar button) | Antigravity local history only | Same shared 8-civilization UI as DSH; **runs an on-device model offline by default**, and only sends redacted summaries to a cloud model (with file tools locked) if you explicitly turn cloud mode on | Antigravity users who want the full UI while keeping strict control over offline vs. cloud processing |
-| [Melete for Magpie](https://github.com/yancanny/magpie-plugin-melete) | Install in Magpie and open **Melete Debrief** in the sidebar | DSH and Codex (**can select both for a joint review**) | Same shared 8-civilization UI and 8 languages; **each AI reads only its own history in isolation**, and source badges are re-verified when combined | People who use both DSH and Codex and want a combined cross-agent review |
+| [Melete for Magpie](https://github.com/yancanny/magpie-plugin-melete) | Install in Magpie and open **Melete Debrief** in the sidebar | DSH and Codex (**can select both for a joint review**) | Same shared 8-civilization UI and 9 languages; **each AI reads only its own history in isolation**, and source badges are re-verified when combined | People who use both DSH and Codex and want a combined cross-agent review |
 
 ## Structure
 

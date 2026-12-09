@@ -1,18 +1,23 @@
 # Changelog
 
+## 0.3.1 — 2026.12.10
+
+- Review references are checked against their source text before saving. The in-app changelog uses English if the selected translation is unavailable.
+- Harden cross-platform folder reveal so directory paths open directly instead of selecting their parent folder.
+- Add complete Korean (`한국어`) support across the interface, sidebar entry (`복기`), review prompts, 16-method catalog, offline interactive HTML export, and all 62 Voices entries.
+- Add 9-language built-in changelogs (`CHANGELOG.md` + `changelog/<lang>.md`) that automatically match your active plugin language and fall back to English.
+- Smooth the Sun/Moon sky orbit into a continuous arc with horizon fade-in/out, eliminating noon/midnight jumps and 6:00/18:00 hard cuts.
+- Speed up review generation with memory-only short evidence references (`[E01]` + short anchor verification, backward compatible), shared prefix ordering across the three public domains for provider Prefix Cache (keeping Self-observation strictly user-only), and local incremental session digest caching (cleared on Delete All).
+
 ## 0.3.0 — 2026.12.09 Kairos Pro
 
-- Streamline the home screen with an interactive Time Capsule (horizontal year ruler with Jan–Feb YTD indicator) and a Model Capsule that opens Antigravity's native model selector with lightweight model guidance; remove the conflicting default-days setting, the "Just curious" chip, and the highlights/maxims toggle (now always on).
+- Streamline the home screen with an interactive Time Capsule (horizontal year ruler with Jan–Feb YTD indicator) and a Model Capsule opening Antigravity's native model selector with lightweight model guidance.
 - Introduce the data-driven "Entering Time-Space" review transition with custom vector dials for all eight civilizations.
-- Unify sharing and export into a single panel with "Export detailed interactive HTML", default-on Self-observation checkbox (with sealed envelope and toast reminder), and cross-platform folder reveal on Windows, macOS, and Linux.
-- Quiet the background (remove drifting quote banners and mouse-fleeing creatures, keep full home architecture and clickable Sun/Moon lore) and align the default 75/25 Random civilization theme.
-- Upgrade About to a three-layer display (release codename, package version, replaceable framework metadata) and render the built-in Changelog directly from `CHANGELOG.md` (up to 10 recent releases).
-- Browse the README in nine languages, including Korean, and follow the plugin’s own GitHub release history from About.
+- Unify sharing and export into a single panel with "Export detailed interactive HTML", default-on Self-observation checkbox, and cross-platform folder reveal on Windows, macOS, and Linux.
+- Quiet the background and align the default 75/25 Random civilization theme, three-layer About display, and built-in Changelog reader.
 
 ## 0.2.0
 
 - Use the shared Melete debrief panel and its four domains from Google Antigravity.
-- Review the previous year with a separate year-to-date note in January and February. Export local PNGs or an interactive offline HTML report.
-- Discover related workflows and Skills in Your New World.
-- Check for updates in About when installed from a Melete GitHub release archive.
-- Browse eight localized GitHub introductions with fictional review examples.
+- Review the previous year with a separate year-to-date note in January and February, and export local PNGs or interactive offline HTML.
+- Discover related workflows and Skills in Your New World and check for updates in About.

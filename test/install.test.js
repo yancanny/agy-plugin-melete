@@ -31,6 +31,8 @@ test('installLocalAdapter and uninstallLocalAdapter are cleanly reversible and p
     assert.ok(existsSync(installed.plistPath))
     assert.ok(existsSync(installed.stateFile))
     assert.ok(existsSync(join(installed.runtimeDir, 'bin', 'melete-agy-bridge.js')))
+    assert.ok(existsSync(join(installed.runtimeDir, 'CHANGELOG.md')))
+    assert.ok(existsSync(join(installed.runtimeDir, 'changelog', 'ko.md')))
 
     const plistXml = readFileSync(installed.plistPath, 'utf8')
     assert.ok(plistXml.includes(`<string>${PLIST_LABEL}</string>`))

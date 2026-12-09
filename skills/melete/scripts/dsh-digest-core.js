@@ -3,12 +3,93 @@
 // 只取用户亲手写的话（source.kind = user），不取系统、Skill 目录或插件注入的内容；
 // 邮箱、电话、密钥一类的敏感字符串在本地替换脱敏。
 
-import { constants, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 
 const KNOWN_VERSIONS = new Set([0, 4])
+const CACHE_VERSION = 2
+
+export function sessionCacheDir() {
+  if (process.env.MELETE_CACHE_DIR === 'off') return ''
+  return join(process.env.MELETE_CACHE_DIR || join(homedir(), '.melete', 'cache'), 'dsh-sessions')
+}
+
+export function clearSessionCache() {
+  const dir = sessionCacheDir()
+  if (!dir) return
+  rmSync(dir, { recursive: true, force: true })
+}
+
+function serializeSession(s) {
+  return {
+    ...s,
+    models: [...s.models],
+    approval: [...s.approval],
+    sandbox: [...s.sandbox],
+    plugins: [...s.plugins],
+    skills: [...s.skills],
+    available: [...s.available.entries()],
+    callNames: [...s.callNames.entries()],
+    tools: { ...s.tools },
+    toolErrorsBy: { ...s.toolErrorsBy },
+  }
+}
+
+function deserializeSession(raw) {
+  return {
+    ...raw,
+    models: new Set(raw.models || []),
+    approval: new Set(raw.approval || []),
+    sandbox: new Set(raw.sandbox || []),
+    plugins: new Set(raw.plugins || []),
+    skills: new Set(raw.skills || []),
+    available: new Map(raw.available || []),
+    callNames: new Map(raw.callNames || []),
+    tools: Object.assign(Object.create(null), raw.tools || {}),
+    toolErrorsBy: Object.assign(Object.create(null), raw.toolErrorsBy || {}),
+  }
+}
+
+function cachePathFor(realFile) {
+  const dir = sessionCacheDir()
+  if (!dir) return ''
+  const key = createHash('sha256').update(realFile).digest('hex')
+  return join(dir, `${key}.json`)
+}
+
+function readCachedSession(realFile, info) {
+  const path = cachePathFor(realFile)
+  if (!path) return null
+  try {
+    if ((lstatSync(path).mode & 0o077) !== 0) return null
+    const entry = JSON.parse(readFileSync(path, { encoding: 'utf8', flag: constants.O_RDONLY | constants.O_NOFOLLOW }))
+    if (entry?.v === CACHE_VERSION && entry.mtimeMs === info.mtimeMs && entry.size === info.size && entry.session) {
+      return deserializeSession(entry.session)
+    }
+  } catch {}
+  return null
+}
+
+function writeCachedSession(realFile, info, session) {
+  const path = cachePathFor(realFile)
+  if (!path) return
+  const temporary = path + '.' + randomUUID() + '.tmp'
+  try {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+    writeFileSync(temporary, JSON.stringify({
+      v: CACHE_VERSION,
+      mtimeMs: info.mtimeMs,
+      size: info.size,
+      session: serializeSession(session),
+    }), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(temporary, path)
+  } catch {
+    try { rmSync(temporary, { force: true }) } catch {}
+  }
+}
 
 export function sessionsRoot() {
   return join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'sessions')
@@ -69,6 +150,11 @@ function textOf(content) {
 
 export function redact(s) {
   return s
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, '[密钥]')
+    .replace(/\b(?:https?|file):\/\/[^\s<>"']+/gi, '[链接]')
+    .replace(/(?:~\/|\/(?:Users|home|private|Volumes|tmp)\/|[A-Z]:\\)[^\s<>"']+/gi, '[路径]')
+    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]+/gi, '[凭据]')
+    .replace(/\b(?:api[_-]?key|access[_-]?token|password|secret)\s*["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '[凭据]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[邮箱]')
     .replace(/\b(sk|pk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{10,}/g, '[密钥]')
     .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[长串]')
@@ -155,12 +241,17 @@ export function evidenceAttribution(sessions, host, keyOf, posOf) {
 
 export function readSession(file, skipped = {}, range = null) {
   const bump = key => { skipped[key] = (skipped[key] ?? 0) + 1 }
-  let text
+  let text, info, realFile
   try {
-    const info = lstatSync(file)
-    if (!info.isFile() || info.size > 64 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realpathSync(file).replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) {
+    info = lstatSync(file)
+    realFile = realpathSync(file)
+    if (!info.isFile() || info.size > 64 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realFile.replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) {
       bump('outside-or-too-large')
       return null
+    }
+    if (!range) {
+      const cached = readCachedSession(realFile, info)
+      if (cached) return cached
     }
     text = decode(readFileSync(file, { flag: constants.O_RDONLY | constants.O_NOFOLLOW }), file.endsWith('.zstd'))
   } catch {
@@ -181,7 +272,7 @@ export function readSession(file, skipped = {}, range = null) {
   const inRange = time => !range || time >= range.since && time <= range.until
   const start = inRange(headerTime) ? headerTime || 0 : 0
   const s = {
-    id: String(header.id), project: basename(String(header.cwd ?? '')) || '?', created: start,
+    id: String(header.id), project: redact(basename(String(header.cwd ?? ''))) || '?', created: start,
     ended: start,
     version: header.version, user: [], userTimestamps: [], ai: [], tools: Object.create(null), toolErrors: 0, sources: 0, aborts: 0, turns: 0,
     models: new Set(), approval: new Set(), sandbox: new Set(), deliverables: 0, changes: 0, subagents: 0,
@@ -200,10 +291,10 @@ export function readSession(file, skipped = {}, range = null) {
     if (time > 0 && (!s.created || time < s.created)) s.created = time
     if (time > s.ended) s.ended = time
     const pluginEvent = /^plugin:([^/]+)\//.exec(String(o.type))
-    if (pluginEvent) s.plugins.add(pluginEvent[1])
+    if (pluginEvent) s.plugins.add(redact(pluginEvent[1]))
     switch (o.type) {
       case 'user/message':
-        if (d.source?.kind === 'plugin' && typeof d.source.plugin === 'string') s.plugins.add(d.source.plugin)
+        if (d.source?.kind === 'plugin' && typeof d.source.plugin === 'string') s.plugins.add(redact(d.source.plugin))
         if (d.source?.kind === 'user' || (!d.source && d.role === 'user')) {
           const txt = redact(textOf(d.content))
           if (txt) {
@@ -230,20 +321,21 @@ export function readSession(file, skipped = {}, range = null) {
         break
       }
       case 'tool/call':
-        if (d.name) {
-          s.tools[d.name] = (s.tools[d.name] ?? 0) + 1
-          if (d.callId) s.callNames.set(String(d.callId), d.name)
+        if (typeof d.name === 'string' && d.name) {
+          const name = redact(d.name)
+          s.tools[name] = (s.tools[name] ?? 0) + 1
+          if (d.callId) s.callNames.set(String(d.callId), name)
           if (d.name === 'skill') {
             try {
               const a = JSON.parse(d.arguments || '{}')
-              if (typeof a.name === 'string' && a.name.length <= 80) s.skills.add(a.name)
+              if (typeof a.name === 'string' && a.name.length <= 80) s.skills.add(redact(a.name))
             } catch { /* 参数读不出来就不记 */ }
           }
         }
         break
       case 'request/header':
         for (const tool of (Array.isArray(d.header?.tools) ? d.header.tools : [])) {
-          if (tool && typeof tool.name === 'string') s.available.set(tool.name, typeof tool.description === 'string' ? tool.description : '')
+          if (tool && typeof tool.name === 'string') s.available.set(redact(tool.name), typeof tool.description === 'string' ? redact(tool.description) : '')
         }
         break
       case 'tool/result':
@@ -268,7 +360,7 @@ export function readSession(file, skipped = {}, range = null) {
         const key = requestKey(o, d)
         const agent = identityLabel(d.agentName)
         if (model) {
-          s.models.add(d.provider ? `${d.provider}/${model}` : model)
+          s.models.add(identityLabel(d.provider) ? `${d.provider}/${model}` : model)
           if (s.modelTimeline.at(-1)?.model !== model) s.modelTimeline.push({ model, time, seq })
         }
         if (key && (model || agent)) {
@@ -278,14 +370,16 @@ export function readSession(file, skipped = {}, range = null) {
         }
         break
       }
-      case 'approval/policy': if (d.policy) s.approval.add(String(d.policy)); break
-      case 'sandbox/mode': if (d.mode) s.sandbox.add(String(d.mode)); break
+      case 'approval/policy': if (d.policy) s.approval.add(redact(String(d.policy))); break
+      case 'sandbox/mode': if (d.mode) s.sandbox.add(redact(String(d.mode))); break
       case 'deliverables/presented': s.deliverables += Array.isArray(d.files) ? d.files.length : 1; break
       case 'workspace/changes': s.changes++; break
       case 'subagent/descriptor': s.subagents++; break
     }
   }
-  return range && !s.created ? null : s
+  if (range) return !s.created ? null : s
+  writeCachedSession(realFile, info, s)
+  return s
 }
 
 export function readDshRange(since, until, skipped) {
@@ -567,10 +661,6 @@ export function summarizeAiSignals(sessions, budget, describe, scrub) {
 function buildDomainDigests(base, signals, maximum) {
   const lines = base.split('\n')
   const user = lines.filter(line => /^- 用户（#\d+）/.test(line) && /[a-f0-9]{8}\s*#\d/i.test(line))
-  const scene = lines.filter(line => /^#{1,3} |^- 模型|^- 轮次/.test(line))
-  const paired = lines.filter(line => /[a-f0-9]{8}\s*#\d/i.test(line))
-  const societal = /(?:客户|同事|需求方|外部|反馈|交付|发布|读者|观众|用户反馈|批评|\b(?:client|team|feedback|publish|customer|audience|stakeholder)\b)/i
-  const external = paired.filter(line => societal.test(line))
   const compact = (groups, cap = maximum) => {
     const result = []
     let available = cap
@@ -582,10 +672,13 @@ function buildDomainDigests(base, signals, maximum) {
     }
     return result.join('\n')
   }
+  // 公共三域（H / A / S）共享逐字节一致的公共摘要以命中模型服务端 Prefix Cache；
+  // 域四（I）严格独立，仅保留用户亲手写下的话，绝不混入 AI 回复。
+  const sharedPublic = compact([base, signals])
   return {
-    H: compact([base, signals]),
-    A: compact([signals, ...paired.filter(line => /AI|纠|停|核|错|stop|error/i.test(line)), ...scene, ...user]),
-    S: compact([...external, ...paired, ...scene]),
+    H: sharedPublic,
+    A: sharedPublic,
+    S: sharedPublic,
     I: compact(user),
   }
 }

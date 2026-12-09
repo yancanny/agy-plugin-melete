@@ -18,16 +18,23 @@ export const name = 'agy-plugin-melete'
 const PLUGIN_DIR = fileURLToPath(new URL('../', import.meta.url))
 const updates = createPluginUpdates(fileURLToPath(new URL('../', import.meta.url)), 'github')
 const VERSION = updates.version
-const RELEASE = '2026.12.09 · Kairos Pro'
+const RELEASE = '2026.12.10 · Kairos Pro'
 const EDITION = 'Antigravity'
+const CHANGELOG_LANGS = ['zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']
 
-function readChangelog() {
+export function readChangelogs(rootDir = PLUGIN_DIR) {
+  const map = {}
   try {
-    const file = join(PLUGIN_DIR, 'CHANGELOG.md')
-    return existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
-  } catch {
-    return ''
+    const enFile = join(rootDir, 'CHANGELOG.md')
+    if (existsSync(enFile)) map.en = readFileSync(enFile, 'utf8').trim()
+  } catch {}
+  for (const code of CHANGELOG_LANGS) {
+    try {
+      const file = join(rootDir, 'changelog', `${code}.md`)
+      if (existsSync(file)) map[code] = readFileSync(file, 'utf8').trim()
+    } catch {}
   }
+  return map
 }
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1'])
@@ -235,7 +242,7 @@ export async function createBridgeServer(options = {}) {
       }
       if (path === '/settings') {
         if (!input || typeof input !== 'object' || Array.isArray(input) ||
-            (input.language !== undefined && !['auto', 'zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'].includes(input.language))) {
+            (input.language !== undefined && !['auto', 'zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'].includes(input.language))) {
           return sendJson(res, 400, { error: 'bad-language' }, reflectedOrigin)
         }
         try {
@@ -254,7 +261,7 @@ export async function createBridgeServer(options = {}) {
       if (path === '/share/reveal') {
         const filename = typeof input?.filename === 'string' ? input.filename : ''
         if (!filename) {
-          revealInFinder(store.SHARES)
+          revealInFinder(await store.ensureShareDirectory())
           return sendJson(res, 200, { ok: true }, reflectedOrigin)
         }
         const file = await store.findShareFile(filename)
@@ -301,6 +308,7 @@ export async function createBridgeServer(options = {}) {
 
     try {
       if (path === '/state') {
+        const changelogs = readChangelogs()
         let lensVersion = ''
         try { lensVersion = loadLens().version } catch {}
         return sendJson(res, 200, {
@@ -315,8 +323,9 @@ export async function createBridgeServer(options = {}) {
           localModel: await localReviews.status(),
           job: localReviews.job(),
           lensVersion,
-          framework: { id: 'melete-lens', name: { zh: '照见图谱', en: 'Lens' }, version: lensVersion },
-          changelog: readChangelog(),
+          framework: { id: 'melete-lens', name: { zh: '照见图谱', en: 'Lens', ko: '조견 도표' }, version: lensVersion },
+          changelog: changelogs.en || '',
+          changelogs,
           dataDir: store.ROOT,
           settings: await store.readSettings(),
           reviews: await store.listReviews(),

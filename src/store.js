@@ -1,9 +1,10 @@
 // Melete Antigravity 隔离本地存储：默认 ~/.melete/antigravity/，只读写当前数据目录，并阻止符号链接逃逸。
 import { lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { execFile } from 'node:child_process'
 import { basename, dirname, join, resolve, sep, win32 } from 'node:path'
+import { clearSessionCache } from './agy-digest-core.js'
 
 export const DEFAULT_SETTINGS = Object.freeze({
   format: 2,
@@ -14,7 +15,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   defaultDays: null, // null = 推荐年度，0 = 全部
 })
 
-const LANGS = new Set(['auto', 'zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])
+const LANGS = new Set(['auto', 'zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'])
 const STYLES = new Set(['auto', 'greek', 'chinese', 'babylonian', 'indian', 'egyptian', 'roman', 'maya', 'inca'])
 
 /** 允许的数字、字母、点、下划线与连字符，禁止路径穿越。 */
@@ -337,8 +338,9 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       throw new Error('refusing to delete unexpected path')
     }
     const realRoot = await assertSafeDirectory(target)
+    if (target === resolveDataRoot()) clearSessionCache()
     if (!realRoot) return
-    for (const name of ['reviews', 'shares', 'settings.json', 'last-error.json']) {
+    for (const name of ['reviews', 'shares', 'cache', 'settings.json', 'last-error.json']) {
       await rm(resolveInside(realRoot, name), { recursive: true, force: true })
     }
   }
@@ -352,12 +354,16 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
     return safe?.realFile || null
   }
 
-  async function saveShareFile({ filename, data, isBase64 = false }) {
-    if (!SAFE_FILENAME.test(filename)) throw new Error('bad filename')
+  async function ensureShareDirectory() {
     if (!existsSync(ROOT)) await mkdir(ROOT, { recursive: true })
     const realRoot = await assertSafeDirectory(ROOT)
     if (!existsSync(SHARES)) await mkdir(SHARES, { recursive: true })
-    const realShares = await assertSafeDirectory(SHARES, realRoot)
+    return assertSafeDirectory(SHARES, realRoot)
+  }
+
+  async function saveShareFile({ filename, data, isBase64 = false }) {
+    if (typeof filename !== 'string' || !SAFE_FILENAME.test(filename)) throw new Error('bad filename')
+    const realShares = await ensureShareDirectory()
     const fullPath = resolveInside(realShares, filename)
     try {
       const st = await lstat(fullPath)
@@ -388,24 +394,26 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
     writeDiagnostics,
     deleteAll,
     saveShareFile,
+    ensureShareDirectory,
     findShareFile,
   }
 }
 
 export function revealCommand(filePath, platform = process.platform, fileExists = existsSync(filePath)) {
   if (typeof filePath !== 'string' || !filePath) return null
-  const dir = dirname(filePath)
+  const isDir = fileExists && (() => { try { return statSync(filePath).isDirectory() } catch { return false } })()
+  const dir = isDir ? filePath : dirname(filePath)
   if (platform === 'darwin') {
-    if (fileExists) return { cmd: 'open', args: ['-R', filePath] }
-    if (existsSync(dir)) return { cmd: 'open', args: [dir] }
+    if (fileExists && !isDir) return { cmd: 'open', args: ['-R', filePath] }
+    if (isDir || existsSync(dir)) return { cmd: 'open', args: [dir] }
     return null
   }
   if (platform === 'win32') {
-    if (fileExists) return { cmd: 'explorer.exe', args: [`/select,${win32.normalize(filePath)}`] }
-    if (existsSync(dir)) return { cmd: 'explorer.exe', args: [win32.normalize(dir)] }
+    if (fileExists && !isDir) return { cmd: 'explorer.exe', args: [`/select,${win32.normalize(filePath)}`] }
+    if (isDir || existsSync(dir)) return { cmd: 'explorer.exe', args: [win32.normalize(dir)] }
     return null
   }
-  if (existsSync(dir)) return { cmd: 'xdg-open', args: [dir] }
+  if (isDir || existsSync(dir)) return { cmd: 'xdg-open', args: [dir] }
   return null
 }
 

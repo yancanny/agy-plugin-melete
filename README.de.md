@@ -4,6 +4,8 @@
 
 Schau zurück, wie du mit KI arbeitest. Gib nach der Installation `/melete` in Google Antigravity ein.
 
+Die Oberfläche und das integrierte Änderungsprotokoll sind in neun Sprachen verfügbar, darunter Koreanisch (한국어).
+
 **Schreib in den Chat deines KI-Agenten**
 
 ```text

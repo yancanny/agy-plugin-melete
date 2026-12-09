@@ -162,7 +162,7 @@ export async function installLocalAdapter(options = {}) {
 
   const runtimeDir = await mkdtemp(join(dataDir, 'bridge-runtime-'))
   try {
-    for (const entry of ['bin', 'src', 'lens', 'dist', 'assets', 'package.json']) {
+    for (const entry of ['bin', 'src', 'lens', 'dist', 'assets', 'package.json', 'CHANGELOG.md', 'changelog']) {
       await cp(join(PKG_ROOT, entry), join(runtimeDir, entry), { recursive: true })
     }
   } catch (error) {

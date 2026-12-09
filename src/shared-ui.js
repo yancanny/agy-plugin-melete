@@ -62,6 +62,7 @@ function nativeSharedUi(runtime, evaluate, images) {
     const subscribers = new Set()
     const privacy = {
       ja: ['選択した期間の Antigravity 履歴を使用します。必要な抜粋を端末上で匿名化してから、現在のクラウドモデルで処理します。レポートは端末に保存されます。', 'Antigravity の履歴は端末上で処理され、レポートも端末に保存されます。'],
+      ko: ['선택한 기간의 Antigravity 기록만 사용합니다. 필요한 발췌는 이 기기에서 비식별화한 뒤 현재 클라우드 모델로 처리하며, 보고서는 기기에 저장됩니다.', 'Antigravity 기록은 이 기기에서 처리되며 보고서도 기기에 저장됩니다.'],
       es: ['Se usa el historial de Antigravity del periodo elegido. Los extractos necesarios se desidentifican en este dispositivo antes de enviarlos al modelo en la nube. El informe se guarda localmente.', 'El historial de Antigravity se procesa en el dispositivo y el informe se guarda localmente.'],
       fr: ['Seul l’historique Antigravity de la période choisie est utilisé. Les extraits nécessaires sont expurgés sur cet appareil avant leur traitement par le modèle cloud sélectionné. Le rapport est enregistré localement.', 'L’historique Antigravity est traité sur cet appareil et le rapport est enregistré localement.'],
       de: ['Verwendet wird der Antigravity-Verlauf im gewählten Zeitraum. Erforderliche Auszüge werden auf diesem Gerät bereinigt, bevor das ausgewählte Cloud-Modell sie verarbeitet. Der Bericht wird lokal gespeichert.', 'Der Antigravity-Verlauf wird auf diesem Gerät verarbeitet und der Bericht lokal gespeichert.'],
@@ -72,6 +73,7 @@ function nativeSharedUi(runtime, evaluate, images) {
       zh: '所选范围共 {total} 段对话，复盘参考了 {sampled} 段的片段。',
       en: 'Excerpts from {sampled} of {total} conversations in the selected range.',
       ja: '選択した範囲内の {total} 件の会話のうち、{sampled} 件の抜粋を使用しました。',
+      ko: '선택한 범위의 대화 {total}건 중 {sampled}건의 발췌를 참고했습니다.',
       es: 'Se usaron extractos de {sampled} de las {total} conversaciones del periodo seleccionado.',
       fr: 'Ce bilan s’appuie sur des extraits de {sampled} conversations sur {total} dans la période choisie.',
       de: 'Auszüge aus {sampled} von {total} Unterhaltungen im gewählten Zeitraum.',
@@ -82,13 +84,14 @@ function nativeSharedUi(runtime, evaluate, images) {
       zh: '实测 token · 输入 {input} · 输出 {output}',
       en: 'Measured tokens · input {input} · output {output}',
       ja: '実測のトークン数 · 入力 {input} · 出力 {output}',
+      ko: '실측 토큰 · 입력 {input} · 출력 {output}',
       es: 'Tokens de la última llamada al modelo · entrada {input} · salida {output}',
       fr: 'Jetons mesurés au modèle · entrée {input} · sortie {output}',
       de: 'Gemessene Tokens · Eingabe {input} · Ausgabe {output}',
       ru: 'Измеренные токены модели · вход {input} · выход {output}',
       pt: 'Tokens da última chamada ao modelo · entrada {input} · saída {output}',
     }
-    const cache = { zh: '缓存读取', en: 'cache read', ja: 'キャッシュ読み取り', es: 'lectura de caché', fr: 'lecture du cache', de: 'Cache gelesen', ru: 'чтение кэша', pt: 'leitura do cache' }
+    const cache = { zh: '缓存读取', en: 'cache read', ja: 'キャッシュ読み取り', ko: '캐시 읽기', es: 'lectura de caché', fr: 'lecture du cache', de: 'Cache gelesen', ru: 'чтение кэша', pt: 'leitura do cache' }
     const labels = {
       changelogItems: [
         '## 复盘|从 Antigravity 侧栏打开 Melete。按所选范围复盘，模型和本机存储由 Antigravity 适配。|复盘记录支持出处、明信片与本机导出。|「你的新世界」和众声内容随插件离线提供。',

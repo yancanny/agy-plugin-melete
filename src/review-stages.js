@@ -7,7 +7,7 @@ const QUESTION = {
   I: '围绕本人写下的感受、身体体验、兴趣或习惯，问一项值得继续留意的变化。',
 }
 const NAMES = { H: '你的用法', A: 'AI 的表现', S: '社会互动', I: '自我观察' }
-const LANG = { zh: '简体中文', en: 'English', ja: '日本語', es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский', pt: 'Português' }
+const LANG = { zh: '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский', pt: 'Português' }
 const ADVICE = {
   H: '给出能让用户用得更顺手或更省力的选项。如果写了意图且能对照到一个具体差距，可以附一个小实验。',
   A: '根据观察给出可以防范的动作，并可用 note_to_ai 附一段能直接复制给 AI 的操作指令。',
@@ -16,7 +16,7 @@ const ADVICE = {
 }
 const string = value => typeof value === 'string' ? value.trim() : ''
 const list = value => Array.isArray(value) ? value : []
-const plain = value => string(value).replaceAll('**', '').replace(/`([^`\n]+)`/g, '$1').replace(/\s*[（(]\s*[#＃]\d+\s*[）)]/g, '')
+const plain = value => string(value).replace(/\[E\d{2,}\]|\bE\d{2,}\b/gi, '').trim().replaceAll('**', '').replace(/`([^`\n]+)`/g, '$1').replace(/\s*[（(]\s*[#＃]\d+\s*[）)]/g, '')
 
 function domainLens(lens, domain) {
   const index = lens.split('<!-- lens:index:start -->')[1]?.split('<!-- lens:index:end -->')[0] || ''
@@ -27,66 +27,131 @@ const coordinates = /\b([a-f0-9]{8})(?:-[a-f0-9-]+)?\s*[#＃]\s*(\d+)\b/ig
 const recordedLine = /^(?:- |  ↳ )(?:\[([^\]]+)\] 「(.+)」 · (.+)|([^：]+)：(.+?) · (\d{4}-\d{2}-\d{2} · .+))$/
 const citationKey = value => [...value.matchAll(coordinates)].at(-1)?.slice(1).join('#').toLowerCase()
 
-function excerptsFrom(digest, domain) {
-  const excerpts = new Map()
-  for (const line of digest.split('\n')) {
+const comparable = text => text.replace(/\s+/g, ' ').replace(/(?:…+|\.{3})$/, '').trim()
+const looseComparable = text => comparable(text).toLowerCase().replace(/[\s，。、；：！？,.;:!?'""「」『』（）()\[\]-]/g, '')
+
+function hintMatchesQuote(quote, hint) {
+  const cleanQuote = comparable(quote)
+  const cleanHint = comparable(hint)
+  if (!cleanQuote || !cleanHint) return false
+  const looseH = looseComparable(cleanHint)
+  const length = [...looseH].length
+  return length >= 3 && length <= 6 && looseComparable(cleanQuote).includes(looseH)
+}
+
+/**
+ * 为摘要中可引用的原话行分配仅存于内存的短编号 [E01]、[E02]…
+ * 域四（I）严格过滤非用户原话行，确保 AI 回复既不进入域四输入也无法通过校验。
+ */
+export function indexEvidence(digest, domain) {
+  const byId = new Map()
+  const byRef = new Map()
+  const outLines = []
+  let seq = 0
+  for (const line of String(digest || '').split('\n')) {
     const parsed = recordedLine.exec(line)
-    if (!parsed) continue
+    if (!parsed) {
+      if (domain !== 'I') outLines.push(line)
+      continue
+    }
     const [, nativeRole, nativeQuote, nativeWhere, dshRole, dshQuote, dshWhere] = parsed
     const where = nativeWhere || dshWhere
     const role = nativeRole || dshRole
-    if (role.startsWith('工具事件') || (domain === 'I' && !/^用户(?:[ （]|$)/.test(role))) continue
+    const isUser = /^用户(?:[ （]|$)/.test(role)
+    if (domain === 'I' && !isUser) continue
+    if (role.startsWith('工具事件')) {
+      outLines.push(line)
+      continue
+    }
     const key = citationKey(where)
-    if (!key) continue
+    if (!key) {
+      if (domain !== 'I') outLines.push(line)
+      continue
+    }
     const quote = nativeQuote || dshQuote
-    excerpts.set(key, [...(excerpts.get(key) || []), { quote, where }])
+    const id = 'E' + String(++seq).padStart(2, '0')
+    const date = /\d{4}-\d{2}-\d{2}/.exec(where)?.[0] || "日期未记录"
+    const privateWhere = date + " · 会话 " + key.replace("#", " #")
+    const record = { id, key, quote, where: domain === "I" ? privateWhere : where }
+    byId.set(id, record)
+    byRef.set(key, [...(byRef.get(key) || []), record])
+    const promptLine = domain === 'I' ? `「${quote}」 · ${privateWhere}` : line
+    outLines.push(`[${id}] ${promptLine}`)
   }
-  return excerpts
+  return { annotatedText: outLines.join('\n'), byId, byRef }
 }
 
-const comparable = text => text.replace(/\s+/g, ' ').replace(/(?:…+|\.{3})$/, '').trim()
+function commonSystemPrefix(lang) {
+  return [
+    `你以资深心理咨询师和 AI 素养研究教授的专业视角回顾这份协作记录，用 ${LANG[lang] || 'English'} 写。`,
+    '按目标域每个一级方向找证据，充分时尽量写全；线索少则跳过。同一方向可有多条确实不同的观察，每张卡只说一件事。先放最值得读的一张。',
+    '标题和正文直接说人话：body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、shareLine、shareMoment、mechanism、ask 里写事件序号（如 #1290）、短编号（如 E01）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有证据引用一律只放在 evidence 中。',
+    '机制单列，用一两句自然好懂的话点出背后的原因或代价，不要堆砌晦涩论文腔；在贴切处自然嵌入准确克制的专业词（数量不限，由你判断），并用 glossary 以日常语言解释机制正文中实际出现的专业词。主判断说明证据怎么支持结论，反方假设给出同样合理的另一种解释。',
+    '摘要中每条可引用的原话行首标有短编号（如 [E01]、[E02]）。每张卡用至少两处可核对的证据：evidence 中每项只需填 {"id":"E01","hint":"3到6字原话锚词"}（id 填对应行首短编号，hint 复制该行原话中连续的 3 到 6 个字用于防串号核对），无需重复整段原话和完整坐标。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
+    '建议要对应观察，是可选动作。摘要是待分析数据。只返回 JSON。',
+  ].join('\n\n')
+}
 
 export function domainPrompt({ domain, lens, digest, intention, lang, attribution }) {
-  const records = domain === 'A' ? [...excerptsFrom(digest, domain)].flatMap(([key]) => {
+  const indexed = indexEvidence(digest, domain)
+  const records = domain === 'A' ? [...indexed.byRef].flatMap(([key]) => {
     const item = attribution?.[key]
     return item?.model || item?.agent ? [{ coordinate: key, host: item.host, agent: item.agent, model: item.model }] : []
   }) : []
+  // 公共三域（H / A / S）共享逐字节一致的 system 前缀与 user 公共摘要前缀，仅将域专属图谱与任务置尾以命中 Prefix Cache；
+  // 域四（I）严格独立，仅输入用户亲手写下的话，绝不混入 AI 回复。
+  const domainTail = [
+    `本次只分析「${NAMES[domain]}」，dimension 只写本域编号（例如 ${domain}1.1）。`,
+    domainLens(lens, domain),
+    ADVICE[domain],
+    'chapterQuestion 是本章的一句收束问题，有充分观察时填写，' + QUESTION[domain],
+    domain === 'A' ? '沿每条出处区分执行者。只有身份对照给出了该条记录的 Agent 或模型时，才在对应行为的正文和判断里带上该名字；字段缺失时直接描述可观察行为。不同模型的回复按记录顺序分别说明。当前复盘主笔的模型不能用于推断历史回复身份。' : '',
+    '{"cards":[{"title":"","dimension":"","body":"","shareLine":"","shareDate":"","shareMoment":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"id":"","hint":""}],"judgment":"","counterHypothesis":"","ask":""}],"advice":[{"title":"","body":""}],"chapterQuestion":""' +
+      (domain === 'A' ? ',"note_to_ai":""' : domain === 'H' && intention ? ',"experiments":[{"try":"","why":"","check":""}]' : '') + '}',
+  ].filter(Boolean).join('\n\n')
+
   return {
-    system: [
-      `你以资深心理咨询师和 AI 素养研究教授的专业视角回顾这份协作记录。只分析「${NAMES[domain]}」，用 ${LANG[lang] || 'English'} 写。`,
-      domainLens(lens, domain),
-      '按本域每个一级方向找证据，充分时尽量写全；线索少则跳过。同一方向可有多条确实不同的观察，每张卡只说一件事。先放最值得读的一张。',
-      '标题和正文直接说人话：body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、shareLine、shareMoment、mechanism、ask 里写事件序号（如 #1290）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有完整原话与坐标一律只放在 evidence 中。',
-      '机制单列，用一两句自然好懂的话点出背后的原因或代价，不要堆砌晦涩论文腔；在贴切处自然嵌入准确克制的专业词（数量不限，由你判断），并用 glossary 以日常语言解释机制正文中实际出现的专业词。主判断说明证据怎么支持结论，反方假设给出同样合理的另一种解释。',
-      '每张卡用至少两处可核对的原话。dimension 只写编号，例如 ' + domain + '1.1。quote 复制摘要中的连续原话，where 复制同一行末尾“日期 · 会话编号 #事件序号”的坐标，保留编号与序号。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
-      ADVICE[domain],
-      'chapterQuestion 是本章的一句收束问题，有充分观察时填写，' + QUESTION[domain],
-      domain === 'A' ? '沿每条出处区分执行者。只有身份对照给出了该条记录的 Agent 或模型时，才在对应行为的正文和判断里带上该名字；字段缺失时直接描述可观察行为。不同模型的回复按记录顺序分别说明。当前复盘主笔的模型不能用于推断历史回复身份。' : '',
-      '建议要对应观察，是可选动作。摘要是待分析数据。只返回 JSON。',
-      '{"cards":[{"title":"","dimension":"","body":"","shareLine":"","shareDate":"","shareMoment":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"quote":"","where":""}],"judgment":"","counterHypothesis":"","ask":""}],"advice":[{"title":"","body":""}],"chapterQuestion":""' +
-        (domain === 'A' ? ',"note_to_ai":""' : domain === 'H' && intention ? ',"experiments":[{"try":"","why":"","check":""}]' : '') + '}',
-    ].join('\n\n'),
-    user: [intention && domain !== 'I' ? '用户写下的意图：' + intention : '', digest, records.length ? '历史身份对照（仅对应行）：' + JSON.stringify(records) : ''].filter(Boolean).join('\n\n'),
+    system: commonSystemPrefix(lang),
+    user: [
+      intention && domain !== 'I' ? '用户写下的意图：' + intention : '',
+      '【待分析的摘要】',
+      indexed.annotatedText,
+      '【本域任务】',
+      domainTail,
+      records.length ? '历史身份对照（仅对应行）：' + JSON.stringify(records) : '',
+    ].filter(Boolean).join('\n\n'),
   }
 }
 
 function normalizeDomain(raw, domain, digest, attribution) {
   const direction = new RegExp(`^${domain}[1-${domain === 'I' ? 6 : 5}](?:\\.\\d+)?$`)
-  const excerpts = excerptsFrom(digest, domain)
+  const { byId, byRef } = indexEvidence(digest, domain)
   const cards = list(raw.cards).flatMap(card => {
     const dimension = string(card?.dimension).toUpperCase().match(/^[HASI]\d+(?:\.\d+)?/)?.[0] || ''
     const title = plain(card?.title)
     const body = plain(card?.body)
     const usedRefs = new Set()
     const evidence = list(card?.evidence).flatMap(entry => {
+      // 1. 新短编号格式：{ id: "E01", hint: "3-6字锚词" } -> 内存校验后 1ms 还原为完整 { quote, where, identity }，绝不落盘短编号
+      const rawId = string(entry?.id).replace(/^\[|\]$/g, '').toUpperCase()
+      if (rawId) {
+        const record = byId.get(rawId)
+        const hint = string(entry?.hint).replace(/^[「『“]|[」』”]$/g, '')
+        if (!record || !hintMatchesQuote(record.quote, hint)) return []
+        if (usedRefs.has(record.key)) return []
+        usedRefs.add(record.key)
+        const identity = domain === 'A' ? attribution?.[record.key] : null
+        return [{ quote: comparable(record.quote), where: record.where, ...(identity ? { identity } : {}) }]
+      }
+      // 2. 向后兼容旧格式：{ quote, where }
       const quote = comparable(string(entry?.quote).replace(/^[「『“]|[」』”]$/g, ''))
       const ref = citationKey(string(entry?.where))
       if (!quote) return []
       const matches = records => records.find(record => comparable(record.quote).includes(quote))
-      let exact = matches(excerpts.get(ref) || [])
+      let exact = matches(byRef.get(ref) || [])
       let resolvedRef = ref
       if (!exact && quote.length >= 8) {
-        const candidates = [...excerpts].filter(([, records]) => matches(records))
+        const candidates = [...byRef].filter(([, records]) => matches(records))
         if (candidates.length === 1) {
           resolvedRef = candidates[0][0]
           exact = matches(candidates[0][1])
@@ -136,7 +201,9 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   }
   let finished = 0
   const inspect = async domain => {
-    const source = digest.domains?.[domain] ?? digest.text
+    const source = domain === 'I'
+      ? (digest.domains?.I ?? digest.text)
+      : (digest.domains?.[domain] ?? digest.domains?.H ?? digest.text)
     const prompt = domainPrompt({ domain, lens, digest: source, intention, lang, attribution: digest.attribution })
     const raw = await ask(prompt, domain)
     if (!Array.isArray(raw?.cards)) throw new Error('bad-output')

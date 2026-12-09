@@ -4,9 +4,87 @@
 // 只取用户亲手写的话（source = USER_EXPLICIT），过滤系统追加的 ADDITIONAL_METADATA；
 // 邮箱、电话、密钥一类的敏感字符串在本地替换脱敏。
 
-import { constants, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, sep } from 'node:path'
+import { dirname, join, sep } from 'node:path'
+
+const CACHE_VERSION = 2
+
+export function sessionCacheDir() {
+  if (process.env.MELETE_CACHE_DIR === 'off') return ''
+  const base = process.env.MELETE_CACHE_DIR || join(process.env.MELETE_DATA_DIR || join(homedir(), '.melete', 'antigravity'), 'cache')
+  return join(base, 'agy-sessions')
+}
+
+export function clearSessionCache() {
+  const dir = sessionCacheDir()
+  if (!dir) return
+  rmSync(dir, { recursive: true, force: true })
+}
+
+function serializeSession({ id, file, ...s }) {
+  return {
+    ...s,
+    user: (s.user || []).map(u => ({ ...u, text: redact(u.text || '') })),
+    ai: (s.ai || []).map(a => ({ ...a, text: redact(a.text || '') })),
+    models: [...s.models],
+    callNames: [...s.callNames.entries()],
+    tools: { ...s.tools },
+    toolErrorsBy: { ...s.toolErrorsBy },
+  }
+}
+
+function deserializeSession(raw) {
+  return {
+    ...raw,
+    models: new Set(raw.models || []),
+    callNames: new Map(raw.callNames || []),
+    tools: Object.assign(Object.create(null), raw.tools || {}),
+    toolErrorsBy: Object.assign(Object.create(null), raw.toolErrorsBy || {}),
+  }
+}
+
+function cachePathFor(realFile, range) {
+  const dir = sessionCacheDir()
+  if (!dir) return ''
+  const key = createHash('sha256').update(realFile).digest('hex')
+  return join(dir, `${key}${range ? '-range' : ''}.json`)
+}
+
+function readCachedSession(realFile, info, range) {
+  const path = cachePathFor(realFile, range)
+  if (!path) return null
+  try {
+    if ((lstatSync(path).mode & 0o077) !== 0) return null
+    const entry = JSON.parse(readFileSync(path, { encoding: 'utf8', flag: constants.O_RDONLY | constants.O_NOFOLLOW }))
+    if (entry?.v === CACHE_VERSION && entry.mtimeMs === info.mtimeMs && entry.size === info.size && entry.session) {
+      if (range && (range.since !== entry.bounds?.since || range.until < entry.bounds.lastIncluded ||
+          (entry.bounds.nextExcluded !== null && range.until >= entry.bounds.nextExcluded))) return null
+      return deserializeSession(entry.session)
+    }
+  } catch {}
+  return null
+}
+
+function writeCachedSession(realFile, info, session, bounds) {
+  const path = cachePathFor(realFile, bounds)
+  if (!path) return
+  const temporary = path + '.' + randomUUID() + '.tmp'
+  try {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+    writeFileSync(temporary, JSON.stringify({
+      v: CACHE_VERSION,
+      mtimeMs: info.mtimeMs,
+      size: info.size,
+      ...(bounds ? { bounds } : {}),
+      session: serializeSession(session),
+    }), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(temporary, path)
+  } catch {
+    try { rmSync(temporary, { force: true }) } catch {}
+  }
+}
 
 export function sessionsRoot() {
   return process.env.ANTIGRAVITY_HOME
@@ -20,6 +98,7 @@ export function redact(s) {
     .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, '[密钥]')
     .replace(/\b(?:https?|file):\/\/[^\s<>"']+/gi, '[链接]')
     .replace(/(?:~\/|\/(?:Users|home|private|Volumes|tmp)\/|[A-Z]:\\)[^\s<>"']+/gi, '[路径]')
+    .replace(/\{\{API_KEY_[^}]+\}\}/g, '[密钥]')
     .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]+/gi, '[凭据]')
     .replace(/\b(?:api[_-]?key|access[_-]?token|password|secret)\s*["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '[凭据]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[邮箱]')
@@ -182,10 +261,15 @@ function evidenceAttribution(sessions, host, keyOf, posOf) {
 
 export function readSession(file, sessId = 'unknown', skipped = {}, range) {
   const bump = key => { skipped[key] = (skipped[key] ?? 0) + 1 }
-  let raw
+  let raw, info, realFile
   try {
-    const info = lstatSync(file)
-    if (!info.isFile() || info.size > 64 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realpathSync(file).replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) throw new Error('unreadable')
+    info = lstatSync(file)
+    realFile = realpathSync(file)
+    if (!info.isFile() || info.size > 64 * 1024 * 1024 || /(?:^|[\/])private(?:[\/]|$)/i.test(realFile.replace(/^\/private\/(?=(?:var|tmp|etc)\/)/, '/'))) throw new Error('unreadable')
+    if (!range?.cloud) {
+      const cached = readCachedSession(realFile, info, range)
+      if (cached) return { ...cached, id: sessId, file }
+    }
     raw = readFileSync(file, { encoding: 'utf8', flag: constants.O_RDONLY | constants.O_NOFOLLOW })
   } catch {
     bump('unreadable')
@@ -219,6 +303,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
     modelTimeline: [],
   }
 
+  const bounds = range ? { since: range.since, lastIncluded: 0, nextExcluded: null } : null
   for (let i = 0; i < lines.length; i++) {
     let entry
     try {
@@ -233,18 +318,25 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
         /^MELETE_REVIEW_REQUEST [a-f0-9]{32}\b/m.test(extractUserRequest(entry.content))) return null
     if (!s.project && typeof (entry.cwd || entry.workspace) === 'string') {
       const p = (entry.cwd || entry.workspace).trim().split(/[\\/]/).filter(Boolean).pop()
-      if (p) s.project = p
+      if (p) s.project = redact(p)
     }
 
     const t = entry.created_at ? new Date(entry.created_at).getTime() : 0
-    if (range && (!t || t < range.since || t > range.until)) continue
+    if (bounds) {
+      if (!t || t < range.since) continue
+      if (t > range.until) {
+        bounds.nextExcluded = Math.min(t, bounds.nextExcluded ?? Infinity)
+        continue
+      }
+      bounds.lastIncluded = Math.max(t, bounds.lastIncluded)
+    }
     if (t > 0) {
       if (!s.created || t < s.created) s.created = t
       if (!s.ended || t > s.ended) s.ended = t
     }
 
     if (source === 'USER_EXPLICIT' || (!source && type === 'USER_INPUT')) {
-      const cleanText = extractUserRequest(entry.content || '')
+      const cleanText = redact(extractUserRequest(entry.content || ''))
       if (cleanText) {
         s.turns++
         s.user.push({
@@ -262,7 +354,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
       if (typeof entry.content === 'string' && (!range?.cloud || type === 'PLANNER_RESPONSE')) {
         s.ai.push({
           step: entry.step_index ?? i,
-          text: entry.content.trim(),
+          text: redact(entry.content),
           time: t,
           model, agent: identityLabel(entry.agent_name ?? entry.agentName), basis: model ? 'event' : '',
         })
@@ -270,7 +362,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
 
       if (Array.isArray(entry.tool_calls)) {
         for (const tc of entry.tool_calls) {
-          const name = tc?.name || 'unknown_tool'
+          const name = redact(tc?.name) || 'unknown_tool'
           s.tools[name] = (s.tools[name] ?? 0) + 1
           s.toolCalls++
           s.lastToolName = name
@@ -283,7 +375,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
         (type === 'TOOL_RESULT' && entry.error)) {
       s.toolErrors++
       if (upperStatus === 'ABORTED' || upperStatus === 'CANCELLED') s.aborts++
-      const toolName = entry.tool_name || entry.name || (entry.call_id && s.callNames.get(String(entry.call_id))) || s.lastToolName || '?'
+      const toolName = redact(entry.tool_name || entry.name) || (entry.call_id && s.callNames.get(String(entry.call_id))) || s.lastToolName || '?'
       s.toolErrorsBy[toolName] = (s.toolErrorsBy[toolName] ?? 0) + 1
       s.failures.push({ step: entry.step_index ?? i, time: t, text: '工具报错或任务中止' })
     }
@@ -294,6 +386,7 @@ export function readSession(file, sessId = 'unknown', skipped = {}, range) {
     return null
   }
 
+  if (!range?.cloud) writeCachedSession(realFile, info, s, bounds)
   return s
 }
 
@@ -363,10 +456,6 @@ export function summarizeAiSignals(sessions, budget, describe, scrub) {
 function buildDomainDigests(base, signals, maximum) {
   const lines = base.split('\n')
   const user = lines.filter(line => /^- \[用户 #\d+\]/.test(line) && /[a-f0-9]{8}\s*#\d/i.test(line))
-  const scene = lines.filter(line => /^#{1,3} |^- 模型|^- 轮次/.test(line))
-  const paired = lines.filter(line => /[a-f0-9]{8}\s*#\d/i.test(line))
-  const societal = /(?:客户|同事|需求方|外部|反馈|交付|发布|读者|观众|用户反馈|批评|\b(?:client|team|feedback|publish|customer|audience|stakeholder)\b)/i
-  const external = paired.filter(line => societal.test(line))
   const compact = (groups, cap = maximum) => {
     const result = []
     let available = cap
@@ -378,10 +467,13 @@ function buildDomainDigests(base, signals, maximum) {
     }
     return result.join('\n')
   }
+  // 公共三域（H / A / S）共享逐字节一致的公共摘要以命中模型服务端 Prefix Cache；
+  // 域四（I）严格独立，仅保留用户亲手写下的话，绝不混入 AI 回复。
+  const sharedPublic = compact([base, signals])
   return {
-    H: compact([base, signals]),
-    A: compact([signals, ...paired.filter(line => /AI|纠|停|核|错|stop|error/i.test(line)), ...scene, ...user]),
-    S: compact([...external, ...paired, ...scene]),
+    H: sharedPublic,
+    A: sharedPublic,
+    S: sharedPublic,
     I: compact(user),
   }
 }
