@@ -68,7 +68,7 @@ export function antigravityLocalModel({
       })
       child.on('close', status => {
         if (status === 0) settle(resolve, output)
-        else settle(reject, Object.assign(new Error('local-model-failed'), { diagCode: status != null ? `exit-${status}` : 'local-model-failed' }))
+        else settle(reject, Object.assign(new Error('local-model-failed'), { diagCode: 'local-model-failed' }))
       })
       child.stdin.end(input)
     })
@@ -236,11 +236,12 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       if (!isActive()) return
       currentStage = 'saving'
       job.state = 'saving'
-      await store.saveReview(review, toMarkdown(review))
-      if (!isActive()) {
-        await store.deleteReview(id).catch(() => {})
-        return
+      try {
+        await store.saveReview(review, toMarkdown(review))
+      } finally {
+        if (!isActive()) await store.deleteReview(id).catch(() => {})
       }
+      if (!isActive()) return
       Object.assign(job, { state: 'done', reviewId: id, detail: '' })
     } catch (error) {
       if (!isActive()) return

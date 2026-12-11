@@ -191,8 +191,13 @@ function analysisOnly(text, evidence) {
   return withoutEvidence(text, evidence).replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]+"/g, '')
 }
 
-const SAFE_DIAG_TOKEN = /^[A-Za-z0-9_.:-]{2,64}$/
-const SAFE_DIAG_STAGE = /^(?:reading|writing|saving|summary|stage1|synthesizing|organizing|domain [HASI]|[HASI]|source:[A-Za-z0-9._-]{1,24})$/
+const SAFE_DIAG_CODES = new Set([
+  'NETWORK_ERROR', 'UPSTREAM_UNAVAILABLE', 'MAX_TOKENS', 'RATE_LIMIT_EXCEEDED',
+  'model-failed', 'model-aborted', 'model-timeout', 'local-model-unavailable',
+  'local-model-failed', 'cloud-model-failed', 'cloud-start-failed', 'cloud-hook-unavailable',
+  'invalid-json', 'missing-cards', 'missing-summary', 'bad-output', 'EACCES', 'ENOSPC',
+])
+const SAFE_DIAG_STAGE = /^(?:reading|writing|saving|summary|domain [HASI]|[HASI])$/
 
 function normalizeDiagStage(stage) {
   if (typeof stage !== 'string') return ''
@@ -202,15 +207,11 @@ function normalizeDiagStage(stage) {
 }
 
 export function formatFailureDetail(err, { stage = '' } = {}) {
-  const resolvedStage = normalizeDiagStage(err?.stage || stage)
+  const resolvedStage = normalizeDiagStage(err?.stage) || normalizeDiagStage(stage)
   const rawStatus = err?.httpStatus ?? err?.status ?? err?.failure?.status
   const httpStatus = Number.isInteger(rawStatus) && rawStatus >= 100 && rawStatus <= 599 ? rawStatus : null
   const candidates = [err?.diagCode, err?.failure?.code, err?.code]
-  if (!candidates.some(Boolean) && typeof err?.message === 'string') {
-    const msg = err.message.trim()
-    if (SAFE_DIAG_TOKEN.test(msg)) candidates.push(msg)
-  }
-  const code = candidates.find(value => typeof value === 'string' && SAFE_DIAG_TOKEN.test(value.trim()))?.trim() || ''
+  const code = candidates.find(value => SAFE_DIAG_CODES.has(value)) || ''
   const parts = []
   if (resolvedStage) parts.push(`stage: ${resolvedStage}`)
   if (httpStatus) parts.push(`HTTP ${httpStatus}`)

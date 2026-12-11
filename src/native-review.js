@@ -105,9 +105,7 @@ export function createNativeCloudModel({ reply = readReply, handshakeMs = 15_000
       clearTimeout(active.timer)
       tickets.delete(ticket)
       if (!['NO_TOOL_CALL', 'model_stop'].includes(terminationReason)) {
-        const safeCode = typeof terminationReason === 'string' && /^[A-Za-z0-9_.:-]{2,64}$/.test(terminationReason.trim())
-          ? terminationReason.trim()
-          : 'cloud-model-failed'
+        const safeCode = terminationReason === 'MAX_TOKENS' ? terminationReason : 'cloud-model-failed'
         active.reject(Object.assign(new Error('cloud-model-failed'), { diagCode: safeCode }))
         return { ok: true }
       }
