@@ -302,8 +302,8 @@ export async function createBridgeServer(options = {}) {
         })
         return sendJson(res, 200, { ok: true, filename, path: saved, includeSelf }, reflectedOrigin)
       }
-      const { status, error, ticket } = await localReviews.start(input)
-      return sendJson(res, status, error ? { error } : { ok: true, ticket }, reflectedOrigin)
+      const { status, error, ticket, runId } = await localReviews.start(input)
+      return sendJson(res, status, error ? { error } : { ok: true, ticket, runId }, reflectedOrigin)
     }
     if (method !== 'GET') {
       res.setHeader('allow', 'GET, OPTIONS')

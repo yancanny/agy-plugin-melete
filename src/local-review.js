@@ -291,10 +291,10 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       activeRunId = runId
       const controller = new AbortController()
       currentController = controller
-      Object.assign(job, { state: 'reading', error: '', detail: '', reviewId: '', stats: null, progress: null })
+      Object.assign(job, { state: 'reading', runId, error: '', detail: '', reviewId: '', stats: null, progress: null })
       const ticket = model.dispatch?.()
       setImmediate(() => { void run(range, input, ticket, runId, controller) })
-      return { status: 202, ticket }
+      return { status: 202, ticket, runId }
     },
   }
 }
