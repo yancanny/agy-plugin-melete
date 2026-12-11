@@ -1,7 +1,7 @@
 {
   "name": "melete",
   "displayName": "Melete",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "回看你与 AI 是怎么一起做事的。",
   "author": "Yan Canny",
   "homepage": "https://github.com/yancanny/agy-plugin-melete",

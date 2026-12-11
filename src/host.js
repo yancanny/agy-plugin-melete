@@ -18,7 +18,7 @@ export const name = 'agy-plugin-melete'
 const PLUGIN_DIR = fileURLToPath(new URL('../', import.meta.url))
 const updates = createPluginUpdates(fileURLToPath(new URL('../', import.meta.url)), 'github')
 const VERSION = updates.version
-const RELEASE = '2026.12.10 · Kairos Pro'
+const RELEASE = '2026.12.12 · Kairos Pro'
 const EDITION = 'Antigravity'
 const CHANGELOG_LANGS = ['zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']
 
