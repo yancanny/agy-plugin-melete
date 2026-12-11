@@ -1789,8 +1789,8 @@ export function installMeleteAdapter(win, doc, config = {}) {
         sharedStarting = true
         try {
           const result = await apiGet(path, body)
-          state.job = { state: 'reading' }
-          await sendNativeTicket(result.ticket)
+          state.job = { state: 'reading', runId: result.runId }
+          await sendNativeTicket(result.ticket, result.runId)
           return Response.json({ ok: true }, { status: 202 })
         } finally {
           sharedStarting = false
@@ -1807,6 +1807,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
         result.model = result.localModel?.available ? nativeModel || result.localModel.model : null
       }
       if (path === '/melete/job') state.job = result
+      if (path === '/melete/cancel') state.job = { state: 'cancelled', error: '', detail: '', reviewId: '' }
       if (path === '/melete/delete-all') {
         try { win.localStorage.removeItem('agy_melete_custom_voices') } catch {}
       }
@@ -1942,7 +1943,11 @@ export function installMeleteAdapter(win, doc, config = {}) {
     }, 500)
   }
 
-  async function dispatchNativeReview(ticket) {
+  function hasNativeTicket(job, ticket, runId) {
+    return job.runId === runId && job.state === 'writing' && job.ticket === ticket
+  }
+
+  async function dispatchNativeReview(ticket, runId) {
     const marker = 'MELETE_REVIEW_REQUEST ' + ticket +
       ' — If no Melete instructions are supplied, reply only "Melete hook unavailable." Do not use tools.'
     const wait = ms => new Promise(resolve => win.setTimeout(resolve, ms))
@@ -1955,78 +1960,93 @@ export function installMeleteAdapter(win, doc, config = {}) {
 
     closePanel({ keepReview: true })
     newChat.click()
-    for (let attempt = 0; attempt < 18; attempt++) {
-      await wait(100)
-      if (disposed) return false
-      if (win.location?.pathname !== '/') continue
-      const box = doc.querySelector('[data-testid="agent-input-box"]')
-      const editor = box?.querySelector('[contenteditable="true"]')
-      const project = box?.querySelector('[data-testid="project-selector-trigger"]')
-      const aria = project?.getAttribute('aria-label') || ''
-      if (!editor || !project) continue
-      const current = editor.textContent.trim()
-      if (current && current !== marker) return false
-      if (!noProject.test(aria.trim()) && !noProject.test(project.textContent.trim())) {
-        if (project.getAttribute('aria-expanded') !== 'true') project.click()
-        await wait(80)
-        const choice = [...doc.querySelectorAll('[role="menuitem"], [role="option"], [role="menuitemradio"]')]
-          .find(el => noProject.test(el.textContent.trim()) || noProject.test((el.getAttribute('aria-label') || '').trim()))
-        if (!choice) continue
-        choice.click()
-        continue
+    let sent = false
+    try {
+      for (let attempt = 0; attempt < 18; attempt++) {
+        await wait(100)
+        if (disposed || state.job?.state === 'cancelled') return false
+        if (win.location?.pathname !== '/') continue
+        const box = doc.querySelector('[data-testid="agent-input-box"]')
+        const editor = box?.querySelector('[contenteditable="true"]')
+        const project = box?.querySelector('[data-testid="project-selector-trigger"]')
+        const aria = project?.getAttribute('aria-label') || ''
+        if (!editor || !project) continue
+        const current = editor.textContent.trim()
+        if (current && current !== marker) return false
+        if (!noProject.test(aria.trim()) && !noProject.test(project.textContent.trim())) {
+          if (project.getAttribute('aria-expanded') !== 'true') project.click()
+          await wait(80)
+          const choice = [...doc.querySelectorAll('[role="menuitem"], [role="option"], [role="menuitemradio"]')]
+            .find(el => noProject.test(el.textContent.trim()) || noProject.test((el.getAttribute('aria-label') || '').trim()))
+          if (!choice) continue
+          choice.click()
+          continue
+        }
+        if (!current) {
+          editor.focus()
+          if (!doc.execCommand('insertText', false, marker)) return false
+          await wait(70)
+        }
+        if (editor.textContent.trim() !== marker) continue
+        const send = box.querySelector('[data-testid="send-button"]')
+        if (!send || send.disabled || send.getAttribute('aria-disabled') === 'true') continue
+        const job = await apiGet('/melete/job')
+        if (disposed || !hasNativeTicket(job, ticket, runId)) return false
+        if (doc.querySelector(composer) !== editor || editor.textContent.trim() !== marker ||
+            send.disabled || send.getAttribute('aria-disabled') === 'true') continue
+        send.click()
+        sent = true
+        // The panel owns the job while the native conversation supplies the model.
+        state.open = true
+        ensureSidebarEntry()
+        return true
       }
-      if (!current) {
-        editor.focus()
-        if (!doc.execCommand('insertText', false, marker)) return false
-        await wait(70)
+      return false
+    } finally {
+      if (!sent) {
+        const draft = doc.querySelector(composer)
+        if (win.location?.pathname === '/' && draft?.textContent.trim() === marker) {
+          draft.focus()
+          const selection = win.getSelection?.()
+          if (selection) {
+            selection.selectAllChildren(draft)
+            doc.execCommand('delete', false)
+          }
+        }
       }
-      if (editor.textContent.trim() !== marker) continue
-      const send = box.querySelector('[data-testid="send-button"]')
-      if (!send || send.disabled || send.getAttribute('aria-disabled') === 'true') continue
-      send.click()
-      // The panel owns the job while the native conversation supplies the model.
-      state.open = true
-      ensureSidebarEntry()
-      return true
     }
-    const draft = doc.querySelector(composer)
-    if (win.location?.pathname === '/' && draft?.textContent.trim() === marker) {
-      draft.focus()
-      const selection = win.getSelection?.()
-      if (selection) {
-        selection.selectAllChildren(draft)
-        doc.execCommand('delete', false)
-      }
-    }
-    return false
   }
 
-  async function sendNativeTicket(ticket) {
+  async function sendNativeTicket(ticket, runId) {
     if (!ticket) return
-    for (let attempt = 0; attempt < 80 && state.job.state === 'reading'; attempt++) {
+    let job = state.job
+    for (let attempt = 0; attempt < 80 && job.runId === runId && job.state === 'reading'; attempt++) {
       await new Promise(resolve => win.setTimeout(resolve, 75))
-      state.job = await apiGet('/melete/job')
+      job = await apiGet('/melete/job')
     }
-    if (state.job.state === 'error') throw new Error(state.job.error || 'review-failed')
-    if (state.job.state !== 'writing' || state.job.ticket !== ticket || !await dispatchNativeReview(ticket)) {
+    if (job.runId !== runId || job.state === 'cancelled') return
+    if (job.state === 'error') throw new Error(job.error || 'review-failed')
+    if (!hasNativeTicket(job, ticket, runId) || !await dispatchNativeReview(ticket, runId)) {
+      const current = await apiGet('/melete/job')
+      if (current.runId !== runId || current.state === 'cancelled') return
       await apiGet('/melete/cancel-dispatch', { ticket })
       state.open = true
       ensureSidebarEntry()
       throw new Error('cloud-start-failed')
     }
-    void followNativeStages(ticket)
+    void followNativeStages(ticket, runId)
   }
 
-  async function followNativeStages(previous) {
+  async function followNativeStages(previous, runId) {
     while (!disposed) {
       await new Promise(resolve => win.setTimeout(resolve, 650))
       let job
       try { job = await apiGet('/melete/job') } catch { continue }
-      if (!['reading', 'writing', 'saving'].includes(job.state)) return
+      if (job.runId !== runId || !['reading', 'writing', 'saving'].includes(job.state)) return
       if (!job.ticket || job.ticket === previous) continue
       previous = job.ticket
       let sent = false
-      try { sent = await dispatchNativeReview(job.ticket) } catch {}
+      try { sent = await dispatchNativeReview(job.ticket, runId) } catch {}
       if (!sent) {
         await apiGet('/melete/cancel-dispatch', { ticket: job.ticket }).catch(() => {})
         state.open = true
@@ -2054,9 +2074,9 @@ export function installMeleteAdapter(win, doc, config = {}) {
       const range = state.scope === 'year' ? { kind: 'year', year: state.year }
         : state.scope === 'custom' ? { kind: 'custom', from: state.from, to: state.to }
         : { kind: 'all' }
-      const { ticket } = await apiGet('/melete/review', { range, lang: state.locale, intention: state.intention })
-      state.job = { state: 'reading' }
-      await sendNativeTicket(ticket)
+      const { ticket, runId } = await apiGet('/melete/review', { range, lang: state.locale, intention: state.intention })
+      state.job = { state: 'reading', runId }
+      await sendNativeTicket(ticket, runId)
       pollJob()
     } catch (error) {
       followReview = false

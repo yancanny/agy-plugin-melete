@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { buildDigest, redact } from './agy-digest-core.js'
 import { extractJson, loadLens, reviewMaxims, toMarkdown } from './review.js'
 
-import { runReviewStages } from './review-stages.js'
+import { formatFailureDetail, runReviewStages } from './review-stages.js'
 
 // The Antigravity SDK runs this checkpoint on-device. The agent has no tools
 // and receives only the already-scoped digest over stdin.
@@ -32,12 +32,29 @@ export function antigravityLocalModel({
   checkpoint = process.env.MELETE_LITERT_MODEL || join(homedir(), '.litert-lm', 'models', 'gemma4-26b', 'model.litertlm'),
   python = process.env.MELETE_LITERT_PYTHON || '/usr/bin/python3',
 } = {}) {
-  function run(code, input, timeout = 8000) {
+  function run(code, input, timeout = 8000, signal = null) {
     return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+        return
+      }
       const child = spawn(python, ['-I', '-c', code, checkpoint], { stdio: ['pipe', 'pipe', 'ignore'] })
+      let settled = false
+      const settle = (fn, value) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        fn(value)
+      }
+      const onAbort = () => {
+        child.kill('SIGKILL')
+        settle(reject, Object.assign(new Error('aborted'), { name: 'AbortError' }))
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
       const timer = setTimeout(() => {
         child.kill('SIGKILL')
-        reject(new Error('model-timeout'))
+        settle(reject, Object.assign(new Error('model-timeout'), { diagCode: 'model-timeout' }))
       }, timeout)
       let output = ''
       child.stdout.setEncoding('utf8')
@@ -47,13 +64,11 @@ export function antigravityLocalModel({
       })
       child.stdin.on('error', () => {})
       child.on('error', () => {
-        clearTimeout(timer)
-        reject(new Error('local-model-unavailable'))
+        settle(reject, Object.assign(new Error('local-model-unavailable'), { diagCode: 'local-model-unavailable' }))
       })
       child.on('close', status => {
-        clearTimeout(timer)
-        if (status === 0) resolve(output)
-        else reject(new Error('local-model-failed'))
+        if (status === 0) settle(resolve, output)
+        else settle(reject, Object.assign(new Error('local-model-failed'), { diagCode: 'local-model-failed' }))
       })
       child.stdin.end(input)
     })
@@ -71,7 +86,7 @@ export function antigravityLocalModel({
       }
     },
     label: basename(dirname(checkpoint)),
-    complete: prompt => run(INFER, JSON.stringify(prompt), 8 * 60 * 1000),
+    complete: (prompt, options) => run(INFER, JSON.stringify(prompt), 8 * 60 * 1000, options?.signal),
   }
 }
 
@@ -122,21 +137,29 @@ export function reviewRange(input, now = new Date()) {
 }
 
 export function createLocalReviews({ store, model = antigravityLocalModel(), digest = buildDigest }) {
-  const job = { state: 'idle' }
+  const job = { state: 'idle', error: '', detail: '', reviewId: '' }
   let active = false
+  let runSeq = 0
+  let activeRunId = 0
+  let currentController = null
 
-  async function run(range, input, ticket) {
+  async function run(range, input, ticket, runId, controller) {
+    const isActive = () => runId === activeRunId && !controller.signal.aborted
+    let currentStage = 'reading'
     try {
       const lang = ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'].includes(input.lang) ? input.lang : 'en'
       const enabled = typeof input.highlightsAndMaxims === 'boolean' ? input.highlightsAndMaxims : (await store.readSettings()).highlightsAndMaxims !== false
+      if (!isActive()) return
       const intention = typeof input.intention === 'string' ? input.intention.trim().slice(0, 500) : ''
       const end = day(new Date(range.until))
       const data = digest({ ...range, cloud: Boolean(ticket), ...(ticket ? { maxChars: 6000 } : {}), label: range.since ? day(new Date(range.since)) + ' ~ ' + end : '全部记录' })
+      if (!isActive()) return
       if (!data.stats.withUserInput) throw new Error('no-records')
       if (data.stats.sampledSessions === 0) throw new Error('no-records')
       const recentData = range.recentRange
         ? digest({ since: range.recentRange.since, until: range.recentRange.until, cloud: false, maxChars: 6000, label: range.recentRange.label })
         : null
+      if (!isActive()) return
       const recentUpdate = range.recentRange ? (() => {
         const rStart = day(new Date(range.recentRange.since))
         const rEnd = day(new Date(range.recentRange.until))
@@ -165,22 +188,27 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         }
       })() : null
       const lens = loadLens()
+      if (!isActive()) return
       job.stats = data.stats
+      currentStage = 'writing'
       job.state = 'writing'
       let nextTicket = ticket
       const { body, completions } = await runReviewStages({
         lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled,
+        signal: controller.signal,
         parse: extractJson, maximBank: enabled ? reviewMaxims(lang) : [],
-        progress: (done, total) => { job.progress = { done, total } },
+        progress: (done, total) => { if (isActive()) job.progress = { done, total } },
         complete: async prompt => {
-          if (!ticket) return model.complete(prompt)
+          if (!isActive()) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+          if (!ticket) return model.complete(prompt, { signal: controller.signal })
           const current = nextTicket || model.dispatch()
           nextTicket = null
-          const result = model.complete(prompt, current)
-          job.ticket = current
-          try { return await result } finally { delete job.ticket }
+          const result = model.complete(prompt, current, { signal: controller.signal })
+          if (isActive()) job.ticket = current
+          try { return await result } finally { if (job.ticket === current) delete job.ticket }
         },
       })
+      if (!isActive()) return
       const by = completions.at(-1)?.model || model.label
       const measured = completions.map(completion => completion?.usage).filter(Boolean)
       const nativeUsage = measured.length ? {
@@ -205,20 +233,47 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
           rhythmDetail: data.stats.rhythmDetail ?? null, toolbox: data.stats.toolbox ?? null,
         },
       }
+      if (!isActive()) return
+      currentStage = 'saving'
       job.state = 'saving'
-      await store.saveReview(review, toMarkdown(review))
-      Object.assign(job, { state: 'done', reviewId: id })
+      try {
+        await store.saveReview(review, toMarkdown(review))
+      } finally {
+        if (!isActive()) await store.deleteReview(id).catch(() => {})
+      }
+      if (!isActive()) return
+      Object.assign(job, { state: 'done', reviewId: id, detail: '' })
     } catch (error) {
+      if (!isActive()) return
       const safeErrors = ['no-records', 'empty-review', 'model-timeout', 'local-model-failed', 'cloud-model-failed', 'cloud-start-failed', 'cloud-hook-unavailable', 'bad-output']
-      Object.assign(job, { state: 'error', error: safeErrors.includes(error?.message) ? error.message : 'review-failed' })
+      const code = safeErrors.includes(error?.message) ? error.message : 'review-failed'
+      const noDetail = ['no-records', 'empty-review'].includes(code)
+      const detail = noDetail ? '' : formatFailureDetail(error, { stage: currentStage })
+      Object.assign(job, { state: 'error', error: code, detail })
     } finally {
-      active = false
+      if (runId === activeRunId) {
+        active = false
+        currentController = null
+      }
     }
   }
 
   return {
     status: async () => ({ available: await model.available(), model: model.label, kind: model.kind || 'local' }),
     job: () => ({ ...job }),
+    cancel() {
+      if (!['reading', 'writing', 'saving'].includes(job.state)) {
+        return { status: 409, error: 'not-running' }
+      }
+      activeRunId = ++runSeq
+      const controller = currentController
+      currentController = null
+      active = false
+      delete job.ticket
+      controller?.abort()
+      Object.assign(job, { state: 'cancelled', error: '', detail: '', reviewId: '' })
+      return { status: 200, ok: true }
+    },
     async start(input) {
       const range = reviewRange(input?.range)
       if (!range) return { status: 400, error: 'bad-range' }
@@ -232,10 +287,14 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         active = false
         return { status: 503, error: 'local-model-unavailable' }
       }
-      Object.assign(job, { state: 'reading', error: '', reviewId: '', stats: null, progress: null })
+      const runId = ++runSeq
+      activeRunId = runId
+      const controller = new AbortController()
+      currentController = controller
+      Object.assign(job, { state: 'reading', runId, error: '', detail: '', reviewId: '', stats: null, progress: null })
       const ticket = model.dispatch?.()
-      setImmediate(() => { void run(range, input, ticket) })
-      return { status: 202, ticket }
+      setImmediate(() => { void run(range, input, ticket, runId, controller) })
+      return { status: 202, ticket, runId }
     },
   }
 }

@@ -51,14 +51,36 @@ export function createNativeCloudModel({ reply = readReply, handshakeMs = 15_000
     dispatch() {
       return randomBytes(16).toString('hex')
     },
-    complete(prompt, ticket) {
+    complete(prompt, ticket, { signal } = {}) {
       return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+          return
+        }
+        const finish = (fn, value) => {
+          signal?.removeEventListener('abort', onAbort)
+          fn(value)
+        }
+        const onAbort = () => {
+          const entry = tickets.get(ticket)
+          if (entry) {
+            clearTimeout(entry.timer)
+            tickets.delete(ticket)
+          }
+          finish(reject, Object.assign(new Error('aborted'), { name: 'AbortError' }))
+        }
+        signal?.addEventListener('abort', onAbort, { once: true })
         const timer = setTimeout(() => {
           tickets.delete(ticket)
-          reject(new Error('cloud-hook-unavailable'))
+          finish(reject, Object.assign(new Error('cloud-hook-unavailable'), { diagCode: 'cloud-hook-unavailable' }))
         }, handshakeMs)
         timer.unref()
-        tickets.set(ticket, { prompt, resolve, reject, timer })
+        tickets.set(ticket, {
+          prompt,
+          resolve: value => finish(resolve, value),
+          reject: err => finish(reject, err),
+          timer,
+        })
       })
     },
     async onHook({ event, ticket, conversationId, modelName, terminationReason }) {
@@ -83,7 +105,8 @@ export function createNativeCloudModel({ reply = readReply, handshakeMs = 15_000
       clearTimeout(active.timer)
       tickets.delete(ticket)
       if (!['NO_TOOL_CALL', 'model_stop'].includes(terminationReason)) {
-        active.reject(new Error('cloud-model-failed'))
+        const safeCode = terminationReason === 'MAX_TOKENS' ? terminationReason : 'cloud-model-failed'
+        active.reject(Object.assign(new Error('cloud-model-failed'), { diagCode: safeCode }))
         return { ok: true }
       }
       // Antigravity may flush its final transcript step slightly after Stop.
