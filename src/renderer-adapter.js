@@ -1807,6 +1807,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
         result.model = result.localModel?.available ? nativeModel || result.localModel.model : null
       }
       if (path === '/melete/job') state.job = result
+      if (path === '/melete/cancel') state.job = { state: 'cancelled', error: '', detail: '', reviewId: '' }
       if (path === '/melete/delete-all') {
         try { win.localStorage.removeItem('agy_melete_custom_voices') } catch {}
       }
@@ -2007,6 +2008,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
       await new Promise(resolve => win.setTimeout(resolve, 75))
       state.job = await apiGet('/melete/job')
     }
+    if (state.job.state === 'cancelled') return
     if (state.job.state === 'error') throw new Error(state.job.error || 'review-failed')
     if (state.job.state !== 'writing' || state.job.ticket !== ticket || !await dispatchNativeReview(ticket)) {
       await apiGet('/melete/cancel-dispatch', { ticket })

@@ -191,22 +191,71 @@ function analysisOnly(text, evidence) {
   return withoutEvidence(text, evidence).replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]+"/g, '')
 }
 
-export async function runReviewStages({ lens, digest, intention, lang, enabled, complete, parse, maximBank = [], parallel = false, progress = () => {}, onDomain = () => {} }) {
+const SAFE_DIAG_TOKEN = /^[A-Za-z0-9_.:-]{2,64}$/
+const SAFE_DIAG_STAGE = /^(?:reading|writing|saving|summary|stage1|synthesizing|organizing|domain [HASI]|[HASI]|source:[A-Za-z0-9._-]{1,24})$/
+
+function normalizeDiagStage(stage) {
+  if (typeof stage !== 'string') return ''
+  const trimmed = stage.trim()
+  if (/^[HASI]$/.test(trimmed)) return `domain ${trimmed}`
+  return SAFE_DIAG_STAGE.test(trimmed) ? trimmed : ''
+}
+
+export function formatFailureDetail(err, { stage = '' } = {}) {
+  const resolvedStage = normalizeDiagStage(err?.stage || stage)
+  const rawStatus = err?.httpStatus ?? err?.status ?? err?.failure?.status
+  const httpStatus = Number.isInteger(rawStatus) && rawStatus >= 100 && rawStatus <= 599 ? rawStatus : null
+  const candidates = [err?.diagCode, err?.failure?.code, err?.code]
+  if (!candidates.some(Boolean) && typeof err?.message === 'string') {
+    const msg = err.message.trim()
+    if (SAFE_DIAG_TOKEN.test(msg)) candidates.push(msg)
+  }
+  const code = candidates.find(value => typeof value === 'string' && SAFE_DIAG_TOKEN.test(value.trim()))?.trim() || ''
+  const parts = []
+  if (resolvedStage) parts.push(`stage: ${resolvedStage}`)
+  if (httpStatus) parts.push(`HTTP ${httpStatus}`)
+  if (code) parts.push(code)
+  return parts.join(' · ')
+}
+
+function makeAbortError() {
+  return Object.assign(new Error('aborted'), { name: 'AbortError' })
+}
+
+export async function runReviewStages({ lens, digest, intention, lang, enabled, complete, parse, maximBank = [], parallel = false, signal = null, progress = () => {}, onDomain = () => {} }) {
   const completions = []
+  const ensureActive = () => {
+    if (signal?.aborted) throw makeAbortError()
+  }
   const ask = async (prompt, stage) => {
-    const reply = await complete(prompt, stage)
-    const raw = parse(typeof reply === 'string' ? reply : reply.text)
-    completions.push(reply)
-    return raw
+    ensureActive()
+    let reply
+    try {
+      reply = await complete(prompt, stage)
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') throw err
+      if (err && typeof err === 'object' && !err.stage) err.stage = stage
+      throw err
+    }
+    ensureActive()
+    try {
+      const raw = parse(typeof reply === 'string' ? reply : reply.text)
+      completions.push(reply)
+      return raw
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') throw err
+      throw Object.assign(new Error('bad-output'), { stage, diagCode: 'invalid-json' })
+    }
   }
   let finished = 0
   const inspect = async domain => {
+    ensureActive()
     const source = domain === 'I'
       ? (digest.domains?.I ?? digest.text)
       : (digest.domains?.[domain] ?? digest.domains?.H ?? digest.text)
     const prompt = domainPrompt({ domain, lens, digest: source, intention, lang, attribution: digest.attribution })
     const raw = await ask(prompt, domain)
-    if (!Array.isArray(raw?.cards)) throw new Error('bad-output')
+    if (!Array.isArray(raw?.cards)) throw Object.assign(new Error('bad-output'), { stage: domain, diagCode: 'missing-cards' })
     const group = normalizeDomain(raw, domain, source, digest.attribution)
     onDomain(domain, { received: raw.cards.length, accepted: group.cards.length })
     progress(++finished, 5)
@@ -215,14 +264,23 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   let entries
   if (parallel) {
     const results = await Promise.allSettled(DOMAINS.map(inspect))
-    const fatal = results.find(result => result.status === 'rejected' && !/429|rate.limit|concurren|too many/i.test(result.reason?.message))
+    ensureActive()
+    const isRateLimit = reason => reason?.httpStatus === 429 || /429|rate.limit|concurren|too many/i.test(String(reason?.diagCode || reason?.message || ''))
+    const fatal = results.find(result => result.status === 'rejected' && !isRateLimit(result.reason))
     if (fatal) throw fatal.reason
     entries = []
-    for (const [index, result] of results.entries()) entries.push(result.status === 'fulfilled' ? result.value : await inspect(DOMAINS[index]))
+    for (const [index, result] of results.entries()) {
+      ensureActive()
+      entries.push(result.status === 'fulfilled' ? result.value : await inspect(DOMAINS[index]))
+    }
   } else {
     entries = []
-    for (const domain of DOMAINS) entries.push(await inspect(domain))
+    for (const domain of DOMAINS) {
+      ensureActive()
+      entries.push(await inspect(domain))
+    }
   }
+  ensureActive()
   const groups = Object.fromEntries(entries)
   if (!entries.some(([, group]) => group.cards.length)) throw new Error('empty-review')
 
@@ -249,7 +307,9 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     ].filter(Boolean).join('\n'),
     user: JSON.stringify({ cards: input, ...(enabled ? { maxims: maximBank } : {}) }),
   }, 'summary') : {}
-  if (input.length && (typeof summary?.summary !== 'string' || typeof summary?.question !== 'string')) throw new Error('bad-output')
+  if (input.length && (typeof summary?.summary !== 'string' || typeof summary?.question !== 'string')) {
+    throw Object.assign(new Error('bad-output'), { stage: 'summary', diagCode: 'missing-summary' })
+  }
   progress(5, 5)
   if (enabled) {
     const maxims = new Map(maximBank.map(quote => [quote.id, quote]))

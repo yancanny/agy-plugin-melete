@@ -216,7 +216,7 @@ export async function createBridgeServer(options = {}) {
     const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`)
     const path = url.pathname.replace(/^\/melete(?=\/|$)/, '') || '/'
 
-    const actions = ['/review', '/settings', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/export/review']
+    const actions = ['/review', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/export/review']
     if (method === 'POST' && actions.some(action => url.pathname === '/melete' + action)) {
       if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' })
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
@@ -227,6 +227,10 @@ export async function createBridgeServer(options = {}) {
         input = await readJson(req, path === '/share/save' ? 12 * 1024 * 1024 : 8192)
       } catch (error) {
         return sendJson(res, error.status || 400, { error: error.status === 413 ? 'too-large' : 'invalid-json' }, reflectedOrigin)
+      }
+      if (path === '/cancel') {
+        const result = localReviews.cancel()
+        return sendJson(res, result.status, result.error ? { error: result.error } : { ok: true }, reflectedOrigin)
       }
       if (path === '/cancel-dispatch') {
         nativeCloud?.cancel(input?.ticket)

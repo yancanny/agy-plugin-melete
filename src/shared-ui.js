@@ -38,10 +38,10 @@ export function adaptDshClient(source) {
   replace("className: 'mel-btn-start-hero',", "className: 'mel-btn-start-hero', 'data-melete-action': 'start-review',")
   replace("const [pollRetry, setPollRetry] = useState(0)", "const [pollRetry, setPollRetry] = useState(0)\n        const [submitting, setSubmitting] = useState(false)")
   replace("if (savingSettings) return", "if (savingSettings || submitting) return")
-  replace("setNotice('')\n          try {\n            await api('/review'", "setNotice('')\n          setSubmitting(true)\n          try {\n            await api('/review'")
-  replace("setErrorAction('start')\n          }\n        }\n        const handleRetry", "setErrorAction('start')\n          } finally { setSubmitting(false) }\n        }\n        const handleRetry")
-  replace("disabled: (isMagpie ? !hasSelectedSource : !model) || savingSettings,\n                onClick: start", "disabled: !model || savingSettings || submitting,\n                'aria-busy': submitting,\n                onClick: start")
-  replace("h('span', null, t('start') + '　↗')", "h('span', null, submitting ? t('run1') : t('start') + '　↗')")
+  replace("setNotice('')\n          setCancelling(false)\n          try {\n            await api('/review'", "setNotice('')\n          setCancelling(false)\n          setSubmitting(true)\n          try {\n            await api('/review'")
+  replace("setErrorAction('start')\n          }\n        }\n        const interrupt", "setErrorAction('start')\n          } finally { setSubmitting(false) }\n        }\n        const interrupt")
+  replace("disabled: jobRunning ? cancelling : ((isMagpie ? !hasSelectedSource : !model) || savingSettings),\n                onClick: jobRunning ? interrupt : start,", "disabled: jobRunning ? cancelling : (!model || savingSettings || submitting),\n                'aria-busy': submitting,\n                onClick: jobRunning ? interrupt : start,")
+  replace("h('span', null, (jobRunning ? t('interrupt') : t('start')) + '　↗')", "h('span', null, jobRunning ? (t('interrupt') + '　↗') : submitting ? t('run1') : (t('start') + '　↗'))")
   replace("}, t('homeAll'))),", `}, t('homeAll'))),
     h('div', { className: 'mel-seg' }, ...RANGE_OPTIONS.filter(o => /^\\d+$/.test(o.id)).map(o =>
       h('button', { key: o.id, type: 'button', 'aria-pressed': rangeId(range) === o.id, onClick: () => setRange(rangeFromDefault(Number(o.id))) }, t(o.label)))),`)
