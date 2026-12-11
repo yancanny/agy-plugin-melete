@@ -1,4 +1,9 @@
 # Notes de version
+## 0.3.3 — 2026.12.12
+
+- La capsule de modèle sur l’accueil de Melete se synchronise désormais automatiquement avec le modèle cloud actif d’Antigravity lors d’un changement depuis Melete, directement dans Antigravity ou à la réouverture du panneau, tout en conservant le modèle actuel en cas d’annulation.
+- Ne lit désormais que le sélecteur de modèle visible et actif de l’hôte, revient au libellé d’état générique lorsque le modèle ne peut pas être confirmé, empêche les réponses d’état lentes d’écraser une sélection plus récente et garde le mode LiteRT local indépendant.
+
 ## 0.3.2 — 2026.12.12
 
 - Après une interruption, le panneau affiche correctement la progression du prochain débrief lancé.

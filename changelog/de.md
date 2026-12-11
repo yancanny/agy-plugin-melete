@@ -1,4 +1,9 @@
 # Änderungsprotokoll
+## 0.3.3 — 2026.12.12
+
+- Die Modellkapsel auf der Melete-Startseite synchronisiert sich nun automatisch mit dem aktiven Cloud-Modell von Antigravity beim Wechsel in Melete, beim direkten Wechsel in Antigravity oder beim erneuten Öffnen des Panels und behält beim Abbrechen das aktuelle Modell bei.
+- Liest nur noch den sichtbaren aktiven Modellwähler des Hosts, fällt auf die allgemeine Statusbezeichnung zurück, wenn das Modell nicht bestätigt werden kann, verhindert das Überschreiben neuerer Auswahlen durch langsame Statusantworten und hält den lokalen LiteRT-Modus unabhängig.
+
 ## 0.3.2 — 2026.12.12
 
 - Nach dem Abbruch einer Nachlese zeigt das Panel zuverlässig den Fortschritt der nächsten Nachlese an.

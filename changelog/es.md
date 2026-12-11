@@ -1,4 +1,9 @@
 # Historial de cambios
+## 0.3.3 — 2026.12.12
+
+- La cápsula de modelo en el inicio de Melete ahora se sincroniza automáticamente con el modelo en la nube activo de Antigravity al cambiar desde Melete, cambiar directamente en Antigravity o volver a abrir el panel, manteniendo el modelo actual al cancelar.
+- Ahora solo lee el selector de modelo visible y activo del host, recurre a la etiqueta de estado genérica cuando no se puede confirmar el modelo, evita que respuestas lentas de estado sobrescriban selecciones más recientes y mantiene independiente el modo LiteRT local.
+
 ## 0.3.2 — 2026.12.12
 
 - Al interrumpir un análisis, el panel sigue correctamente el progreso del siguiente que inicies.

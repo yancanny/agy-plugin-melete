@@ -1,4 +1,9 @@
 # Changelog
+## 0.3.3 — 2026.12.12
+
+- Keep the Melete home model capsule automatically synced with Antigravity’s active cloud model when switching from Melete, switching directly in Antigravity, or reopening the panel, while preserving the current model on cancel.
+- Read only the visible active Antigravity model selector, fall back to the generic status label when the host model cannot be confirmed, prevent slow state responses from overwriting newer selections, and keep local LiteRT mode independent.
+
 ## 0.3.2 — 2026.12.12
 
 - After interrupting a debrief, the panel reliably follows the next review you start.
