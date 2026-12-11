@@ -37,6 +37,10 @@ export function adaptDshClient(source) {
     "h('p', { className: 'mel-sub', style: { margin: 0 } }, hostText(lang, state.localModel?.kind === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("className: 'mel-btn-start-hero',", "className: 'mel-btn-start-hero', 'data-melete-action': 'start-review',")
   replace("const [pollRetry, setPollRetry] = useState(0)", "const [pollRetry, setPollRetry] = useState(0)\n        const [submitting, setSubmitting] = useState(false)")
+  replace("        const refresh = async () => {\n          const s = await api('/state')\n          setState(s)\n          return s\n        }",
+    "        const stateRequest = useRef(0)\n        useEffect(() => hostModel.subscribe(nextModel => setState(prev => (prev && prev.model !== nextModel ? { ...prev, model: nextModel } : prev))), [])\n        const refresh = async () => {\n          const seq = ++stateRequest.current\n          const s = await api('/state')\n          const synced = hostModel.hasModel() ? { ...s, model: hostModel.get() } : s\n          if (seq === stateRequest.current) setState(synced)\n          return synced\n        }")
+  replace("              const btn = document.querySelector('[data-testid=\"model-selector-trigger\"]')\n              if (btn && typeof btn.click === 'function') { btn.click(); return true }",
+    "              if (typeof hostModel.openSelector === 'function') return Boolean(hostModel.openSelector())\n              const btn = document.querySelector('[data-testid=\"model-selector-trigger\"]')\n              if (btn && typeof btn.click === 'function') { btn.click(); return true }")
   replace("if (savingSettings) return", "if (savingSettings || submitting) return")
   replace("setNotice('')\n          setCancelling(false)\n          try {\n            await api('/review'", "setNotice('')\n          setCancelling(false)\n          setSubmitting(true)\n          try {\n            await api('/review'")
   replace("setErrorAction('start')\n          }\n        }\n        const interrupt", "setErrorAction('start')\n          } finally { setSubmitting(false) }\n        }\n        const interrupt")
@@ -60,6 +64,15 @@ function nativeSharedUi(runtime, evaluate, images) {
     let Page
     let locale = options.locale
     const subscribers = new Set()
+    let hostModelReady = false
+    let currentHostModel = null
+    const modelSubscribers = new Set()
+    const hostModel = {
+      hasModel: () => hostModelReady,
+      get: () => currentHostModel,
+      subscribe: fn => { modelSubscribers.add(fn); return () => modelSubscribers.delete(fn) },
+      openSelector: () => (typeof options.openModelSelector === 'function' ? options.openModelSelector() : false),
+    }
     const privacy = {
       ja: ['選択した期間の Antigravity 履歴を使用します。必要な抜粋を端末上で匿名化してから、現在のクラウドモデルで処理します。レポートは端末に保存されます。', 'Antigravity の履歴は端末上で処理され、レポートも端末に保存されます。'],
       ko: ['선택한 기간의 Antigravity 기록만 사용합니다. 필요한 발췌는 이 기기에서 비식별화한 뒤 현재 클라우드 모델로 처리하며, 보고서는 기기에 저장됩니다.', 'Antigravity 기록은 이 기기에서 처리되며 보고서도 기기에 저장됩니다.'],
@@ -129,7 +142,7 @@ function nativeSharedUi(runtime, evaluate, images) {
       if (privacy[language] && key === 'cloudPrivacy') return privacy[language][0]
       if (privacy[language] && key === 'localPrivacy') return privacy[language][1]
       return labels[key]?.[language === 'zh' ? 0 : 1]
-    })
+    }, hostModel)
     const root = createRoot(container)
     root.render(React.createElement(Page))
     return {
@@ -137,6 +150,12 @@ function nativeSharedUi(runtime, evaluate, images) {
         if (locale === next) return
         locale = next
         subscribers.forEach(fn => fn())
+      },
+      setModel(next) {
+        if (hostModelReady && currentHostModel === next) return
+        hostModelReady = true
+        currentHostModel = next
+        modelSubscribers.forEach(fn => fn(next))
       },
       unmount() {
         root.unmount()
@@ -156,7 +175,7 @@ export async function loadSharedUiSource() {
   ])
   return `(() => {
     ${react}
-    return (${nativeSharedUi.toString()})(MeleteReactRuntime, (registerModule, fetch, assetUrl, isHostDark, hostText) => {
+    return (${nativeSharedUi.toString()})(MeleteReactRuntime, (registerModule, fetch, assetUrl, isHostDark, hostText, hostModel) => {
       ${adaptDshClient(client)}
     }, ${JSON.stringify(Object.fromEntries(images))});
   })()`

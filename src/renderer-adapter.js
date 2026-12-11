@@ -142,10 +142,65 @@ export function installMeleteAdapter(win, doc, config = {}) {
   }
 
   function isInsideMelete(el) {
-    let cur = el
+    let cur = el && el.nodeType === 1 ? el : el?.parentElement
     while (cur && cur.nodeType === 1) {
       if (cur.id === PANEL_ID || cur.id === SIDEBAR_ENTRY_ID) return true
       cur = cur.parentElement
+    }
+    return false
+  }
+
+  function isElementTreeVisible(el) {
+    if (!el || el.nodeType !== 1) return false
+    let cur = el
+    while (cur && cur.nodeType === 1) {
+      if (!isElementVisible(cur)) return false
+      cur = cur.parentElement
+    }
+    return true
+  }
+
+  function findVisibleModelTrigger(targetDoc = doc) {
+    const candidates = [...targetDoc.querySelectorAll('[data-testid="model-selector-trigger"]')]
+      .filter(el => !isInsideMelete(el) && isElementTreeVisible(el))
+    if (candidates.length === 0) return null
+    const hasRealLayout = candidates.some(el => {
+      const r = getRect(el)
+      return r && r.width > 0 && r.height > 0
+    })
+    const layoutFiltered = hasRealLayout
+      ? candidates.filter(el => {
+          const r = getRect(el)
+          return r && r.width > 0 && r.height > 0
+        })
+      : candidates
+    const inComposer = layoutFiltered.filter(el => Boolean(el.closest?.('[data-testid="agent-input-box"]')))
+    const pool = inComposer.length > 0 ? inComposer : layoutFiltered
+    return pool[pool.length - 1] || null
+  }
+
+  function readHostModelName(targetDoc = doc) {
+    const trigger = findVisibleModelTrigger(targetDoc)
+    if (!trigger) return ''
+    return String(trigger.textContent || '').replace(/\s+/g, ' ').trim()
+  }
+
+  function resolveCurrentModel(localModel = state.localModel) {
+    if (!localModel?.available) return null
+    if (localModel.kind !== 'antigravity-cloud') return localModel.model || null
+    return readHostModelName(doc) || localModel.model || null
+  }
+
+  function syncHostModel() {
+    if (!state.localModel) return
+    sharedView?.setModel?.(resolveCurrentModel(state.localModel))
+  }
+
+  function openHostModelSelector() {
+    const trigger = findVisibleModelTrigger(doc)
+    if (trigger && typeof trigger.click === 'function') {
+      trigger.click()
+      return true
     }
     return false
   }
@@ -275,6 +330,8 @@ export function installMeleteAdapter(win, doc, config = {}) {
   let sharedPanel = null
   let sharedView = null
   let sharedStarting = false
+  let stateFetchSeq = 0
+  let latestStateSeq = 0
 
   function ensureStyles() {
     let styleEl = doc.getElementById(STYLE_ID)
@@ -1797,14 +1854,17 @@ export function installMeleteAdapter(win, doc, config = {}) {
           renderPanel()
         }
       }
+      const reqSeq = path === '/melete/state' ? ++stateFetchSeq : 0
       const result = await apiGet(path + url.search, body)
       if (path === '/melete/state') {
-        state.localModel = result.localModel
-        state.job = result.job
-        const nativeModel = result.localModel?.kind === 'antigravity-cloud'
-          ? doc.querySelector('[data-testid="model-selector-trigger"]')?.textContent.trim()
-          : ''
-        result.model = result.localModel?.available ? nativeModel || result.localModel.model : null
+        if (reqSeq >= latestStateSeq) {
+          latestStateSeq = reqSeq
+          state.localModel = result.localModel
+          state.job = result.job
+        }
+        const effectiveLocalModel = reqSeq >= latestStateSeq ? result.localModel : state.localModel
+        result.model = resolveCurrentModel(effectiveLocalModel)
+        sharedView?.setModel?.(result.model)
       }
       if (path === '/melete/job') state.job = result
       if (path === '/melete/cancel') state.job = { state: 'cancelled', error: '', detail: '', reviewId: '' }
@@ -1831,9 +1891,15 @@ export function installMeleteAdapter(win, doc, config = {}) {
       const mount = element('div')
       mount.setAttribute('data-melete-shared', '')
       panel.appendChild(mount)
-      sharedView = config.mountShared(mount, { locale: state.hostLocale, fetch: sharedFetch, isDark: isDarkTheme })
+      sharedView = config.mountShared(mount, {
+        locale: state.hostLocale,
+        fetch: sharedFetch,
+        isDark: isDarkTheme,
+        openModelSelector: openHostModelSelector,
+      })
     }
     sharedView.setLocale(state.hostLocale)
+    syncHostModel()
   }
 
   async function selectReview(id) {
@@ -2090,6 +2156,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
 
   function onDocumentKeyDown(event) {
     if (event.key === 'Escape' && state.open) {
+      if (findVisibleModelTrigger(doc)?.getAttribute?.('aria-expanded') === 'true') return
       if (sharedView && sharedPanel?.querySelector('[role="dialog"]')) return
       event.preventDefault()
       closePanel({ restoreFocus: true })
@@ -2125,6 +2192,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
         observerTimer = null
         const previousLocale = state.locale
         ensureSidebarEntry()
+        syncHostModel()
         if (state.open && previousLocale !== state.locale) renderPanel()
         if (state.open) {
           const panel = doc.getElementById(PANEL_ID) || sharedPanel
@@ -2137,12 +2205,14 @@ export function installMeleteAdapter(win, doc, config = {}) {
       }, 25)
     })
     const themeAndLocaleAttributes = ['class', 'lang', 'data-theme', 'data-color-scheme', 'data-ds-dark-theme']
+    const hostObservedAttributes = [...themeAndLocaleAttributes, 'hidden', 'style', 'aria-hidden', 'aria-label']
     observer.observe(doc.documentElement, { attributes: true, attributeFilter: themeAndLocaleAttributes })
     observer.observe(doc.body, {
       childList: true,
       subtree: true,
+      characterData: true,
       attributes: true,
-      attributeFilter: themeAndLocaleAttributes,
+      attributeFilter: hostObservedAttributes,
     })
   }
 
