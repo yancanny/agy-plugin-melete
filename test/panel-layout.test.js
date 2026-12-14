@@ -83,3 +83,9 @@ test('Antigravity can mount the current DSH client through its shared UI adapter
   const source = await loadSharedUiSource()
   assert.equal(typeof new Script(source).runInNewContext(), 'function')
 })
+
+test('released citation links, pager styles, and context clicks stay intact', () => {
+  assert.match(source, /\.mel-cite-link \{/)
+  assert.match(source, /^\.mel-evidence-pager \{/m)
+  assert.match(source, /onClick: ev => \{ ev\.stopPropagation\(\); setActiveWhere\(activeWhere === e\.where/)
+})
