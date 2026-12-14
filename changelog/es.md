@@ -1,5 +1,5 @@
 # Historial de cambios
-## [Unreleased]
+## 0.3.4 — 2026.12.15
 
 - Las tarjetas de repaso ahora empiezan con un juicio claro, no con el resumen del suceso; el suceso concreto pasa a la primera frase del cuerpo. La tarjeta se despliega en su sitio para mostrar por qué ocurrió, las pruebas y el detalle. Desaparecen el panel lateral, el recuento de fuentes, «Revisar» y el adorno lateral en medialuna.
 - La portada quita el título «Voces» para que las citas empiecen antes; «Herramientas y entorno» queda justo antes de la cobertura.

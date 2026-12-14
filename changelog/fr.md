@@ -1,5 +1,5 @@
 # Notes de version
-## [Unreleased]
+## 0.3.4 — 2026.12.15
 
 - Les cartes de bilan commencent maintenant par un jugement clair, pas par le résumé de l’événement ; l’événement concret devient la première phrase du corps. La carte s’ouvre sur place pour montrer la raison, les preuves et le détail. Le tiroir latéral, le nombre de sources, « À vérifier » et l’ornement latéral en croissant disparaissent.
 - La page d’accueil retire le titre « Voix » pour que les citations commencent plus haut ; « Outils et environnement » passe juste avant la couverture.
