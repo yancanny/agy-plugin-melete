@@ -249,6 +249,9 @@ export async function createBridgeServer(options = {}) {
             (input.language !== undefined && !['auto', 'zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'].includes(input.language))) {
           return sendJson(res, 400, { error: 'bad-language' }, reflectedOrigin)
         }
+        if (input.tempConversationPolicy !== undefined && !['delete', 'archive', 'keep'].includes(input.tempConversationPolicy)) {
+          return sendJson(res, 400, { error: 'bad-temp-conversation-policy' }, reflectedOrigin)
+        }
         try {
           return sendJson(res, 200, await store.saveSettings(input), reflectedOrigin)
         } catch {

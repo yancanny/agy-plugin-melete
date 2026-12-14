@@ -17,9 +17,11 @@ const makeCard = dimension => ({
 for (const enabled of [false, true]) {
   test(`four domains and summary, annotations ${enabled ? 'enabled' : 'disabled'}`, async () => {
     const calls = []
+    const stageEvents = []
     const quote = { id: 'sample', text: 'Synthetic maxim', from: 'Synthetic source' }
     const { body } = await runReviewStages({
       lens: loadLens().text, digest, lang: 'en', enabled, parse: JSON.parse, maximBank: [quote], parallel: true,
+      onStage: (stage, state) => stageEvents.push([stage, state]),
       complete: async (prompt, stage) => {
         calls.push(stage)
         if (stage === 'summary') {
@@ -42,6 +44,13 @@ for (const enabled of [false, true]) {
       },
     })
     assert.deepEqual(calls, ['H', 'A', 'S', 'I', 'summary'])
+    assert.deepEqual(stageEvents.filter(([, state]) => state === 'running').map(([stage]) => stage), ['H', 'A', 'S', 'I', 'summary'])
+    assert.deepEqual(stageEvents.filter(([, state]) => state === 'done').map(([stage]) => stage).sort(), ['A', 'H', 'I', 'S', 'summary'])
+    for (const stage of ['H', 'A', 'S', 'I', 'summary']) {
+      const runningAt = stageEvents.findIndex(event => event[0] === stage && event[1] === 'running')
+      const doneAt = stageEvents.findIndex(event => event[0] === stage && event[1] === 'done')
+      assert.ok(runningAt >= 0 && doneAt > runningAt)
+    }
     assert.equal(body.mirrors.length, 9)
     assert.equal(body.mirrors[0].highlight, enabled ? 'Clear checks reduced rework.' : undefined)
     assert.equal(body.mirrors[0].maxim?.text, enabled ? quote.text : undefined)

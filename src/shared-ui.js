@@ -21,8 +21,6 @@ export function adaptDshClient(source) {
   source = source.replaceAll('`/melete/asset/${s.file}`', 'assetUrl(s.file)')
   source = source.replaceAll('dsh-plugin-melete"]', 'agy-melete-shared"]')
   replace("tag.dataset.pluginCss = 'dsh-plugin-melete'", "tag.dataset.pluginCss = 'agy-melete-shared'")
-  replace("localStorage.getItem('melete_custom_voices')", "localStorage.getItem('agy_melete_custom_voices')")
-  replace("localStorage.setItem('melete_custom_voices'", "localStorage.setItem('agy_melete_custom_voices'")
   replace("const REPO_URL = 'https://github.com/yancanny/dsh-plugin-melete'", "const REPO_URL = 'https://github.com/yancanny/agy-plugin-melete'")
   source = source.replaceAll('var(--dsh-frame-top-clearance, 48px)', 'var(--dsh-frame-top-clearance, 8px)')
   replace('position: fixed; inset: 0; z-index: 10000; display: grid;', 'position: absolute; inset: 0; z-index: 10000; display: grid;')
@@ -54,7 +52,7 @@ export function adaptDshClient(source) {
   replace("const errorText = code => (", "const errorText = code => hostText(lang, code) || (")
   replace("baseT(key, vars))", String.raw`hostText(lang, key) || String(baseT(key, vars)).replace(/\bDSH\b/g, 'Antigravity'))`)
   replace("await api('/delete-all', { confirm: 'delete' })\n                        setReview(null)",
-    "await api('/delete-all', { confirm: 'delete' })\n                        setCustomVoices([])\n                        setSelectedYear(defaultYear)\n                        setRange({ kind: 'year', year: defaultYear })\n                        setReview(null)")
+    "await api('/delete-all', { confirm: 'delete' })\n                        setSelectedYear(defaultYear)\n                        setRange({ kind: 'year', year: defaultYear })\n                        setReview(null)")
   return source
 }
 

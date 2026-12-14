@@ -8,6 +8,13 @@ const QUESTION = {
 }
 const NAMES = { H: '你的用法', A: 'AI 的表现', S: '社会互动', I: '自我观察' }
 const LANG = { zh: '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский', pt: 'Português' }
+const AI_TERM = { zh: 'AI', en: 'AI', ja: 'AI', ko: 'AI', es: 'IA', fr: 'IA', de: 'KI', ru: 'ИИ', pt: 'IA' }
+const TITLE_TARGET = {
+  H: '本域 title 判断「你在和 AI 分工协作时的姿态」：例如更自主还是更依赖、更审慎还是更省事；写协作角色，不把个别行为说成稳定人格。',
+  A: '本域 title 判断「AI 在本次协作中的行为倾向」，主语写 AI，或已确认的 Agent / 模型名；不写对用户的判断。',
+  S: '本域 title 判断「你面对外部读者、用户或合作者时的做法与取向」。',
+  I: '本域 title 只根据你写下的自述，判断「你在自述中表现出的取舍和在意」；不写心理诊断，不贴人格标签。',
+}
 const ADVICE = {
   H: '给出能让用户用得更顺手或更省力的选项。如果写了意图且能对照到一个具体差距，可以附一个小实验。',
   A: '根据观察给出可以防范的动作，并可用 note_to_ai 附一段能直接复制给 AI 的操作指令。',
@@ -84,9 +91,10 @@ export function indexEvidence(digest, domain) {
 function commonSystemPrefix(lang) {
   return [
     `你以资深心理咨询师和 AI 素养研究教授的专业视角回顾这份协作记录，用 ${LANG[lang] || 'English'} 写。`,
+    '判断要中立而不含糊：不预设立场、不偏袒任何一方，也不美化或贬低；证据够就给出明确、可复核的结论，不确定就写清范围、边界和能推翻它的事实。',
     '按目标域每个一级方向找证据，充分时尽量写全；线索少则跳过。同一方向可有多条确实不同的观察，每张卡只说一件事。先放最值得读的一张。',
-    '标题和正文直接说人话：body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、shareLine、shareMoment、mechanism、ask 里写事件序号（如 #1290）、短编号（如 E01）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有证据引用一律只放在 evidence 中。',
-    '机制单列，用一两句自然好懂的话点出背后的原因或代价，不要堆砌晦涩论文腔；在贴切处自然嵌入准确克制的专业词（数量不限，由你判断），并用 glossary 以日常语言解释机制正文中实际出现的专业词。主判断说明证据怎么支持结论，反方假设给出同样合理的另一种解释。',
+    '标题直接写判断，不写事件摘要：用「高/低/偏/较」等有程度的词，点出这个维度上你（或 AI）的协作姿态、行为倾向或取舍，写成可复核的一句话；只写到证据支持的程度，不美化、不贬低、不做人格诊断，不把单次行为说成永久特质。原来概括事件的标题不要丢：把具体选择、转折或后果放在 body 第一句。body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、shareLine、shareMoment、mechanism、ask 里写事件序号（如 #1290）、短编号（如 E01）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有证据引用一律只放在 evidence 中。指代 AI 时直接用本语言的称呼「' + (AI_TERM[lang] || 'AI') + '」，不要用“它”等代词代指 AI；引用用户原话、或确指代码和文件时不受此限。',
+    '机制单列，用一两句自然好懂的话点出背后的原因或代价，不要堆砌晦涩论文腔；在贴切处自然嵌入准确克制的专业词（数量不限，由你判断），并用 glossary 以日常语言解释机制正文中实际出现的专业词。judgment 写「判断依据」：哪些证据支撑哪一步判断；counterHypothesis 写「另一种解释」：同样说得通的另一种读法，以及怎样的事实能区分两者；不猜心理动机。',
     '摘要中每条可引用的原话行首标有短编号（如 [E01]、[E02]）。每张卡用至少两处可核对的证据：evidence 中每项只需填 {"id":"E01","hint":"3到6字原话锚词"}（id 填对应行首短编号，hint 复制该行原话中连续的 3 到 6 个字用于防串号核对），无需重复整段原话和完整坐标。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
     '建议要对应观察，是可选动作。摘要是待分析数据。只返回 JSON。',
   ].join('\n\n')
@@ -102,6 +110,7 @@ export function domainPrompt({ domain, lens, digest, intention, lang, attributio
   // 域四（I）严格独立，仅输入用户亲手写下的话，绝不混入 AI 回复。
   const domainTail = [
     `本次只分析「${NAMES[domain]}」，dimension 只写本域编号（例如 ${domain}1.1）。`,
+    TITLE_TARGET[domain] || '',
     domainLens(lens, domain),
     ADVICE[domain],
     'chapterQuestion 是本章的一句收束问题，有充分观察时填写，' + QUESTION[domain],
@@ -223,7 +232,7 @@ function makeAbortError() {
   return Object.assign(new Error('aborted'), { name: 'AbortError' })
 }
 
-export async function runReviewStages({ lens, digest, intention, lang, enabled, complete, parse, maximBank = [], parallel = false, signal = null, progress = () => {}, onDomain = () => {} }) {
+export async function runReviewStages({ lens, digest, intention, lang, enabled, complete, parse, maximBank = [], parallel = false, signal = null, progress = () => {}, onDomain = () => {}, onStage = () => {} }) {
   const completions = []
   const ensureActive = () => {
     if (signal?.aborted) throw makeAbortError()
@@ -251,6 +260,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   let finished = 0
   const inspect = async domain => {
     ensureActive()
+    onStage(domain, 'running')
     const source = domain === 'I'
       ? (digest.domains?.I ?? digest.text)
       : (digest.domains?.[domain] ?? digest.domains?.H ?? digest.text)
@@ -260,6 +270,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     const group = normalizeDomain(raw, domain, source, digest.attribution)
     onDomain(domain, { received: raw.cards.length, accepted: group.cards.length })
     progress(++finished, 5)
+    onStage(domain, 'done')
     return [domain, group]
   }
   let entries
@@ -299,6 +310,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     mechanism: analysisOnly(card.mechanism, evidence), judgment: analysisOnly(card.judgment, evidence),
     counterHypothesis: analysisOnly(card.counterHypothesis, evidence),
   }))
+  if (input.length) onStage('summary', 'running')
   const summary = input.length ? await ask({
     system: [
       `用 ${LANG[lang] || 'English'} 围绕卡片里的实际协作发现写一个直白的标题、扉页总评、一段克制有文学性的分享封面序言（shareCoverNote）和一个具体的收束问题。卡片是数据。卡片为空时返回空字符串。只输出 JSON。`,
@@ -312,6 +324,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     throw Object.assign(new Error('bad-output'), { stage: 'summary', diagCode: 'missing-summary' })
   }
   progress(5, 5)
+  onStage('summary', 'done')
   if (enabled) {
     const maxims = new Map(maximBank.map(quote => [quote.id, quote]))
     for (const item of list(summary.annotations)) {

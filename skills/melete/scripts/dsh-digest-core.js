@@ -398,6 +398,38 @@ export function readDshRange(since, until, skipped) {
   return { all, inRange }
 }
 
+/** 与 readDshRange 相同的读取顺序；逐条上报本机检查进度，并在每条之间让出事件循环。 */
+export async function readDshRangeAsync(since, until, skipped, { onProgress = () => {}, signal = null } = {}) {
+  onProgress({ phase: 'scanning', done: 0, total: 0 })
+  await new Promise(resolve => setImmediate(resolve))
+  const logs = findLogs(0)
+  const all = []
+  const inRange = []
+  const total = logs.length
+  const aborted = () => {
+    if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+  }
+  aborted()
+  onProgress({ phase: 'reading', done: 0, total })
+  for (let i = 0; i < logs.length; i++) {
+    const { file } = logs[i]
+    const session = readSession(file, skipped)
+    if (session) {
+      all.push(session)
+      if (!(session.created > until || session.ended < since)) {
+        const scoped = session.created < since || session.ended > until
+          ? readSession(file, skipped, { since, until })
+          : session
+        if (scoped) inRange.push(scoped)
+      }
+    }
+    onProgress({ phase: 'reading', done: i + 1, total })
+    await new Promise(resolve => setImmediate(resolve))
+    aborted()
+  }
+  return { all, inRange, total }
+}
+
 const fmtTime = ms => {
   const d = new Date(ms)
   const p = n => String(n).padStart(2, '0')
@@ -687,6 +719,19 @@ export function buildDigest({ since = 0, until = Date.now(), label = '', maxChar
   const skipped = {}
   // 工具名册要看全部历史，所以这里读全部日志，再按范围筛
   const { all, inRange: sessions } = readDshRange(since, until, skipped)
+  return buildDigestFromSessions({ all, sessions, skipped, since, until, label, maxChars })
+}
+
+/** 读取版本：逐条上报进度并让出事件循环，其余整理逻辑与 buildDigest 完全相同。 */
+export async function buildDigestAsync({ since = 0, until = Date.now(), label = '', maxChars = 60000, onProgress = () => {}, signal = null } = {}) {
+  const skipped = {}
+  const { all, inRange: sessions, total } = await readDshRangeAsync(since, until, skipped, { onProgress, signal })
+  onProgress({ phase: 'digesting', done: total, total })
+  await new Promise(resolve => setImmediate(resolve))
+  return buildDigestFromSessions({ all, sessions, skipped, since, until, label, maxChars })
+}
+
+function buildDigestFromSessions({ all, sessions, skipped, since, until, label, maxChars }) {
   const toolbox = buildToolbox(all, sessions, since, until)
   const toolboxText = renderToolbox(toolbox).split('\n').map(line => line.slice(0, 220)).join('\n')
   const real = sessions.filter(s => s.user.length > 0).sort((a, b) => a.created - b.created)

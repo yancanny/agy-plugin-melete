@@ -478,19 +478,59 @@ function buildDomainDigests(base, signals, maximum) {
   }
 }
 
-export function buildDigest({ since = 0, until = Date.now(), label = '选定范围', maxChars = 60000, cloud = false } = {}) {
+const DIGEST_SESSION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+function digestLogs(cloud) {
   const logs = findLogs()
+  return cloud ? logs.filter(item => DIGEST_SESSION_ID.test(item.id)) : logs
+}
+
+function includeDigestSession(session, cloud, until) {
+  if (!session) return false
+  if (cloud && !session.user.length) return false
+  if (until && session.created && session.created > until) return false
+  return true
+}
+
+export function buildDigest({ since = 0, until = Date.now(), label = '选定范围', maxChars = 60000, cloud = false } = {}) {
   const skipped = {}
   const sessions = []
-
-  for (const item of logs) {
-    if (cloud && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item.id)) continue
+  for (const item of digestLogs(cloud)) {
     const s = readSession(item.file, item.id, skipped, { since, until, cloud })
-    if (!s) continue
-    if (cloud && !s.user.length) continue
-    if (until && s.created && s.created > until) continue
-    sessions.push(s)
+    if (includeDigestSession(s, cloud, until)) sessions.push(s)
   }
+  return buildDigestFromSessions({ sessions, since, until, label, maxChars, cloud })
+}
+
+/** 逐条上报本机读取进度，并在每条会话之间让出事件循环；整理结果与 buildDigest 相同。 */
+export async function buildDigestAsync({ since = 0, until = Date.now(), label = '选定范围', maxChars = 60000, cloud = false, onProgress = () => {}, signal = null } = {}) {
+  const skipped = {}
+  const sessions = []
+  const aborted = () => {
+    if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+  }
+  aborted()
+  onProgress({ phase: 'scanning', done: 0, total: 0 })
+  await new Promise(resolve => setImmediate(resolve))
+  aborted()
+  const logs = digestLogs(cloud)
+  const total = logs.length
+  onProgress({ phase: 'reading', done: 0, total })
+  for (let i = 0; i < logs.length; i++) {
+    const item = logs[i]
+    const s = readSession(item.file, item.id, skipped, { since, until, cloud })
+    if (includeDigestSession(s, cloud, until)) sessions.push(s)
+    onProgress({ phase: 'reading', done: i + 1, total })
+    await new Promise(resolve => setImmediate(resolve))
+    aborted()
+  }
+  onProgress({ phase: 'digesting', done: total, total })
+  await new Promise(resolve => setImmediate(resolve))
+  aborted()
+  return buildDigestFromSessions({ sessions, since, until, label, maxChars, cloud })
+}
+
+function buildDigestFromSessions({ sessions, since, until, label, maxChars, cloud }) {
 
   const hours_24 = new Array(24).fill(0)
   const monthly_intensity = new Array(12).fill(0)

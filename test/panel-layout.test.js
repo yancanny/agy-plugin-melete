@@ -28,6 +28,7 @@ function nodes(parent) {
 function render(count, modern = true) {
   const mirrors = Array.from({ length: count }, (_, index) => ({
     dimension: 'H' + (index % 5 + 1), title: 'Synthetic card', body: 'Synthetic **review** details.',
+    judgment: 'Synthetic basis.', counterHypothesis: 'Synthetic alternative.',
     evidence: [{ quote: 'Synthetic citation', where: 'abcdef12 #1' }],
   }))
   return nodes(ReviewCards({
@@ -49,7 +50,7 @@ test('legacy report can still render emphasis, evidence, and the report cover', 
   const elements = nodes(Mirror(card.props))
   assert.ok(legacy.some(node => node.props?.className === 'mel-card mel-cover mel-cover-v2'))
   assert.equal(elements.find(node => node.props?.className === 'mel-highlight').children[0], 'review')
-  assert.ok(elements.some(node => node.props?.['aria-haspopup'] === 'dialog'))
+  assert.ok(!elements.some(node => node.props?.['aria-haspopup'] === 'dialog'))
 })
 
 

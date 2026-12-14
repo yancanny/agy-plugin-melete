@@ -1,4 +1,15 @@
 # Histórico de alterações
+## [Unreleased]
+
+- Os cartões de revisão agora começam por um julgamento claro, não pelo resumo do evento; o evento concreto virou a primeira frase do texto. O cartão se abre no próprio lugar e mostra por que acontece, as evidências e os detalhes. Saem o painel lateral, a contagem de fontes, «Conferir» e o ornamento lateral em meia-lua.
+- A página inicial retira o título «Vozes» para os cartões começarem mais acima; «Ferramentas e ambiente» fica logo antes do escopo.
+- Os rótulos e critérios de direção foram reescritos em linguagem simples («O que sustenta o julgamento» / «Outra explicação»). As instruções pedem uma posição imparcial, mas uma conclusão explícita quando a evidência basta, e chamar a IA pelo termo habitual do idioma de saída, sem «isso» para se referir a ela.
+- A tela de espera agora distingue varredura, leitura e preparação do resumo local, atualizando a contagem a cada 0,4 s. Durante a geração, cada um dos quatro domínios e a síntese mostram se estão na fila, em escrita ou concluídos.
+- As revisões na nuvem do Antigravity agora limpam automaticamente as conversas temporárias criadas nesta execução após salvar, com exclusão por padrão; a configuração permite mudar para arquivar ou manter, e se o anfitrião pedir confirmação para excluir, elas são arquivadas automaticamente.
+- A seção Vozes da página inicial agora mistura cartões de IA e de amigos quase por igual. O subtítulo e o formulário de adicionar cartão foram removidos, e em telas largas os cartões ocupam toda a altura disponível.
+- As cápsulas de período e de modelo agora têm a mesma largura, as bússolas das oito civilizações ganharam mais detalhes, e no DSH voltou a ser possível mover a janela arrastando a área superior do título.
+- Mostra o progresso de leitura enquanto os registros locais são lidos. A contagem é feita no próprio computador e não adiciona chamadas ao modelo.
+
 ## 0.3.3 — 2026.12.12
 
 - A cápsula de modelo na tela inicial do Melete agora sincroniza automaticamente com o modelo em nuvem ativo do Antigravity ao trocar pelo Melete, trocar diretamente no Antigravity ou reabrir o painel, mantendo o modelo atual ao cancelar.

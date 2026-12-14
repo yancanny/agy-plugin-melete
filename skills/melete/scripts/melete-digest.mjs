@@ -8,6 +8,7 @@
 //   node melete/scripts/melete-digest.mjs --days 30 --source claude --stats
 //   node melete/scripts/melete-digest.mjs --since 2026-01-01 --until 2026-12-31 --domain A
 //   node melete/scripts/melete-digest.mjs --all --source dsh,codex --hide-projects --out digest.md
+//   node melete/scripts/melete-digest.mjs --source auto --progress
 
 import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
@@ -685,6 +686,7 @@ export function buildMultiHostDigest({
   label = '选定范围',
   maxChars = 90_000,
   hideProjects = false,
+  onProgress = () => {},
 } = {}) {
   if (!sources.length || sources.some(s => ![...SUPPORTED_SOURCES, 'auto', 'all'].includes(s))) throw new Error('请选用支持的历史来源')
   if (sources.length > 1 && sources.some(s => s === 'auto' || s === 'all')) throw new Error('auto 或 all 须单独使用')
@@ -698,17 +700,20 @@ export function buildMultiHostDigest({
     if (!host) throw new Error('请先用 --detect 查看来源，再用 --source 选择')
     chosen = [host]
   }
+  onProgress({ phase: 'scanning', label, sources: chosen })
 
   const skipped = {}
   const allInRange = []
   const allRoster = []
   const bySource = {}
 
-  for (const src of chosen) {
+  for (const [sourceIndex, src] of chosen.entries()) {
     if (!safeEntry(sourceRoot(src), 'dir')) {
       bySource[src] = { status: 'unavailable' }
+      onProgress({ phase: 'reading', label, source: src, done: sourceIndex + 1, total: chosen.length, unavailable: true })
       continue
     }
+    onProgress({ phase: 'reading', label, source: src, done: sourceIndex, total: chosen.length })
     const { all, inRange } = readAllForSource(src, since, until, skipped)
     allRoster.push(...all)
     allInRange.push(...inRange)
@@ -721,7 +726,9 @@ export function buildMultiHostDigest({
       toolCalls: srcCalc.shareStats.toolCalls,
       activeDays: srcCalc.shareStats.activeDays,
     }
+    onProgress({ phase: 'reading', label, source: src, done: sourceIndex + 1, total: chosen.length, sessions: inRange.length })
   }
+  onProgress({ phase: 'digesting', label })
 
   const calc = computeRhythmAndStats(allInRange, {
     since,
@@ -903,8 +910,15 @@ function main() {
   const hideProjects = args.includes('--hide-projects')
   const statsOnly = args.includes('--stats')
   const outPath = opt('--out')
+  const progress = args.includes('--progress') ? event => {
+    if (event.phase === 'scanning') console.error(`[Melete] ${event.label} · 清点来源：${event.sources.map(src => SOURCE_LABELS[src] || src).join('、')}`)
+    else if (event.phase === 'reading') {
+      const status = event.unavailable ? '不可用' : Number.isInteger(event.sessions) ? `范围内 ${event.sessions} 段` : '读取中'
+      console.error(`[Melete] ${event.label} · 读取 ${SOURCE_LABELS[event.source] || event.source} · ${event.done} / ${event.total} · ${status}`)
+    } else if (event.phase === 'digesting') console.error(`[Melete] ${event.label} · 正在整理本机摘要…`)
+  } : undefined
 
-  const res = buildMultiHostDigest({ sources: sourceArg, since, until, label, maxChars, hideProjects })
+  const res = buildMultiHostDigest({ sources: sourceArg, since, until, label, maxChars, hideProjects, onProgress: progress })
   const recentRes = recentRange && !domain && !args.includes('--no-recent')
     ? buildMultiHostDigest({
         sources: sourceArg,
@@ -913,6 +927,7 @@ function main() {
         label: recentRange.label,
         maxChars: Math.max(1_000, Math.min(18_000, Math.round(maxChars * 0.25))),
         hideProjects,
+        onProgress: progress,
       })
     : null
 

@@ -113,7 +113,7 @@ export function createNativeCloudModel({ reply = readReply, handshakeMs = 15_000
       for (let attempt = 0; attempt < 8; attempt++) {
         try {
           const output = await reply(conversationId, ticket)
-          active.resolve({ ...(typeof output === 'string' ? { text: output } : output), model: active.modelName || this.label })
+          active.resolve({ ...(typeof output === 'string' ? { text: output } : output), model: active.modelName || this.label, conversationId })
           return { ok: true }
         } catch {
           if (attempt < 7) await delay(150)

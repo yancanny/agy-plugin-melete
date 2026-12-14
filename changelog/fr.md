@@ -1,4 +1,15 @@
 # Notes de version
+## [Unreleased]
+
+- Les cartes de bilan commencent maintenant par un jugement clair, pas par le résumé de l’événement ; l’événement concret devient la première phrase du corps. La carte s’ouvre sur place pour montrer la raison, les preuves et le détail. Le tiroir latéral, le nombre de sources, « À vérifier » et l’ornement latéral en croissant disparaissent.
+- La page d’accueil retire le titre « Voix » pour que les citations commencent plus haut ; « Outils et environnement » passe juste avant la couverture.
+- Les libellés et les critères de direction sont réécrits en langage clair (« Ce qui fonde le jugement » / « Autre explication »). Les instructions demandent une position impartiale mais explicite dès que les preuves suffisent, et désignent l’IA par le terme habituel de la langue de rédaction, sans « ça / elle ».
+- L’écran d’attente distingue le repérage, la lecture et la préparation du résumé local, et actualise le compteur toutes les 0,4 s. Pendant la génération, chacun des quatre domaines et la synthèse indiquent s’ils sont en attente, en cours ou terminés.
+- Les bilans cloud d’Antigravity nettoient désormais automatiquement les conversations temporaires créées pour cette exécution après l’enregistrement, avec suppression par défaut ; le réglage permet de passer à l’archivage ou à la conservation, et une confirmation de suppression de l’hôte bascule automatiquement vers l’archivage.
+- La section Voix de l’accueil mélange désormais presque à égalité cartes d’IA et d’amis. Le sous-titre et le formulaire d’ajout ont disparu, et les cartes occupent toute la hauteur disponible sur grand écran.
+- Les capsules de période et de modèle ont maintenant la même largeur, les boussoles des huit civilisations sont plus ornées, et dans DSH le glissement de la zone de titre supérieure déplace de nouveau la fenêtre.
+- Affiche la progression de lecture pendant que les enregistrements locaux sont lus. Le comptage reste local et n’ajoute aucun appel au modèle.
+
 ## 0.3.3 — 2026.12.12
 
 - La capsule de modèle sur l’accueil de Melete se synchronise désormais automatiquement avec le modèle cloud actif d’Antigravity lors d’un changement depuis Melete, directement dans Antigravity ou à la réouverture du panneau, tout en conservant le modèle actuel en cas d’annulation.

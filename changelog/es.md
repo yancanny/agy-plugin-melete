@@ -1,4 +1,15 @@
 # Historial de cambios
+## [Unreleased]
+
+- Las tarjetas de repaso ahora empiezan con un juicio claro, no con el resumen del suceso; el suceso concreto pasa a la primera frase del cuerpo. La tarjeta se despliega en su sitio para mostrar por qué ocurrió, las pruebas y el detalle. Desaparecen el panel lateral, el recuento de fuentes, «Revisar» y el adorno lateral en medialuna.
+- La portada quita el título «Voces» para que las citas empiecen antes; «Herramientas y entorno» queda justo antes de la cobertura.
+- Las etiquetas y los criterios de dirección se reescribieron en lenguaje llano («Qué sostiene el juicio» / «Otra explicación»). Las instrucciones piden una posición imparcial pero una conclusión explícita cuando la evidencia alcance, y llamar a la IA como es habitual en el idioma de salida, sin usar «eso» para referirse a ella.
+- La pantalla de espera distingue entre revisar, leer y preparar el resumen local, y actualiza el recuento cada 0,4 s. Durante la generación, cada uno de los cuatro ámbitos y el resumen muestran si están en cola, escribiéndose o terminados.
+- Los repasos en la nube de Antigravity ahora limpian automáticamente las conversaciones temporales creadas en esta ejecución tras guardar, con eliminación por defecto; el ajuste permite cambiar a archivar o conservar, y si el anfitrión pide confirmar la eliminación, se archivan automáticamente.
+- La sección Voces de la página de inicio mezcla ya tarjetas de IA y de amigos casi por igual. Se quitó el subtítulo y el formulario para añadir tarjetas, y en pantallas anchas las tarjetas llenan toda la altura disponible.
+- Las cápsulas de tiempo y modelo tienen ahora el mismo ancho, las brújulas de las ocho civilizaciones son más detalladas y en DSH se puede volver a mover la ventana arrastrando la zona superior del título.
+- Muestra el progreso de lectura mientras se leen los registros locales. El recuento se calcula en el equipo y no añade llamadas al modelo.
+
 ## 0.3.3 — 2026.12.12
 
 - La cápsula de modelo en el inicio de Melete ahora se sincroniza automáticamente con el modelo en la nube activo de Antigravity al cambiar desde Melete, cambiar directamente en Antigravity o volver a abrir el panel, manteniendo el modelo actual al cancelar.

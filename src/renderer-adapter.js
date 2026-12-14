@@ -314,6 +314,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
     activeDomain: 'human',
     localModel: null,
     job: { state: 'idle' },
+    tempConversationPolicy: 'delete',
     startError: '',
     unlockedSelfIds: new Set(),
   }
@@ -332,6 +333,9 @@ export function installMeleteAdapter(win, doc, config = {}) {
   let sharedStarting = false
   let stateFetchSeq = 0
   let latestStateSeq = 0
+  let deleteTemporaryConversationsRequiresArchive = false
+  let temporaryCleanupQueue = Promise.resolve()
+  const temporaryCleanupKeys = new Set()
 
   function ensureStyles() {
     let styleEl = doc.getElementById(STYLE_ID)
@@ -1861,12 +1865,18 @@ export function installMeleteAdapter(win, doc, config = {}) {
           latestStateSeq = reqSeq
           state.localModel = result.localModel
           state.job = result.job
+          state.tempConversationPolicy = ['delete', 'archive', 'keep'].includes(result.settings?.tempConversationPolicy)
+            ? result.settings.tempConversationPolicy : 'delete'
+          maybeCleanupTemporaryConversations(result.job)
         }
         const effectiveLocalModel = reqSeq >= latestStateSeq ? result.localModel : state.localModel
         result.model = resolveCurrentModel(effectiveLocalModel)
         sharedView?.setModel?.(result.model)
       }
-      if (path === '/melete/job') state.job = result
+      if (path === '/melete/job') {
+        state.job = result
+        maybeCleanupTemporaryConversations(result)
+      }
       if (path === '/melete/cancel') state.job = { state: 'cancelled', error: '', detail: '', reviewId: '' }
       if (path === '/melete/delete-all') {
         try { win.localStorage.removeItem('agy_melete_custom_voices') } catch {}
@@ -1937,6 +1947,9 @@ export function installMeleteAdapter(win, doc, config = {}) {
       syncPanelLanguage()
       state.localModel = data.localModel
       state.job = data.job || { state: 'idle' }
+      state.tempConversationPolicy = ['delete', 'archive', 'keep'].includes(data.settings?.tempConversationPolicy)
+        ? data.settings.tempConversationPolicy : 'delete'
+      maybeCleanupTemporaryConversations(state.job)
       if (jobActive() && !starting) pollJob()
       state.reviews = Array.isArray(data?.reviews) ? data.reviews : []
       if (state.reviews.length === 0) {
@@ -1989,6 +2002,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
         state.job = await apiGet('/melete/job')
         if (disposed) return
         if (state.job.state === 'done') {
+          const completed = state.job
           if (followReview) {
             state.open = true
             ensureSidebarEntry()
@@ -1998,6 +2012,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
           state.activeId = state.job.reviewId
           state.activeDomain = 'human'
           await refresh()
+          maybeCleanupTemporaryConversations(completed)
         } else {
           renderPanel()
           if (jobActive()) pollJob()
@@ -2007,6 +2022,116 @@ export function installMeleteAdapter(win, doc, config = {}) {
         renderPanel()
       }
     }, 500)
+  }
+
+  function temporaryConversationRow(id) {
+    return [...doc.querySelectorAll('[data-testid="conversation-row-sidebar"]')]
+      .find(row => row.getAttribute('data-cascade-id') === id) || null
+  }
+
+  function waitForTemporaryCleanup(predicate, timeout = 800) {
+    return new Promise(resolve => {
+      const deadline = Date.now() + timeout
+      const check = () => {
+        let value = null
+        try { value = predicate() } catch {}
+        if (value || Date.now() >= deadline) resolve(value || null)
+        else win.setTimeout(check, 25)
+      }
+      check()
+    })
+  }
+
+  function closeTemporaryConversationDialog(confirm) {
+    const dialog = confirm.closest?.('[role="dialog"], [role="alertdialog"]') || null
+    if (!dialog) return
+    const buttons = [...dialog.querySelectorAll('button')].filter(button => button !== confirm)
+    const cancel = buttons.find(button => /^\s*(取消|cancel)\s*$/i.test(button.textContent || '')) || buttons[0]
+    try { cancel?.click() } catch {}
+  }
+
+  async function deleteTemporaryConversation(id) {
+    const row = temporaryConversationRow(id)
+    if (!row) return 'gone'
+    const kebab = row.querySelector('[data-testid="conversation-kebab"]')
+    if (!kebab) return 'no-menu'
+    kebab.click()
+    const menuItem = await waitForTemporaryCleanup(() => doc.querySelector('[data-testid="conversation-delete-menu-item"]'), 300)
+    if (!menuItem) return 'no-menu'
+    menuItem.click()
+    const confirm = await waitForTemporaryCleanup(() => doc.querySelector('[data-testid="confirm-delete-conversation"]'), 300)
+    if (confirm) {
+      deleteTemporaryConversationsRequiresArchive = true
+      closeTemporaryConversationDialog(confirm)
+      return 'confirm'
+    }
+    const gone = await waitForTemporaryCleanup(() => !temporaryConversationRow(id), 500)
+    return gone ? 'gone' : 'still-there'
+  }
+
+  async function archiveTemporaryConversation(id) {
+    const row = temporaryConversationRow(id)
+    if (!row) return false
+    const archive = row.querySelector('[data-testid="conversation-archive-button"]')
+    if (archive) {
+      archive.click()
+      return true
+    }
+    const kebab = row.querySelector('[data-testid="conversation-kebab"]')
+    if (!kebab) return false
+    kebab.click()
+    const menuItem = await waitForTemporaryCleanup(() => doc.querySelector('[data-testid="conversation-archive-menu-item"]'), 300)
+    if (!menuItem) return false
+    menuItem.click()
+    return true
+  }
+
+  async function cleanupTemporaryConversations({ ids, policy = 'delete' } = {}) {
+    if (!Array.isArray(ids) || policy === 'keep') return
+    for (const id of [...new Set(ids)]) {
+      if (typeof id !== 'string' || !id) continue
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let row = temporaryConversationRow(id)
+        if (!row) {
+          if (attempt === 0) {
+            await new Promise(resolve => win.setTimeout(resolve, 300))
+            continue
+          }
+          break
+        }
+        try {
+          if (policy === 'delete' && !deleteTemporaryConversationsRequiresArchive) {
+            const result = await deleteTemporaryConversation(id)
+            if (result === 'gone') break
+            if (temporaryConversationRow(id)) await archiveTemporaryConversation(id)
+          } else {
+            await archiveTemporaryConversation(id)
+          }
+        } catch {}
+        const gone = await waitForTemporaryCleanup(() => !temporaryConversationRow(id), 500)
+        if (gone) break
+        if (attempt === 0) await new Promise(resolve => win.setTimeout(resolve, 300))
+      }
+    }
+  }
+
+  function maybeCleanupTemporaryConversations(job) {
+    if (!job || job.state !== 'done' || !Array.isArray(job.conversationIds) || !job.conversationIds.length) return
+    const ids = [...new Set(job.conversationIds.filter(id => typeof id === 'string' && id))]
+    if (!ids.length) return
+    const key = String(job.reviewId || '') + '|' + ids.join(',')
+    if (temporaryCleanupKeys.has(key)) return
+    temporaryCleanupKeys.add(key)
+    temporaryCleanupQueue = temporaryCleanupQueue.then(async () => {
+      try {
+        const data = await apiGet('/melete/state')
+        const rawPolicy = data?.settings?.tempConversationPolicy
+        const policy = ['delete', 'archive', 'keep'].includes(rawPolicy) ? rawPolicy : 'delete'
+        state.tempConversationPolicy = policy
+        if (policy === 'keep') return
+        await cleanupTemporaryConversations({ ids, policy })
+      } catch {}
+    }).catch(() => {})
   }
 
   function hasNativeTicket(job, ticket, runId) {
@@ -2250,6 +2375,8 @@ export function installMeleteAdapter(win, doc, config = {}) {
     startReview,
     findMainContentSurface: () => findMainContentSurface(doc),
     getState: () => ({ ...state }),
+    cleanupTemporaryConversations,
+    maybeCleanupTemporaryConversations,
   }
 
   win.__meleteAgyAdapter = api

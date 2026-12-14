@@ -13,10 +13,12 @@ export const DEFAULT_SETTINGS = Object.freeze({
   occasionalSwitch: true,
   highlightsAndMaxims: true,
   defaultDays: null, // null = 推荐年度，0 = 全部
+  tempConversationPolicy: 'delete', // 云端复盘成功后：delete | archive | keep
 })
 
 const LANGS = new Set(['auto', 'zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'])
 const STYLES = new Set(['auto', 'greek', 'chinese', 'babylonian', 'indian', 'egyptian', 'roman', 'maya', 'inca'])
+const TEMP_CONVERSATION_POLICIES = new Set(['delete', 'archive', 'keep'])
 
 /** 允许的数字、字母、点、下划线与连字符，禁止路径穿越。 */
 export const SAFE_ID = /^[0-9A-Za-z][0-9A-Za-z._-]{2,79}$/
@@ -150,6 +152,10 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       if (typeof patch.checkUpdatesOnOpen === 'boolean') next.checkUpdatesOnOpen = patch.checkUpdatesOnOpen
       if (patch.defaultDays === null) next.defaultDays = null
       else if ([7, 30, 90, 365, 0].includes(patch.defaultDays)) next.defaultDays = patch.defaultDays
+      if (patch.tempConversationPolicy !== undefined) {
+        if (!TEMP_CONVERSATION_POLICIES.has(patch.tempConversationPolicy)) throw new Error('bad-temp-conversation-policy')
+        next.tempConversationPolicy = patch.tempConversationPolicy
+      }
     }
     const existingRoot = await assertSafeDirectory(ROOT)
     if (!existingRoot) await mkdir(ROOT, { recursive: true })

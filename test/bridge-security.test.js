@@ -100,7 +100,22 @@ test('bridge enforces token, host, origin, scoped review and settings requests, 
     assert.equal(postSettings.status, 200)
     assert.deepEqual(await postSettings.json(), {
       format: 2, language: 'ja', style: 'maya', defaultDays: 7, occasionalSwitch: true, highlightsAndMaxims: true,
+      tempConversationPolicy: 'delete',
     })
+    const badPolicy = await fetch(`${bridge.url}/melete/settings`, {
+      method: 'POST',
+      headers: { Origin: appOrigin, 'X-Melete-Token': bridge.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tempConversationPolicy: 'wipe' }),
+    })
+    assert.equal(badPolicy.status, 400)
+    assert.equal((await badPolicy.json()).error, 'bad-temp-conversation-policy')
+    const archivePolicy = await fetch(`${bridge.url}/melete/settings`, {
+      method: 'POST',
+      headers: { Origin: appOrigin, 'X-Melete-Token': bridge.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tempConversationPolicy: 'archive' }),
+    })
+    assert.equal(archivePolicy.status, 200)
+    assert.equal((await archivePolicy.json()).tempConversationPolicy, 'archive')
 
     const postDelete = await fetch(`${bridge.url}/melete/delete-review`, {
       method: 'POST',

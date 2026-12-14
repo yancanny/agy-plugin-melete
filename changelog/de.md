@@ -1,4 +1,15 @@
 # Änderungsprotokoll
+## [Unreleased]
+
+- Die Review-Karten beginnen jetzt mit einem klaren Urteil statt mit einer Ereigniszusammenfassung; der konkrete Vorfall wird der erste Satz des Textes. Eine Karte öffnet sich an Ort und Stelle und zeigt Grund, Belege und Details. Seiten-Schublade, Quellenzahl, „Prüfen“ und die sichelförmige Seitenzier sind entfernt.
+- Die Startseite lässt die Überschrift „Stimmen“ weg, sodass die Karten oben beginnen; „Werkzeuge und Umgebung“ steht jetzt direkt vor dem Umfang.
+- Die Bezeichnungen und Richtungskriterien sind in klarer Sprache geschrieben („Was das Urteil stützt“ / „Andere Erklärung“). Die Vorgaben verlangen eine unparteiische Haltung, aber ein klares Urteil, wenn die Belege reichen; KI wird mit dem üblichen Wort der Ausgabesprache benannt, nicht mit „es“.
+- Die Warteseite unterscheidet jetzt zwischen Erfassen, Lesen und Vorbereiten der lokalen Zusammenfassung und aktualisiert den Lesestand alle 0,4 Sekunden. Während der Generierung zeigen die vier Bereiche und der Gesamtüberblick jeweils an, ob sie warten, gerade geschrieben werden oder fertig sind.
+- Antigravity-Cloud-Berichte räumen jetzt nach dem Speichern die in diesem Lauf erstellten temporären Unterhaltungen automatisch auf; Standard ist Löschen. In den Einstellungen kann man auf Archivieren oder Behalten umstellen; verlangt der Host eine Löschbestätigung, wird automatisch archiviert.
+- Im Stimmen-Bereich der Startseite sind KI- und Freundeskarten jetzt etwa gleich stark vertreten. Untertitel und Hinzufügen-Formular sind entfernt; auf breiten Bildschirmen füllen die Karten die verfügbare Höhe.
+- Zeit- und Modellkapseln sind jetzt gleich breit, die Kompasse der acht Zivilisationen sind feiner gestaltet, und in DSH lässt sich das Fenster wieder über den oberen Titelbereich ziehen.
+- Zeigt beim Lesen lokaler Aufzeichnungen den aktuellen Lesefortschritt. Die Zählung läuft lokal und verursacht keine zusätzlichen Modellaufrufe.
+
 ## 0.3.3 — 2026.12.12
 
 - Die Modellkapsel auf der Melete-Startseite synchronisiert sich nun automatisch mit dem aktiven Cloud-Modell von Antigravity beim Wechsel in Melete, beim direkten Wechsel in Antigravity oder beim erneuten Öffnen des Panels und behält beim Abbrechen das aktuelle Modell bei.

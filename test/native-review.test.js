@@ -23,7 +23,7 @@ test('native model binds the prompt and result to one dedicated conversation', a
   assert.deepEqual(await model.onHook({ event: 'pre', ticket, conversationId: other }), { ok: false })
   assert.deepEqual(await model.onHook({ event: 'stop', ticket, conversationId: other }), { ok: false })
   assert.deepEqual(await model.onHook({ event: 'stop', ticket, conversationId, terminationReason: 'NO_TOOL_CALL' }), { ok: true })
-  assert.deepEqual(await result, { text: reply, model: 'native-selected' })
+  assert.deepEqual(await result, { text: reply, model: 'native-selected', conversationId })
 })
 
 test('a review without a native hook fails before any prompt can be taken', async () => {
@@ -56,7 +56,7 @@ test('the native transcript supplies measured final-call tokens for an AI-only r
     const result = model.complete({ system: '', user: 'Synthetic' }, ticket)
     await model.onHook({ event: 'pre', ticket, conversationId, modelName: 'native-selected' })
     await model.onHook({ event: 'stop', ticket, conversationId, terminationReason: 'NO_TOOL_CALL' })
-    assert.deepEqual(await result, { text, model: 'native-selected', usage: { input: 1024, output: 64, cached: 32 } })
+    assert.deepEqual(await result, { text, model: 'native-selected', conversationId, usage: { input: 1024, output: 64, cached: 32 } })
   } finally {
     if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
     else process.env.ANTIGRAVITY_HOME = previous
@@ -129,4 +129,5 @@ test('the native job exposes one usable ticket at a time for four domains and th
   assert.deepEqual(saved.meta.nativeUsage, { input: 100, output: 50, cached: 0, calls: 5, totalCalls: 5 })
   assert.equal(saved.meta.generation.highlightsAndMaxims, false)
   assert.equal(task.job().ticket, undefined)
+  assert.deepEqual(task.job().conversationIds, [0, 1, 2, 3, 4].map(index => '12345678-1234-1234-1234-123456789ab' + index))
 })

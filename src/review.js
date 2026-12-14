@@ -264,8 +264,8 @@ function mirrorMd(m) {
   if (m.seen) lines.push(`- 简单说：${m.seen}`)
   if (m.mechanism) lines.push('', m.mechanism, '')
   for (const term of m.glossary || []) lines.push(`- ${term.term}：${term.definition}`)
-  if (m.judgment) lines.push(`- 主判断 / Main reading: ${m.judgment}`)
-  if (m.counterHypothesis) lines.push(`- 反方假设 / Alternative: ${m.counterHypothesis}`)
+  if (m.judgment) lines.push(`- 判断依据 / Basis for the judgment: ${m.judgment}`)
+  if (m.counterHypothesis) lines.push(`- 另一种解释 / Another explanation: ${m.counterHypothesis}`)
   for (const e of m.evidence || []) {
     const identity = [e.identity?.host, e.identity?.agent, e.identity?.model].filter(Boolean).join(' · ')
     lines.push(`- 出处：「${e.quote}」 · ${e.where}${identity ? ' · ' + identity : ''}`)

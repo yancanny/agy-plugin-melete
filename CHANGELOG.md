@@ -1,4 +1,15 @@
 # Changelog
+## [Unreleased]
+
+- Review cards now open with a clear judgment instead of repeating the event; the concrete event becomes the first sentence of the body. A card expands in place to show why it happens, the evidence, and the full detail; the side drawer, footer citations/marks, and the crescent side accent are gone.
+- The home page drops the Voices heading so the quotes start higher and fill the space; the Tools & environment appendix now sits just above the coverage details.
+- Judgment labels and direction criteria now read in plain language ("What supports the judgment" / "Another explanation"); prompts ask for a neutral stance but an explicit conclusion when the evidence warrants it, and name AI the way the output language normally does.
+- The waiting page now distinguishes scanning, reading, and preparing the local digest, refreshes reading counts every 0.4 seconds, and shows each domain and the summary as queued, writing, or done.
+- Antigravity cloud reviews now automatically clean up the temporary conversations created for the current run after saving, defaulting to delete; the setting can switch to archive or keep, and a host delete confirmation automatically falls back to archiving.
+- The homepage voices board now shows AI and friend cards in a near-even mix. The extra subtitle and add-card form are gone, and the cards fill the available height on wide screens.
+- Time and model capsules now line up at the same width, all eight civilization compasses are more ornate, and dragging the top title area moves the DSH window again.
+- Show live reading progress while local records are read. The count comes from local code and adds no model calls.
+
 ## 0.3.3 — 2026.12.12
 
 - Keep the Melete home model capsule automatically synced with Antigravity’s active cloud model when switching from Melete, switching directly in Antigravity, or reopening the panel, while preserving the current model on cancel.
