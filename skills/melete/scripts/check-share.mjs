@@ -14,7 +14,7 @@ export { isStaticHtml } from './static-html.mjs';
 const LIMITS = { year: { numbers: 3, mirrors: 3 }, short: { numbers: 2, mirrors: 2 } };
 const TEXT_LIMITS = { title: 24, ai: 60, question: 40, experiment: 60 };
 
-// 1. 域四「自我观察」及身心诊断猜测：永远不进分享
+// 1. 域四「自我观察」及身心诊断猜测：默认不进分享；显式 --include-self 可包含
 const SELF = /本心|写给你自己的信|写给自己的信|自我观察|健康与心理提示|心声|心绪|信封/;
 const HEALTH = /诊断|疑似|病名|医生|抑郁|焦虑症|双相|多动症|ADHD|失眠症|强迫症/i;
 

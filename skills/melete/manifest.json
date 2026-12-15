@@ -1,10 +1,10 @@
 {
   "name": "melete",
-  "skill_version": "0.5.8",
+  "skill_version": "0.5.9",
   "lens_version": "0.5.3",
-  "commit": "bcec3a95a6858991b6c70f5794432e5c6c76ab46",
+  "commit": "bc31f746154f700c25208bd7af0fe1ff20dd95eb",
   "commit_scope": "upstream_base",
-  "released_at": null,
+  "released_at": "2026-12-16",
   "channel": "github",
   "upstream": {
     "repository": "https://github.com/yancanny/melete-skill",
@@ -33,5 +33,6 @@
         "运行本机无头浏览器"
       ]
     }
-  }
+  },
+  "release": "Melete 2026.12.16 · 明辨 Plus"
 }

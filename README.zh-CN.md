@@ -1,5 +1,7 @@
 # Melete for Antigravity
 
+**Melete 2026.12.16 · 明辨 Plus**
+
 简体中文 · [English](README.md) · [Español](README.es.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
 回看你和 AI 怎么一起做事。 安装后在 Google Antigravity 对话中输入 `/melete`。
@@ -62,7 +64,7 @@
 - 因此本仓库现阶段继续与 `agy-powertools` 保持同一路线，提供**薄、可逆、仅附加（attach-only）的本地伴随适配层**，无需修改 `Antigravity.app` 或 `Antigravity-Hans` 本体，等后续官方 MCP App 开放从 `global` 视图创建/触发无项目复盘会话后即可无缝迁移：
   - **固定入口**：复盘按钮在原生侧栏导航区挂载一次，和 Powertools 等扩展并列。
   - **应用内复盘面板**：复用 DSH 的主页、众声、进度、复盘记录、你的新世界、主题与多语言设置。Antigravity 负责启动、记录来源、报告读取和本机保存。
-  - **出处与导出**：可以展开已保存报告的出处，读取该引用附近、所选日期内的脱敏片段。在统一的「分享与导出」面板里可预览并保存多页 PNG 或生成详细版交互 HTML，自我观察默认勾选包含（信封默认合上，可随时取消勾选）。导出在本机完成。
+  - **出处与导出**：可以展开已保存报告的出处，读取该引用附近、所选日期内的脱敏片段。在统一的「分享与导出」面板里可预览并保存一张长图或生成详细版交互 HTML，自我观察默认勾选包含（信封默认合上，可随时取消勾选）。导出在本机完成。
   - **开始复盘**：默认按年度，1–2 月选上一年并附当年独立近况，3 月起选当年。按面板里的范围和可选意图运行，完成后自动打开本机报告，同时保存 JSON 和 Markdown。
   - **语言**：侧栏按钮跟随 Antigravity。面板的「设置 → 语言」默认跟随 Antigravity，可独立切换 9 种界面语言。
 

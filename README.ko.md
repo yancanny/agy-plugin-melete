@@ -1,5 +1,7 @@
 # Melete for Antigravity
 
+**Melete 2026.12.16 · 明辨 Plus**
+
 [简体中文](README.zh-CN.md) · [English](README.md) · [Español](README.es.md) · [日本語](README.ja.md) · 한국어 · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
 AI와 어떻게 협업하고 있는지 되돌아봅니다. 설치 후 Google Antigravity에서 `/melete`를 입력하세요.

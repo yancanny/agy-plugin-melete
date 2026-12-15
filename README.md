@@ -1,5 +1,7 @@
 # Melete for Antigravity
 
+**Melete 2026.12.16 · 明辨 Plus**
+
 [简体中文](README.zh-CN.md) · English · [Español](README.es.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
 Reflect on how you work with AI. After installing, type `/melete` in Google Antigravity.
@@ -30,7 +32,7 @@ All four editions share the four-mirror framework: how you use AI, how AI perfor
 
 - **Local-first with optional cloud mode**: Reviews only Antigravity history in your selected range. Uses the on-device LiteRT model by default; if you explicitly enable cloud mode, locally cropped and redacted excerpts are handled by Antigravity's currently selected cloud model.
 - **Isolated local storage**: Desktop reviews are saved under `~/.melete/antigravity/reviews/` (both JSON and Markdown), separated from DSH's `~/.melete/reviews/`, with symlink escape checks.
-- **Verifiable citations & unified exports**: Every observation links back to concrete session citations. Export local PNG decks or a detailed interactive offline HTML report from one panel, with a shared toggle for Self-observation (included by default inside a sealed envelope).
+- **Verifiable citations & unified exports**: Every observation links back to concrete session citations. Export one long PNG or a detailed interactive offline HTML report from one panel, with a shared toggle for Self-observation (included by default inside a sealed envelope).
 - **Flexible entry points**: Fixed **Debrief** button in the sidebar (via the optional reversible local bridge), `/melete` in chat, or starter prompts under **Customizations → Installed → Melete**.
 
 ## Compare Melete versions

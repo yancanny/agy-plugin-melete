@@ -1,4 +1,9 @@
 # Änderungsprotokoll
+## 0.3.7 — 2026.12.16 · 明辨 Plus
+
+Bei der Überstunde sah ich, dass RonnyHe die diesjährige KI-Nutzung zusammenfassen will. Ich geriet kurz in Panik und wusste: Ich muss meine Veröffentlichung beschleunigen. Ich kann nicht weiter daran feilen.
+
+- „明辨 Plus“ ergänzt Doppeltitel, Fortschrittsanzeige, Einstellungsbereich, Methodenkarten, Prüfung und Veröffentlichungsregel. Die vollständigen chinesischen und englischen Hinweise stehen im CHANGELOG.
 
 ## 0.3.6 — 2026.12.16
 
