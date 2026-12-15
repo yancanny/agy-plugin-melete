@@ -14,6 +14,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   highlightsAndMaxims: true,
   defaultDays: null, // null = 推荐年度，0 = 全部
   tempConversationPolicy: 'delete', // 云端复盘成功后：delete | archive | keep
+  shareIncludeSelf: true,
+  shareHideProjects: false,
+  shareShowMoments: true,
+  shareShowVerifiedSources: true,
+  savedMethods: [],
 })
 
 const LANGS = new Set(['auto', 'zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'])
@@ -155,6 +160,13 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       if (patch.tempConversationPolicy !== undefined) {
         if (!TEMP_CONVERSATION_POLICIES.has(patch.tempConversationPolicy)) throw new Error('bad-temp-conversation-policy')
         next.tempConversationPolicy = patch.tempConversationPolicy
+      }
+      if (typeof patch.shareIncludeSelf === 'boolean') next.shareIncludeSelf = patch.shareIncludeSelf
+      if (typeof patch.shareHideProjects === 'boolean') next.shareHideProjects = patch.shareHideProjects
+      if (typeof patch.shareShowMoments === 'boolean') next.shareShowMoments = patch.shareShowMoments
+      if (typeof patch.shareShowVerifiedSources === 'boolean') next.shareShowVerifiedSources = patch.shareShowVerifiedSources
+      if (Array.isArray(patch.savedMethods)) {
+        next.savedMethods = [...new Set(patch.savedMethods.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,80}$/i.test(id)))].slice(0, 300)
       }
     }
     const existingRoot = await assertSafeDirectory(ROOT)

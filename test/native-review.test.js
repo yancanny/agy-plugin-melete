@@ -119,7 +119,7 @@ test('the native job exposes one usable ticket at a time for four domains and th
       assert.ok(!pre.prompt.user.includes(quote(1)))
       assert.ok(!pre.prompt.system.includes('maximId'))
     }
-    const firstCard = { dimension: 'H1', title: 'A check', body: 'The checks saved time.', judgment: 'The two requests list checks.',
+    const firstCard = { dimension: 'H1', eventTitle: 'Two checks saved time', title: 'Verification-minded collaborator', body: 'The checks saved time.', judgment: 'The two requests list checks.',
       counterHypothesis: 'It may have followed a familiar process.', evidence: [1, 2].map(i => ({ where: where(i), quote: quote(i) })) }
     replies.set(id, { text: JSON.stringify(index === 4 ? { title: 'Synthetic', summary: 'A summary.', question: 'What changed?' } :
       { cards: index === 0 ? [firstCard] : [] }), usage: { input: 20, output: 10 } })

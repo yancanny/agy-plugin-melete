@@ -25,6 +25,20 @@ function nodes(parent) {
   return [parent, ...(parent.children || []).flatMap(nodes)]
 }
 
+test('dual titles reach the card and concise share body keeps the event sentence first', () => {
+  const eventTitle = '把编码交给 AI，把选题留给自己'
+  const title = '高审慎、高自主的掌舵型协作者'
+  const body = eventTitle + '\n\n你保留方向，只把可验证的执行交出去。'
+  const m = { dimension: 'H1.1', eventTitle, title, body, evidence: [{ quote: '原话', where: 'a #1' }] }
+  const rendered = nodes(Mirror({ m, t: k => k, lang: 'zh', style: 'greek', modern: true, onEvidence() {} }))
+  assert.ok(rendered.some(n => n.type === 'h2' && JSON.stringify(n.children).includes(title)))
+  assert.equal(rendered.filter(n => n.props?.className === 'mel-body').length, 2)
+  const share = buildShareData({ meta: { generation: { stages: 2 } }, mirrors: [m] }, 'zh', {}, { concise: true })
+  assert.equal(share.hCards[0].eventTitle, eventTitle)
+  assert.equal(share.hCards[0].title, title)
+  assert.ok(share.hCards[0].body.startsWith(eventTitle + '\n\n'))
+})
+
 function render(count, modern = true) {
   const mirrors = Array.from({ length: count }, (_, index) => ({
     dimension: 'H' + (index % 5 + 1), title: 'Synthetic card', body: 'Synthetic **review** details.',
@@ -84,8 +98,8 @@ test('Antigravity can mount the current DSH client through its shared UI adapter
   assert.equal(typeof new Script(source).runInNewContext(), 'function')
 })
 
-test('released citation links, pager styles, and context clicks stay intact', () => {
+test('released citation links and context clicks stay intact, and no cross-card pager remains', () => {
   assert.match(source, /\.mel-cite-link \{/)
-  assert.match(source, /^\.mel-evidence-pager \{/m)
+  assert.doesNotMatch(source, /mel-evidence-pager|aria-keyshortcuts': 'Arrow(?:Left|Right)/)
   assert.match(source, /onClick: ev => \{ ev\.stopPropagation\(\); setActiveWhere\(activeWhere === e\.where/)
 })

@@ -1,4 +1,8 @@
 # Historial de cambios
+
+## 0.3.6 — 2026.12.16
+
+- Las nuevas tarjetas de análisis guardan por separado el título del suceso (`eventTitle`) y un título de tipo basado en un juicio (`title`); el cuerpo se compone con el título del suceso como primer párrafo. Los análisis existentes no cambian.
 ## 0.3.5 — 2026.12.15
 
 - Corrige el botón «Ver el diálogo original y el contexto» de las pruebas de la tarjeta para que abra el pasaje correspondiente, y restaura los estilos de enlaces de cita y paginador que faltaban en las compilaciones públicas.

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadLens, toMarkdown } from '../src/review.js'
 import { domainPrompt, runReviewStages } from '../src/review-stages.js'
+import { composeCardBody, titleIssue } from '../src/card-contract.js'
 
 const where1 = '2026-02-09 · 会话 1234abcd #1'
 const where2 = '2026-02-09 · 会话 1234abcd #2'
@@ -9,7 +10,7 @@ const raw1 = 'Synthetic original prompt for the first request'
 const raw2 = 'Synthetic original prompt for the second request'
 const digest = { text: `- [用户 #1] 「${raw1}」 · ${where1}\n- [用户 #2] 「${raw2}」 · ${where2}` }
 const makeCard = dimension => ({
-  dimension, title: 'Synthetic observation', body: 'Clear checks reduced rework. ' + raw1, mechanism: 'Task framing helped.',
+  dimension, eventTitle: 'Synthetic event', title: 'High-agency systems observer', body: 'Clear checks reduced rework.\n\n' + raw1, mechanism: 'Task framing helped.',
   glossary: [{ term: 'Task framing', definition: 'State the goal clearly.' }, { term: 'Unused', definition: 'Skip' }],
   judgment: 'The request gave the model a clear goal.', counterHypothesis: 'It may have inferred the goal.',
   evidence: [{ quote: raw1, where: where1 }, { quote: raw2, where: where2 }, { quote: raw2, where: where1 }],
@@ -52,6 +53,8 @@ for (const enabled of [false, true]) {
       assert.ok(runningAt >= 0 && doneAt > runningAt)
     }
     assert.equal(body.mirrors.length, 9)
+    assert.equal(body.mirrors[0].eventTitle, 'Synthetic event')
+    assert.equal(body.mirrors[0].body, 'Synthetic event\n\nClear checks reduced rework.\n\n' + raw1)
     assert.equal(body.mirrors[0].highlight, enabled ? 'Clear checks reduced rework.' : undefined)
     assert.equal(body.mirrors[0].maxim?.text, enabled ? quote.text : undefined)
     assert.equal(body.ai_side.mirrors[0].highlight, undefined)
@@ -65,6 +68,40 @@ for (const enabled of [false, true]) {
   })
 }
 
+test('invalid JSON retries only the affected stage and counts both model calls', async () => {
+  const calls = []
+  let firstRequest
+  const result = await runReviewStages({
+    lens: loadLens().text, digest, lang: 'en', enabled: false, parse: JSON.parse, parallel: true,
+    complete: async (prompt, stage) => {
+      calls.push(stage)
+      if (stage === 'A') {
+        if (!firstRequest) {
+          firstRequest = prompt
+          return '{broken json'
+        }
+        assert.equal(prompt.user, firstRequest.user)
+        assert.match(prompt.system, /完整、语法有效的 JSON 对象/)
+        assert.match(prompt.system, /最多写六张/)
+        return JSON.stringify({ cards: [makeCard('A1.1')] })
+      }
+      if (stage === 'summary') return '{"summary":"Summary","question":""}'
+      return '{"cards":[]}'
+    },
+  })
+  assert.deepEqual(calls, ['H', 'A', 'S', 'I', 'A', 'summary'])
+  assert.equal(result.completions.length, 6)
+  assert.equal(result.body.ai_side.mirrors.length, 1)
+})
+
+test('persistent invalid JSON still fails after two calls to the affected stage', async () => {
+  let calls = 0
+  await assert.rejects(runReviewStages({
+    lens: loadLens().text, digest, lang: 'zh', enabled: false, parse: JSON.parse,
+    complete: async () => { calls++; return '{broken json' },
+  }), { stage: 'H', diagCode: 'invalid-json' })
+  assert.equal(calls, 2)
+})
 
 test('ordinary paired replies can support an AI finding but cannot support a self observation', async () => {
   const first = 'The assistant checked the synthetic date.'
@@ -139,7 +176,7 @@ test('short evidence references [E01] + anchor hint restore full citations, reje
         return JSON.stringify({
           cards: [
             {
-              dimension: 'A1.1', title: 'Valid short refs', body: 'Valid body.', mechanism: 'Mech.',
+              dimension: 'A1.1', eventTitle: 'Event one', title: 'High-agency systems observer', body: 'Valid body.', mechanism: 'Mech.',
               judgment: 'J', counterHypothesis: 'C',
               evidence: [
                 { id: 'E02', hint: 'verifi' },
@@ -147,7 +184,7 @@ test('short evidence references [E01] + anchor hint restore full citations, reje
               ],
             },
             {
-              dimension: 'A1.2', title: 'Cross-referenced hint must fail', body: 'Bad body.', mechanism: 'Mech.',
+              dimension: 'A1.2', eventTitle: 'Event two', title: 'High-agency systems observer', body: 'Bad body.', mechanism: 'Mech.',
               judgment: 'J', counterHypothesis: 'C',
               evidence: [
                 { id: 'E02', hint: 'paused' }, // E02 paired with E03's hint -> must be rejected!
@@ -194,4 +231,108 @@ test('public domains H/A/S share byte-identical prompt prefixes for Prefix Cache
   assert.doesNotMatch(pI.user, /Ship cleanly|Unstructured assistant continuation/)
   assert.match(pI.user, /Synthetic original prompt for the first request/)
   assert.match(pI.user, /Synthetic original prompt for the second request/)
+})
+
+test('summary uses only short attested scenes from public cards, with private records sealed',async()=>{
+  const {body}=await runReviewStages({lens:loadLens().text,digest,lang:'zh',enabled:true,parse:JSON.parse,
+    complete:async(prompt,stage)=>{
+      if(stage==='summary'){
+        const cards=JSON.parse(prompt.user).cards
+        assert.equal(cards.length,2)
+        assert.equal(cards[0].excerpt,'first request')
+        assert.equal(cards[0].moment,'检查了四份答辩稿')
+        assert.ok(!cards[1].excerpt)
+        assert.doesNotMatch(prompt.user,/made-up|PRIVATE|1234abcd|Synthetic original/)
+        return JSON.stringify({summary:'翻到「first request」时，你回去检查了四份稿。',question:'',shareCoverNote:'first request'})
+      }
+      assert.match(prompt.system,/反差、变化、坚持、交锋、代价、意外、回响、留念/)
+      return JSON.stringify({cards:stage==='S'?[]:[{...makeCard(stage+'1.1'),body:stage==='H'?'你说「first request」':'你说「made-up」',shareMoment:stage==='I'?'PRIVATE':'检查了四份答辩稿'}]})
+    }})
+  assert.match(body.prelude,/first request/)
+  assert.equal(body.shareCoverNote,'')
+})
+
+test('two matching pieces of evidence never create a unique short quotation in the summary',async()=>{
+ await runReviewStages({lens:loadLens().text,digest,lang:'en',enabled:true,parse:JSON.parse,
+  complete:async(prompt,stage)=>{
+   if(stage==='summary'){
+    const [card]=JSON.parse(prompt.user).cards
+    assert.equal(card.excerpt,undefined)
+    assert.doesNotMatch(prompt.user,/original prompt/)
+    return JSON.stringify({summary:'Two entries.',question:''})
+   }
+   return JSON.stringify({cards:stage==='A'?[{...makeCard('A1.1'),body:'The two lines say “original prompt”.'}]:[]})
+  }})
+})
+
+test('new cards keep eventTitle, judgment title and use an unchanged type first paragraph in body', () => {
+  const lens = loadLens().text
+  const prompt = domainPrompt({ domain: 'H', lens, digest, intention: '', lang: 'zh' })
+  assert.match(prompt.user, /"eventTitle"/)
+  assert.match(prompt.user, /两端：你带着方向来/)
+  assert.match(prompt.system, /名词性类型判断/)
+  assert.doesNotMatch(prompt.system, /不做人格诊断|不把单次|不贴标签/)
+})
+
+test('title contract rejects event, question, advice and old second-person sentence shapes', () => {
+  const event = '把编码、翻译、制图这类可验证的活大批量交出去，但选题和风格留给自己'
+  assert.equal(titleIssue(event, '高自主、高审慎、高版本治理意识的控制型 AI 协作者'), '')
+  assert.equal(titleIssue(event, event), 'title-equals-event')
+  assert.equal(titleIssue(event, '你更倾向先厘清结构再动手，介入点选在动词上'), 'title-behavior-sentence')
+  assert.equal(titleIssue(event, '你经常会把事情做完吗？'), 'title-question')
+  assert.equal(titleIssue(event, '建议下次先写清验收标准'), 'title-advice')
+  assert.equal(composeCardBody('  Event line  ', '\nAnalysis\n'), 'Event line\n\nAnalysis')
+})
+
+test('a bad title pair is repaired once for only that card and never silently reused', async () => {
+  const calls = []
+  let repairRows
+  const result = await runReviewStages({
+    lens: loadLens().text, digest, lang: 'en', enabled: false, parse: JSON.parse,
+    complete: async (prompt, stage) => {
+      calls.push(stage)
+      if (stage === 'H') {
+        const card = makeCard('H1.1')
+        card.eventTitle = 'The same event line'
+        card.title = 'The same event line'
+        card.body = 'Analysis text.'
+        return JSON.stringify({ cards: [card] })
+      }
+      if (stage === 'title-repair') {
+        const payload = JSON.parse(prompt.user)
+        repairRows = payload.cards
+        assert.equal(payload.cards.length, 1)
+        assert.match(payload.cards[0].issue, /相同|title/)
+        assert.equal(payload.cards[0].analysis, 'Analysis text.')
+        return JSON.stringify({ cards: [{ index: 0, eventTitle: 'The same event line', title: 'High-agency systems observer' }] })
+      }
+      if (stage === 'summary') return JSON.stringify({ summary: 'Summary.', question: '' })
+      return '{"cards":[]}'
+    },
+  })
+  assert.deepEqual(calls, ['H', 'title-repair', 'A', 'S', 'I', 'summary'])
+  assert.equal(repairRows?.length, 1)
+  assert.equal(calls.filter(stage => stage === 'H').length, 1)
+  assert.equal(calls.filter(stage => stage === 'title-repair').length, 1)
+  const card = result.body.mirrors[0]
+  assert.equal(card.eventTitle, 'The same event line')
+  assert.equal(card.title, 'High-agency systems observer')
+  assert.equal(card.body, 'The same event line\n\nAnalysis text.')
+})
+
+test('one verified quotation is enough for an event-level card', async () => {
+  const result = await runReviewStages({
+    lens: loadLens().text, digest, lang: 'zh', enabled: false, parse: JSON.parse,
+    complete: async (prompt, stage) => {
+      if (stage === 'H') {
+        const card = makeCard('H1.1')
+        card.evidence = [{ quote: raw1, where: where1 }]
+        return JSON.stringify({ cards: [card] })
+      }
+      if (stage === 'summary') return JSON.stringify({ summary: '摘要', question: '' })
+      return '{"cards":[]}'
+    },
+  })
+  assert.equal(result.body.mirrors.length, 1)
+  assert.equal(result.body.mirrors[0].evidence.length, 1)
 })

@@ -379,7 +379,8 @@ test('synthetic cloud review records the actual switched model confirmed by nati
     assert.equal(pre.ok, true)
     const firstCard = {
       dimension: 'H1',
-      title: 'A check',
+      eventTitle: 'Two checks saved time',
+      title: 'Verification-minded collaborator',
       body: 'The checks saved time.',
       judgment: 'The two requests list checks.',
       counterHypothesis: 'It may have followed a familiar process.',

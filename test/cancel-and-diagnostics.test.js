@@ -36,7 +36,8 @@ const SYNTHETIC_DIGEST = () => ({
 const VALID_DOMAIN_JSON = JSON.stringify({
   cards: [{
     dimension: 'H1.1',
-    title: '目标明确',
+    eventTitle: '先对齐验收标准再执行',
+    title: '高审慎的目标校准者',
     body: '先对齐验收标准再执行。',
     mechanism: '前置验收约束',
     judgment: '清晰稳健',

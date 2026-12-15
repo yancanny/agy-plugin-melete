@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkShare, readShareFile } from './check-share.mjs';
 import { CIV_STYLES, formatSkillDim, pickCivilizationStyle, shareLocale } from './render-share.mjs';
+import { assertValidReview } from './review-contract.mjs';
 import { isSelfObservation, renderMeleteReviewHtml } from './review-html-renderer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -37,6 +38,7 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
   const cleanCard = c => ({
     dimension: redact(c.dimension || ''),
     title: redact(c.title || ''),
+    eventTitle: redact(c.eventTitle || ''),
     body: redact(c.body || c.line || c.seen || c.shareLine || ''),
     ask: redact(c.ask || c.question || ''),
     mechanism: redact(c.mechanism || ''),
@@ -128,6 +130,7 @@ function main() {
     process.exit(2);
   }
   const data = JSON.parse(readShareFile(input));
+  assertValidReview(data);
   const includeSelf = !(args.includes('--no-self') || args.includes('--public-only'));
   const outDir = resolve(opt('--out') || '.');
   const base = opt('--name') || 'melete-review-interactive';

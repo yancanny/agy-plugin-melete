@@ -1,4 +1,8 @@
 # Änderungsprotokoll
+
+## 0.3.6 — 2026.12.16
+
+- Neue Nachlese-Karten speichern den ursprünglichen Ereignistitel (`eventTitle`) und einen urteilbasierten Typentitel (`title`) getrennt; der Text wird mit dem Ereignistitel als erstem Absatz zusammengesetzt. Bestehende Nachlesen bleiben unverändert.
 ## 0.3.5 — 2026.12.15
 
 - Der Button „Originaldialog und Kontext anzeigen“ bei Kartenbelegen öffnet nun die passende Stelle; fehlende Stile für Zitatlinks und den Blätterer wurden in den öffentlichen Builds ergänzt.

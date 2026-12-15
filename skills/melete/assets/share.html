@@ -5,6 +5,7 @@
     {{字段}}                    换成 share.json 里对应的文字（要转义 < > &）。
     <!-​-if:字段-​->…<!-​-/if:字段-​->   字段为空时整段删掉。
     <!-​-each:列表-​->…<!-​-/each:列表-​->  按列表里的每一项复制一份；{{.value}} 等是该项的字段，{{.n}} 是罗马数字序号。
+    新卡片把 {{.lineClass}} 换成空格加 dual-title-body，{{.line}} 填事件段、一个空行再加短评；旧卡片清空 {{.lineClass}}。
     {{label.xxx}}               版块标题，中文默认值见 render-share.mjs 的 LABELS。
   - 不要加 <script>、外部字体、外部图片。
 -->
@@ -100,6 +101,7 @@
     margin-top: 2px;
   }
   .mirror .t { font-family: var(--serif); font-size: 38px; line-height: 1.4; font-weight: 600; }
+  .dual-title-body { white-space: pre-line; }
   .mirror .r { margin-top: 12px; font-size: 28px; line-height: 1.65; color: var(--muted); }
   .mirror mark { background: rgba(164, 73, 42, 0.14); color: var(--ink); padding: 1px 6px; border-radius: 5px; }
 
@@ -177,7 +179,7 @@
       <!--each:mirrors-->
       <div class="mirror">
         <div class="n">{{.n}}</div>
-        <div><p class="t">{{.title}}</p><p class="r">{{.line}}</p></div>
+        <div><p class="t">{{.title}}</p><p class="r{{.lineClass}}">{{.line}}</p></div>
       </div>
       <!--/each:mirrors-->
     </div>

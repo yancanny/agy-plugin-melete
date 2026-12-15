@@ -1,5 +1,7 @@
 ---
 name: melete
+display_name: Melete 复盘
+display_name_en: Melete Debrief
 description: >-
   用 Melete 复盘你和 AI 一起做事的方式。适用于用户主动要求回顾 AI 协作、
   做年度或指定时段的 AI 使用回顾，或回看自己的用法和 AI 的表现。
@@ -7,6 +9,18 @@ description: >-
   debrief their AI use, run a personal AI-use retrospective,
   or review AI collaboration over a chosen period.
   Also handles explicit questions about Melete versions and exploration of its method library.
+description_zh: 读你和 AI 一起做事的记录，从四个方向给出有出处的观察，并留下一个现在可以试的做法。
+description_en: Reflect on how you and AI worked together, with evidence-linked observations across four domains and something concrete to try next.
+examples_zh:
+  - "帮我复盘最近 30 天和 AI 的协作。"
+  - "回看这一年的 AI 使用，哪些判断其实该由我来做？"
+  - "根据我最近的用法，推荐几条值得试试的开源方法。"
+examples_en:
+  - "Debrief how I worked with AI over the last 30 days."
+  - "Look back on this year of AI use and what judgment I should keep."
+  - "Suggest a few open-source methods worth trying from how I have been working."
+version: 0.5.8
+author: yancanny
 metadata:
   author: yancanny
   melete-family: melete-ai-review
@@ -21,7 +35,7 @@ Melete 帮用户看清自己和 AI 是怎么一起做事的：四域协同照见
 
 ## 必守的四条（细则见 references/principles.md）
 
-1. **有据可核、坦诚判断**：每条观察至少两处可核对的原话出处，并给出「判断依据 + 另一种解释」；判断直接落在精准、克制的日常语言里。
+1. **有据可核、坦诚判断**：每条观察至少一处可核对的原话出处，并给出「判断依据 + 另一种解释」。单次事件或单条线索即可成卡；用“经常、趋势、反复出现”等频率或跨时段判断时，尽量用两处以上。判断直接落在精准、克制的日常语言里。
 2. **四域均衡与双向问责**：覆盖「你的用法 / AI 的表现 / 社会互动 / 自我观察」四域及其专属建议；结合用户交代、AI 实际动作及验收结果回看 AI 的表现。
 3. **本地与隐私**：只读当前宿主可访问的记录、用户提供的材料和明确获准的其他本机来源；邮箱、电话、密钥、文件路径、会话编号、他人姓名与联系方式一律略去；不把记录发到任何未授权服务（只在当前正交互的 AI 对话内完成，并在开头写明）。
 4. **自我观察独立与隐私提醒**：域四「自我观察」**只用用户亲手写下的话与作息时间线索**（绝不混入 AI 回复），涉及身心健康时整理本人描述的时间、持续情况与影响，已有诊断按本人自述引用，并注明「AI 的判断并不准确，请以医生的诊断为准」。在多页 PNG 中作为独立一页随本机结果一并产出，在离线 HTML 中默认合在火漆信封里；对外分享前提醒用户注意个人隐私内容，并告知可由 Agent 协助定点脱敏。
@@ -112,14 +126,22 @@ Code 模式可在这条命令后加 `--progress`：脚本只把「清点来源 /
 读 `references/lens/` 下的 `values.md`、`network.md`、`procedure.md` 及 `references/report-template.md`，按**双层专家文风**与四域目录撰写。各域文件用到时再读（AI 一侧重点参照 `a-ai-to-human.md`）。纯对话环境读不了多个文件时，用 `references/lens/export/lens-for-chat.md`（合订本）。
 
 - **按域出全，不硬凑上限**：充分时按各域一级方向尽量写全（先放最值得读的一张），线索不足的方向跳过并在末尾列出；多 Agent 并列归属、不张冠李戴。
-- **结果页只保留本次复盘的建议与小实验**：各域建议与本次观察、出处对应；用户写明意图且观察到可核对差距时，给出一个下次能检验的小实验。结果页不另塞「你的新世界」方法卡。社区方法库统一放在离线交互 HTML 的独立「你的新世界」页签（或在用户单独探索方法时从 `references/methods.json` 本机读取）。
+- **结果页只保留本次复盘的建议与「试试这么做」**：各域建议与本次观察、出处对应；用户写明意图且观察到可核对差距时，给出一个可以试的做法和下次回看时留意什么。结果页不另塞「你的新世界」方法卡。社区方法库统一放在离线交互 HTML 的独立「你的新世界」页签（或在用户单独探索方法时从 `references/methods.json` 本机读取）。
+- **顺手找几条真正贴合这次经历的方法**：复盘时结合上面的具体协作模式和用户写下的意图，从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区里，给用户准备 `methodIdeas`：每条写 `name`、`why`、`try`、`url`（确知官方地址才填，不确定就留空）。不要编造链接、星标或热度，不要假装刚联网检索；这些是可供选择的外部线索，不是已经核验的本地证据，也不能覆盖本次复盘自己的判断与建议。
 - **1–2 月当年近况独立落盘**：当按默认规则附当年近况时，将其单独写入 `review.json` 的 `recentUpdate`（含独立 `year`、`range`、`stats` 与简短近况正文），不计入主年度 `meta.stats` 与四域年度判断。
-- **先在后台写成结构化 `review.json`**：把四域完整观察（含完整正文、为什么会这样、词注、判断依据 + 另一种解释 + 脱敏出处、专属建议、纠偏指令、各章问题、长图短评 `shareLine` 和封面序言 `shareCoverNote`）一次性写入 `~/.melete/skill/reviews/<文件名>.json`（权限 `0600`，受限时落盘到 `./melete-output/`），作为 PNG 与离线 HTML 的唯一共用底稿，**不向用户输出或交付 `.md`**。
+- **先在后台起结构化草稿**：每张新卡分别填写事件标题 `eventTitle`、名词性类型判断 `title` 和分析 `analysis`。依据本次协作证据判断本质、心理、固定人格或长期行为类型，给出程度与边界。另写机制、词注、判断依据、另一种解释、脱敏出处、专属建议、纠偏指令、各章问题、长图短评 `shareLine` 和封面序言 `shareCoverNote`。脚本组装 `body`，生成 PNG 与离线 HTML 共用的 `review.json`。
 - 范围长（90 天以上）时：先统计（按月、按任务类型、按来源分组），再挑代表性的对话与 AI 行为切片细看。
 
 ### 4. 首轮直出多页 PNG（精简导语，不贴全文）
 
-1. 完成结构化 `review.json` 与自查（见 `references/report-template.md`、`references/lens/procedure.md` 第六节及 `references/gotchas.md`）。默认保留日常项目名，仅自动清除邮箱、电话、密钥、本机路径与会话编号。
+1. 按 [报告模板](references/report-template.md) 脱敏并自查草稿。在可执行 Node 的宿主，**实际运行以下两条命令**，用代码组装 `body`，再校验最终文件。草稿与报告分别使用本机私有目录（草稿权限 `0600`；报告默认放 `~/.melete/skill/reviews/`，受限时用 `./melete-output/`）。
+
+   ```bash
+   node <SKILL_ROOT>/scripts/validate-review.mjs <draft.json> --assemble <review.json>
+   node <SKILL_ROOT>/scripts/validate-review.mjs <review.json> --strict
+   ```
+
+   标题问题按报错的卡片位置，仅修正该卡的 `eventTitle` 或 `title` 一次，保留既有分析与其余卡片，再运行组装与复检。证据不足可用「证据不足，尚不足以判断」。仍未通过时报告该卡的校验问题，以通过的卡片生成报告；始终用判断标题交付。语义自查确认每个标题回答的是角色或类型，事件、建议与问句各在自己的栏位。脚本不可用的纯对话宿主逐卡核对，按判断标题、事件首段、一个空行、分析的顺序交付文字。
 2. 直接用 `review.json` 渲染全套多页 PNG 长图（含统计脉冲、公开三域、有据的「自我观察」页与「你的新世界」；`--style` 可留空走 75% 随机 / 25% 匹配地区自动选风）：
 
    ```bash
@@ -150,7 +172,7 @@ node <SKILL_ROOT>/scripts/render-review-html.mjs ~/.melete/skill/reviews/<文件
 
 ### 6. 你的新世界
 
-用户想看提升方法时，先从 `references/methods.json` 给出适合当前主题的本地选项。用户说「用 AI 找更多方法」或明确要求联网找工作流、Skill 或技巧时，按 `references/discovery.md` 使用宿主提供的搜索能力。这个动作独立于复盘。结果页继续交付自己的观察与建议。
+用户想看提升方法时，先结合最近一盘（或用户指定的那一期）复盘里的具体用法、判断和意图，从 `references/methods.json` 给出适合的本地选项；也把复盘里值得看的 `methodIdeas` 一并呈现，注明它来自模型的知识推荐、没有联网实时核验，并保留 `why` 与先做一步。用户说「用 AI 找更多方法」或明确要求联网找工作流、Skill 或技巧时，按 `references/discovery.md` 使用宿主提供的搜索能力；如果当前宿主的能力做不到，不要假装做过，改为给出可复制的公开检索式、可查的原始链接或按当前能力能给的最接近的帮助。这个动作独立于复盘。结果页继续交付自己的观察与建议，并可从结果页直接分享或导出详细 HTML。
 
 ## 文件
 
@@ -166,6 +188,7 @@ node <SKILL_ROOT>/scripts/render-review-html.mjs ~/.melete/skill/reviews/<文件
 | `references/share-spec.md` | 分享放什么、不放什么、安全红线 |
 | `references/gotchas.md` | 真实踩过的坑 |
 | `assets/share.html` | 单张精简分享模板 |
+| `scripts/validate-review.mjs` | 用草稿组装正文，交付前核验每张卡的双标题 |
 | `scripts/render-review-html.mjs` | 生成详细离线交互阅读版 |
 | `scripts/render-share.mjs` | 填模板、检查、出长图（需要 Node 22 以上和本机 Chrome / Edge） |
 | `scripts/check-share.mjs` | 分享内容的确定性红线检查 |

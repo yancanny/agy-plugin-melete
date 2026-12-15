@@ -55,10 +55,11 @@ test('report export includes sealed self reflections by default and excludes the
   assert.match(html, /&lt;script&gt;example&lt;\/script&gt;/)
   assert.match(html, /<details class="envelope">/)
   assert.match(html, /self reflection/)
-  assert.doesNotMatch(html, /<script>|example.test|1234abcd|#2\b|quoted words|Unknown Project/)
+  assert.match(html, /quoted words/)
+  assert.doesNotMatch(html, /<script>|example.test|1234abcd|#2\b|Unknown Project/)
 
   const publicOnly = exportReviewHtml(review, { includeSelf: false })
-  assert.doesNotMatch(publicOnly, /<script>|example.test|1234abcd|#2\b|quoted words|reflection|Unknown Project/)
+  assert.doesNotMatch(publicOnly, /<script>|example.test|1234abcd|#2\b|reflection|Unknown Project/)
 })
 
 test('new reports preserve article and postcard fields while omitting private or unsupported observations', () => {

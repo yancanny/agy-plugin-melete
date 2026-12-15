@@ -1,4 +1,8 @@
 # Histórico de alterações
+
+## 0.3.6 — 2026.12.16
+
+- Os novos cartões de análise guardam separadamente o título do acontecimento (`eventTitle`) e um título de tipo baseado num juízo (`title`); o corpo é montado com o título do acontecimento como primeiro parágrafo. As análises existentes não mudam.
 ## 0.3.5 — 2026.12.15
 
 - Corrige o botão «Ver diálogo original e contexto» nas evidências do cartão para abrir o trecho correspondente e restaura os estilos ausentes de links de citação e do paginador nas versões públicas.

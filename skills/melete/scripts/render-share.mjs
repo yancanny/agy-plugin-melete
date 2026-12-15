@@ -18,20 +18,27 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkShare, readShareFile, shareText } from './check-share.mjs';
 
+import { assertValidReview, shareCardText } from './review-contract.mjs';
 import { isSelfObservation } from './review-html-renderer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 const LABELS = {
-  zh: { mark: 'Melete · 我的 AI 复盘', mirrors: '你的用法与观察', ai: 'AI 的表现', question: '收束问题', experiment: '小实验', signature: 'Melete · 我的 AI 复盘' },
-  en: { mark: 'Melete · My AI Debrief', mirrors: 'How you use AI', ai: 'How AI performed', question: 'One question', experiment: 'A small experiment', signature: 'Melete · My AI Debrief' },
-  ja: { mark: 'Melete · わたしの AI 感想戦', mirrors: 'あなたの使い方', ai: 'AI の振る舞い', question: 'ひとつの問い', experiment: '小さな実験', signature: 'Melete · わたしの AI 感想戦' },
+  zh: { mark: 'Melete · 我的 AI 复盘', mirrors: '你的用法与观察', ai: 'AI 的表现', question: '收束问题', experiment: '试试这么做', signature: 'Melete · 我的 AI 复盘' },
+  en: { mark: 'Melete · My AI Debrief', mirrors: 'How you use AI', ai: 'How AI performed', question: 'One question', experiment: 'Try this', signature: 'Melete · My AI Debrief' },
+  ja: { mark: 'Melete · わたしの AI 感想戦', mirrors: 'あなたの使い方', ai: 'AI の振る舞い', question: 'ひとつの問い', experiment: '試してみること', signature: 'Melete · わたしの AI 感想戦' },
 };
 const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'];
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // 先做 HTML 转义，再将可选 **重点句** 转为 <mark>，确保绝不引入任意标签。
 const emph = (s) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<mark>$1</mark>');
+
+function renderShareCardText(card) {
+  const text = shareCardText(card);
+  if (!card.eventTitle) return emph(text);
+  return esc(card.eventTitle) + emph(text.slice(card.eventTitle.length));
+}
 
 function present(v) {
   if (Array.isArray(v)) return v.length > 0;
@@ -50,7 +57,12 @@ export function fill(tpl, data) {
   html = html.replace(/<!--each:(\w+)-->([\s\S]*?)<!--\/each:\1-->/g, (_, key, body) =>
     (data[key] || []).map((item, i) =>
       body.replace(/\{\{\.n\}\}/g, ROMAN[i] || String(i + 1))
-        .replace(/\{\{\.(\w+)\}\}/g, (_m, f) => (key === 'mirrors' && (f === 'title' || f === 'line') ? emph(item[f]) : esc(item[f])))).join(''));
+        .replace(/\{\{\.(\w+)\}\}/g, (_m, field) => {
+          if (key !== 'mirrors') return esc(item[field]);
+          if (field === 'lineClass') return item.eventTitle ? ' dual-title-body' : '';
+          if (field === 'line') return item.eventTitle ? renderShareCardText(item) : emph(item.line);
+          return field === 'title' ? emph(item.title) : esc(item[field]);
+        })).join(''));
   html = html.replace(/<!--if:(\w+)-->([\s\S]*?)<!--\/if:\1-->/g, (_, key, body) => (present(data[key]) ? body : ''));
   html = html.replace(/\{\{label\.(\w+)\}\}/g, (_, k) => esc(labels[k] || ''));
   html = html.replace(/\{\{(\w+)\}\}/g, (_, k) => esc(data[k]));
@@ -202,7 +214,7 @@ export function matchSkillMethods(matchedDims = [], lang = 'zh', limit = 3) {
   const code = String(lang || 'zh').slice(0, 2);
   return chosen.slice(0, limit).map(m => {
     const txt = Object.assign({}, m.text?.en || {}, m.text?.[code] || {});
-    return { kind: m.kind, title: txt.title || '', near: txt.near || txt.what || '', try: txt.try || '', source: m.source?.name || '' };
+    return { kind: m.kind, title: txt.title || '', near: txt.near || txt.what || '', try: txt.try || '', check: txt.check || '', example: txt.example || '', source: m.source?.name || '' };
   });
 }
 
@@ -328,11 +340,11 @@ function skillMomentTag(rawDim, isZh) {
 
   const renderCards = (list, showSrc = false) => `<div class="cards">${list.map((c, idx) => {
     const isLead = idx === 0;
-    const text = c.shareLine || c.line || c.body || '';
+    const text = renderShareCardText(c);
     const dimLabel = formatSkillDim(c.dimension, locale);
     const dt = c.shareDate ?? c.date ?? '';
     const mm = c.shareMoment ?? c.moment ?? '';
-    return `<article class="card${isLead ? ' lead' : ''}">${isLead ? '<span class="lead-q" aria-hidden="true">“</span>' : ''}${(dimLabel || dt) ? `<div class="kicker"><span>${dimLabel ? '● ' + esc(dimLabel) : ''}</span>${dt ? `<span class="cdate">${esc(dt)}</span>` : ''}</div>` : ''}<h2>${emph(c.title || '')}</h2>${text ? `<p>${emph(text)}</p>` : ''}${mm ? `<div class="moment-strip"><span class="mtag">${esc(skillMomentTag(c.dimension, isZh))}</span>${esc(mm)}</div>` : ''}${showSrc && c.source ? `<div class="pill">${esc(c.source)}</div>` : ''}</article>`;
+    return `<article class="card${isLead ? ' lead' : ''}">${isLead ? '<span class="lead-q" aria-hidden="true">“</span>' : ''}${(dimLabel || dt) ? `<div class="kicker"><span>${dimLabel ? '● ' + esc(dimLabel) : ''}</span>${dt ? `<span class="cdate">${esc(dt)}</span>` : ''}</div>` : ''}<h2>${emph(c.title || '')}</h2>${text ? `<p${c.eventTitle ? ' class="dual-title-body"' : ''}>${text}</p>` : ''}${mm ? `<div class="moment-strip"><span class="mtag">${esc(skillMomentTag(c.dimension, isZh))}</span>${esc(mm)}</div>` : ''}${showSrc && c.source ? `<div class="pill">${esc(c.source)}</div>` : ''}</article>`;
   }).join('')}</div>`;
 
   const renderGlossary = (list) => {
@@ -390,7 +402,7 @@ function skillMomentTag(rawDim, isZh) {
       id: 'newworld',
       title: locale.pages.newworld.title,
       sub: locale.pages.newworld.sub,
-      body: () => `<div class="content"><div class="cards">${methods.map(m => `<article class="card"><div class="kicker">${esc(kindMap[m.kind] || m.kind || 'Method')}${m.source ? ' · ' + esc(m.source) : ''}</div><h2>${esc(m.title)}</h2>${m.near ? `<p class="near">${esc(m.near)}</p>` : ''}${m.try ? `<p>${esc(locale.tryLabel) + ' · '}${esc(m.try)}</p>` : ''}</article>`).join('')}</div></div>`,
+      body: () => `<div class="content"><div class="cards">${methods.map(m => `<article class="card"><div class="kicker">${esc(kindMap[m.kind] || m.kind || 'Method')}${m.source ? ' · ' + esc(m.source) : ''}</div><h2>${esc(m.title)}</h2>${m.near ? `<p class="near">${esc(m.near)}</p>` : ''}${m.try ? `<div class="m-howto"><b>${esc(locale.tryLabel)}</b><p>${esc(m.try)}</p></div>` : ''}${m.check ? `<div class="m-check"><b>${isZh ? '如何判断结果' : 'How to judge the result'}</b><p>${esc(m.check)}</p>${m.example ? `<p class="m-example">${esc(m.example)}</p>` : ''}</div>` : ''}</article>`).join('')}</div></div>`,
     });
   }
 
@@ -464,12 +476,19 @@ body{margin:0;background:#111;display:flex;flex-direction:column;align-items:cen
 .card h2{position:relative;margin:0 0 14px;font-family:var(--serif);font-size:46px;line-height:1.28;overflow-wrap:anywhere;}
 .card.lead h2{font-size:54px;line-height:1.24;}
 .card p,.box p{position:relative;margin:0;font-size:34px;line-height:1.62;color:var(--sub);overflow-wrap:anywhere;}
+.dual-title-body{white-space:pre-line;}
 .moment-strip{position:relative;margin-top:16px;padding:16px 22px;border-radius:16px;border-left:5px solid var(--ac);background:rgba(127,127,127,.08);font-size:27px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere;}
 .mtag{display:inline-block;margin-right:10px;font-size:22px;font-weight:600;color:var(--ac);}
 .glossary{padding:32px 38px;border-radius:22px;background:var(--card);border:2px dashed var(--line);display:flex;flex-direction:column;gap:14px;}
 .gl-item{font-size:29px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere;}
 .gl-item b{color:var(--ac);margin-right:10px;}
 .card .near{color:var(--ac2);margin-bottom:10px;}
+.m-howto{margin-top:16px;padding:16px 18px;border-left:5px solid var(--ac);border-radius:0 14px 14px 0;background:color-mix(in srgb,var(--ac) 10%,transparent);}
+.m-howto b,.m-check b{display:block;font-size:22px;color:var(--ac);letter-spacing:.06em;}
+.m-howto p{margin:7px 0 0;font-size:31px;font-weight:600;line-height:1.5;color:var(--ink);}
+.m-check{margin-top:16px;padding-left:16px;border-left:2px solid var(--line);}
+.m-check p{margin:6px 0 0;font-size:26px;line-height:1.55;color:var(--sub);}
+.m-check .m-example{margin-top:10px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--ac) 6%,transparent);color:var(--ink);}
 mark{background:rgba(184,145,63,.26);color:var(--ink);padding:2px 6px;border-radius:6px;}
 .pill{display:inline-block;margin-top:12px;padding:6px 14px;border-radius:999px;font-size:20px;color:var(--ac2);background:rgba(45,111,126,.12);}
 .box-k{font-size:22px;font-weight:600;color:var(--ac);margin-bottom:10px;letter-spacing:.1em;}
@@ -589,6 +608,7 @@ async function main() {
   const outDir = resolve(opt('--out') || '.');
   const explicitName = opt('--name');
   const data = JSON.parse(readShareFile(input));
+  assertValidReview(data);
   const deck = isDeckData(data);
   const includeSelf = args.includes('--no-self') || args.includes('--public-only')
     ? false

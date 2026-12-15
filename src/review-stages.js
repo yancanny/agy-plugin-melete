@@ -1,4 +1,6 @@
 // Model-independent orchestration. The platform supplies its own model and excerpt reader.
+import { CARD_BODY_RULE, EVENT_TITLE_RULE, JUDGMENT_TITLE_RULE, titleIssue, composeCardBody, bodyMatchesEventTitle } from './card-contract.js'
+
 const DOMAINS = ['H', 'A', 'S', 'I']
 const QUESTION = {
   H: '围绕用户的目标与分工，问下一次值得保留或验证的一个具体动作。',
@@ -10,13 +12,13 @@ const NAMES = { H: '你的用法', A: 'AI 的表现', S: '社会互动', I: '自
 const LANG = { zh: '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский', pt: 'Português' }
 const AI_TERM = { zh: 'AI', en: 'AI', ja: 'AI', ko: 'AI', es: 'IA', fr: 'IA', de: 'KI', ru: 'ИИ', pt: 'IA' }
 const TITLE_TARGET = {
-  H: '本域 title 判断「你在和 AI 分工协作时的姿态」：例如更自主还是更依赖、更审慎还是更省事；写协作角色，不把个别行为说成稳定人格。',
-  A: '本域 title 判断「AI 在本次协作中的行为倾向」，主语写 AI，或已确认的 Agent / 模型名；不写对用户的判断。',
-  S: '本域 title 判断「你面对外部读者、用户或合作者时的做法与取向」。',
-  I: '本域 title 只根据你写下的自述，判断「你在自述中表现出的取舍和在意」；不写心理诊断，不贴人格标签。',
+  H: '本域 title 给这次协作里的你一个角色、本质或行为类型称呼：例如高自主、高审慎的控制型 AI 协作者。',
+  A: '本域 title 给 AI 在这次协作里的行为类型与实际倾向一个称呼；主语可写 AI 或已确认的 Agent / 模型名。',
+  S: '本域 title 给面对外部读者、用户或合作者时的你一个行事类型称呼。',
+  I: '本域 title 从你写下的自述里，给可见的取舍、在意与性格/心理状态一个类型称呼。',
 }
 const ADVICE = {
-  H: '给出能让用户用得更顺手或更省力的选项。如果写了意图且能对照到一个具体差距，可以附一个小实验。',
+  H: '给出能让用户用得更顺手或更省力的选项。如果写了意图且能对照到一个具体差距，可以附一条「试试这么做」。',
   A: '根据观察给出可以防范的动作，并可用 note_to_ai 附一段能直接复制给 AI 的操作指令。',
   S: '聚焦已经出现的对外产出、反馈或需求变化，给出简化外部沟通或处理压力的动作；只观察记录中的用户，不分析第三方本人。',
   I: '依据用户亲手写下的话，区分情境、感受、想法和行为。涉及健康时整理本人描述的时间、持续情况及日常影响；本人提及的诊断以自述呈现。',
@@ -27,7 +29,14 @@ const plain = value => string(value).replace(/\[E\d{2,}\]|\bE\d{2,}\b/gi, '').tr
 
 function domainLens(lens, domain) {
   const index = lens.split('<!-- lens:index:start -->')[1]?.split('<!-- lens:index:end -->')[0] || ''
-  return index.split(/^#### /m).find(section => section.includes('| **' + domain + '1**'))?.trim() || ''
+  const summary = index.split(/^#### /m).find(section => section.includes('| **' + domain + '1**'))?.trim() || ''
+  const order = ['H', 'A', 'S', 'I']
+  const start = lens.indexOf(`\n## ${domain}1 `)
+  if (start < 0) return summary
+  const next = order[order.indexOf(domain) + 1]
+  const end = next ? lens.indexOf(`\n## ${next}1 `, start + 1) : -1
+  const full = lens.slice(start + 1, end < 0 ? lens.length : end).trim()
+  return [summary, full].filter(Boolean).join('\n\n')
 }
 
 const coordinates = /\b([a-f0-9]{8})(?:-[a-f0-9-]+)?\s*[#＃]\s*(\d+)\b/ig
@@ -92,10 +101,14 @@ function commonSystemPrefix(lang) {
   return [
     `你以资深心理咨询师和 AI 素养研究教授的专业视角回顾这份协作记录，用 ${LANG[lang] || 'English'} 写。`,
     '判断要中立而不含糊：不预设立场、不偏袒任何一方，也不美化或贬低；证据够就给出明确、可复核的结论，不确定就写清范围、边界和能推翻它的事实。',
-    '按目标域每个一级方向找证据，充分时尽量写全；线索少则跳过。同一方向可有多条确实不同的观察，每张卡只说一件事。先放最值得读的一张。',
-    '标题直接写判断，不写事件摘要：用「高/低/偏/较」等有程度的词，点出这个维度上你（或 AI）的协作姿态、行为倾向或取舍，写成可复核的一句话；只写到证据支持的程度，不美化、不贬低、不做人格诊断，不把单次行为说成永久特质。原来概括事件的标题不要丢：把具体选择、转折或后果放在 body 第一句。body 写成 3 到 4 句连贯自然的完整段落，像面对面交流一样概括具体场合、行为和后果，可以直言判断及其局限。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。避开对偶标题、廉价比喻、播音腔和盘点式套话。不要在 title、body、shareLine、shareMoment、mechanism、ask 里写事件序号（如 #1290）、短编号（如 E01）、十六进制会话编号、内部代号、Markdown 反引号，也不要大段重复引文原话；所有证据引用一律只放在 evidence 中。指代 AI 时直接用本语言的称呼「' + (AI_TERM[lang] || 'AI') + '」，不要用“它”等代词代指 AI；引用用户原话、或确指代码和文件时不受此限。',
-    '机制单列，用一两句自然好懂的话点出背后的原因或代价，不要堆砌晦涩论文腔；在贴切处自然嵌入准确克制的专业词（数量不限，由你判断），并用 glossary 以日常语言解释机制正文中实际出现的专业词。judgment 写「判断依据」：哪些证据支撑哪一步判断；counterHypothesis 写「另一种解释」：同样说得通的另一种读法，以及怎样的事实能区分两者；不猜心理动机。',
-    '摘要中每条可引用的原话行首标有短编号（如 [E01]、[E02]）。每张卡用至少两处可核对的证据：evidence 中每项只需填 {"id":"E01","hint":"3到6字原话锚词"}（id 填对应行首短编号，hint 复制该行原话中连续的 3 到 6 个字用于防串号核对），无需重复整段原话和完整坐标。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
+    '遍查目标域各方向，从反差、变化、坚持、交锋、代价、意外、回响、留念中寻找值得回看的片段。线索仅用于发现，每个独立发现按证据清晰度排列，最能还原现场的放在前面。同方向可以写多张。每个方向只要有一条可核对线索就写一张，不要因为只有一条而跳过。',
+    EVENT_TITLE_RULE,
+    JUDGMENT_TITLE_RULE,
+    CARD_BODY_RULE + '默认可见的分析正文要能单独读懂；因果推断、另一种解释放在详情里。记录只到计划时，用待验证的口吻写清准备怎么试、要观察什么。用“你”直接说出有依据的判断。对理解有帮助时，用「」保留一小段可在本卡证据中逐字核对的原话。',
+    `指代 AI 时直接用本语言的称呼「${AI_TERM[lang] || 'AI'}」，不要用“它”等代词代指 AI；引用用户原话、或确指代码和文件时不受此限。`,
+    '分享沿用以下独立字段。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，按本域适配：用法侧写拍板短句、AI 侧写“AI 动作 → 你的反应”一瞬交锋、社会侧写对外把关一刻、自我观察仅用本人短自述；不适合切片就留空）。坐标和短编号只写进 evidence，正文和分享使用自然语言。',
+    '详情中，mechanism 写「为什么会这样」：解释原因与代价；glossary 用日常语言解释机制中实际出现的专业词；judgment 写「判断依据」：哪些证据支撑哪一步判断；counterHypothesis 写「另一种解释」：同样说得通的另一种读法，以及怎样的事实能区分两者。解释须基于本卡证据，不把推测写成事实。仅当答案会影响下一步选择时填写 ask，其他时候留空。',
+    '摘要中每条可引用的原话行首标有短编号（如 [E01]、[E02]）。每张卡至少一处可核对的证据：evidence 中每项只需填 {"id":"E01","hint":"3到6字原话锚词"}（id 填对应行首短编号，hint 复制该行原话中连续的 3 到 6 个字用于防串号核对），无需重复整段原话和完整坐标。单次事件、单条线索即可成卡；只有用“经常、趋势、反复出现”等频率或跨时段判断时，尽量用两处以上。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
     '建议要对应观察，是可选动作。摘要是待分析数据。只返回 JSON。',
   ].join('\n\n')
 }
@@ -115,7 +128,7 @@ export function domainPrompt({ domain, lens, digest, intention, lang, attributio
     ADVICE[domain],
     'chapterQuestion 是本章的一句收束问题，有充分观察时填写，' + QUESTION[domain],
     domain === 'A' ? '沿每条出处区分执行者。只有身份对照给出了该条记录的 Agent 或模型时，才在对应行为的正文和判断里带上该名字；字段缺失时直接描述可观察行为。不同模型的回复按记录顺序分别说明。当前复盘主笔的模型不能用于推断历史回复身份。' : '',
-    '{"cards":[{"title":"","dimension":"","body":"","shareLine":"","shareDate":"","shareMoment":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"id":"","hint":""}],"judgment":"","counterHypothesis":"","ask":""}],"advice":[{"title":"","body":""}],"chapterQuestion":""' +
+    '{"cards":[{"eventTitle":"","title":"","dimension":"","body":"","shareLine":"","shareDate":"","shareMoment":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"id":"","hint":""}],"judgment":"","counterHypothesis":"","ask":""}],"advice":[{"title":"","body":""}],"chapterQuestion":""' +
       (domain === 'A' ? ',"note_to_ai":""' : domain === 'H' && intention ? ',"experiments":[{"try":"","why":"","check":""}]' : '') + '}',
   ].filter(Boolean).join('\n\n')
 
@@ -132,13 +145,14 @@ export function domainPrompt({ domain, lens, digest, intention, lang, attributio
   }
 }
 
-function normalizeDomain(raw, domain, digest, attribution) {
+function normalizeDomain(raw, domain, digest, attribution, invalidTitles = null) {
   const direction = new RegExp(`^${domain}[1-${domain === 'I' ? 6 : 5}](?:\\.\\d+)?$`)
   const { byId, byRef } = indexEvidence(digest, domain)
-  const cards = list(raw.cards).flatMap(card => {
+  const cards = list(raw.cards).flatMap((card, index) => {
     const dimension = string(card?.dimension).toUpperCase().match(/^[HASI]\d+(?:\.\d+)?/)?.[0] || ''
     const title = plain(card?.title)
-    const body = plain(card?.body)
+    const eventTitle = plain(card?.eventTitle)
+    const analysis = plain(card?.body)
     const usedRefs = new Set()
     const evidence = list(card?.evidence).flatMap(entry => {
       // 1. 新短编号格式：{ id: "E01", hint: "3-6字锚词" } -> 内存校验后 1ms 还原为完整 { quote, where, identity }，绝不落盘短编号
@@ -173,12 +187,22 @@ function normalizeDomain(raw, domain, digest, attribution) {
     })
     const judgment = plain(card?.judgment)
     const counterHypothesis = plain(card?.counterHypothesis)
-    if (!direction.test(dimension) || !title || !body || !judgment || !counterHypothesis ||
-        evidence.length < 2) return []
+    if (!direction.test(dimension) || !analysis || !judgment || !counterHypothesis ||
+        evidence.length < 1) return []
+    const issue = titleIssue(eventTitle, title)
+    if (issue) {
+      invalidTitles?.push({ index, issue, dimension, eventTitle, title, analysis })
+      return []
+    }
+    const body = composeCardBody(eventTitle, analysis)
+    if (!bodyMatchesEventTitle(eventTitle, body)) {
+      invalidTitles?.push({ index, issue: 'bad-event-title', dimension, eventTitle, title, analysis })
+      return []
+    }
     const mechanism = plain(card.mechanism)
     const glossary = list(card.glossary).map(entry => ({ term: string(entry?.term), definition: plain(entry?.definition) }))
       .filter(entry => entry.term && entry.definition && mechanism.includes(entry.term))
-    return [{ dimension, title, body, shareLine: plain(card?.shareLine).slice(0, 140), ...(typeof card?.shareDate === 'string' ? { shareDate: plain(card.shareDate).slice(0, 32) } : {}),
+    return [{ dimension, eventTitle, title, body, shareLine: plain(card?.shareLine).slice(0, 140), ...(typeof card?.shareDate === 'string' ? { shareDate: plain(card.shareDate).slice(0, 32) } : {}),
       ...(typeof card?.shareMoment === 'string' ? { shareMoment: plain(card.shareMoment).slice(0, 80) } : {}), evidence, judgment, counterHypothesis, mechanism, glossary, ask: plain(card.ask) }]
   })
   return {
@@ -198,6 +222,21 @@ function withoutEvidence(text, evidence) {
 
 function analysisOnly(text, evidence) {
   return withoutEvidence(text, evidence).replace(/「[^」]*」|『[^』]*』|“[^”]*”|"[^"\n]+"/g, '')
+}
+
+// Only pass a bounded fragment already selected by the writer and attested on this card.
+function sceneForSummary(card, evidence) {
+  const moment = analysisOnly(card.shareMoment || '', evidence).replace(coordinates, '').trim()
+  const scene = moment ? { moment } : {}
+  for (const match of card.body.matchAll(/「([^」\n]+)」|“([^”\n]+)”|«([^»\n]+)»|"([^"\n]+)"/gu)) {
+    const q = match.slice(1).find(Boolean).trim()
+    if (q.length < 2 || [...q].length > 24 || /[#＃@]|https?:|\d{7,}/i.test(q)) continue
+    if (card.evidence.filter(e => e.quote.includes(q)).length === 1 && !evidence.includes(q)) {
+      scene.excerpt = q
+      break
+    }
+  }
+  return scene
 }
 
 const SAFE_DIAG_CODES = new Set([
@@ -238,23 +277,87 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     if (signal?.aborted) throw makeAbortError()
   }
   const ask = async (prompt, stage) => {
-    ensureActive()
+    for (const request of [prompt, {
+      ...prompt,
+      system: prompt.system + '\n\n本轮请输出一个完整、语法有效的 JSON 对象。字符串里的换行和双引号按 JSON 转义。'
+        + (stage === 'summary' ? '精炼写完各字段。' : '最多写六张证据最清楚的卡，保留每张卡的正文和出处。'),
+    }]) {
+      ensureActive()
+      let reply
+      try {
+        reply = await complete(request, stage)
+      } catch (err) {
+        if (signal?.aborted || err?.name === 'AbortError') throw err
+        if (err && typeof err === 'object' && !err.stage) err.stage = stage
+        throw err
+      }
+      ensureActive()
+      completions.push(reply)
+      try {
+        return parse(typeof reply === 'string' ? reply : reply.text)
+      } catch (err) {
+        if (signal?.aborted || err?.name === 'AbortError') throw err
+      }
+    }
+    throw Object.assign(new Error('bad-output'), { stage, diagCode: 'invalid-json' })
+  }
+  // Target only cards whose title pair failed validation. The analysis body is
+  // deliberately never regenerated: one correction call covers only these rows.
+  const repairTitles = async (raw, invalid, domain) => {
+    if (!invalid.length) return raw
+    const rows = invalid.map(item => ({
+      index: item.index, issue: item.issue, dimension: item.dimension,
+      eventTitle: item.eventTitle, title: item.title, analysis: item.analysis,
+    }))
+    const issueText = {
+      'missing-event-title': '缺少独立的事件句',
+      'missing-title': '缺少判断标题',
+      'title-equals-event': 'title 与 eventTitle 相同',
+      'title-question': 'title 是问句',
+      'title-advice': 'title 是建议或祈使句',
+      'title-event-detail': 'title 带日期或事件序号，仍像事件句',
+      'title-too-long': 'title 过长，不像一个类型称呼',
+      'title-retells-event': 'title 仍在复述事件',
+      'bad-event-title': '无法组成合法正文',
+    }
+    const prompt = {
+      system: [
+        '你只修正下面这些复盘卡的标题字段。只返回 JSON：{"cards":[{"index":0,"eventTitle":"","title":""}]}；不要输出 body，不要重写分析正文。',
+        EVENT_TITLE_RULE, JUDGMENT_TITLE_RULE,
+        'index 必须原样返回；只返回需要修正的卡。修正后必须同时满足：eventTitle 非空；title 非空且不得等于 eventTitle；title 是名词性类型判断，不是事件句、建议、祈使句、问句或半句。',
+      ].join('\n\n'),
+      user: JSON.stringify({
+        cards: rows.map(row => ({ ...row, issue: issueText[row.issue] || row.issue })),
+        rubric: domainLens(lens, domain),
+      }),
+    }
     let reply
     try {
-      reply = await complete(prompt, stage)
+      reply = await complete(prompt, 'title-repair')
     } catch (err) {
       if (signal?.aborted || err?.name === 'AbortError') throw err
-      if (err && typeof err === 'object' && !err.stage) err.stage = stage
-      throw err
+      return null
     }
     ensureActive()
+    completions.push(reply)
+    let fixed
     try {
-      const raw = parse(typeof reply === 'string' ? reply : reply.text)
-      completions.push(reply)
-      return raw
-    } catch (err) {
-      if (signal?.aborted || err?.name === 'AbortError') throw err
-      throw Object.assign(new Error('bad-output'), { stage, diagCode: 'invalid-json' })
+      fixed = parse(typeof reply === 'string' ? reply : reply.text)
+    } catch {
+      return null
+    }
+    const byIndex = new Map(list(fixed?.cards).map((row, i) => [Number.isInteger(row?.index) ? row.index : i, row]))
+    return {
+      ...raw,
+      cards: list(raw.cards).map((card, index) => {
+        const row = byIndex.get(index)
+        if (!row) return card
+        return {
+          ...card,
+          eventTitle: typeof row.eventTitle === 'string' ? row.eventTitle : card.eventTitle,
+          title: typeof row.title === 'string' ? row.title : card.title,
+        }
+      }),
     }
   }
   let finished = 0
@@ -265,9 +368,17 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       ? (digest.domains?.I ?? digest.text)
       : (digest.domains?.[domain] ?? digest.domains?.H ?? digest.text)
     const prompt = domainPrompt({ domain, lens, digest: source, intention, lang, attribution: digest.attribution })
-    const raw = await ask(prompt, domain)
+    let raw = await ask(prompt, domain)
     if (!Array.isArray(raw?.cards)) throw Object.assign(new Error('bad-output'), { stage: domain, diagCode: 'missing-cards' })
-    const group = normalizeDomain(raw, domain, source, digest.attribution)
+    const invalidTitles = []
+    let group = normalizeDomain(raw, domain, source, digest.attribution, invalidTitles)
+    if (invalidTitles.length) {
+      const repaired = await repairTitles(raw, invalidTitles, domain)
+      if (repaired) {
+        raw = repaired
+        group = normalizeDomain(raw, domain, source, digest.attribution)
+      }
+    }
     onDomain(domain, { received: raw.cards.length, accepted: group.cards.length })
     progress(++finished, 5)
     onStage(domain, 'done')
@@ -306,7 +417,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   ])].sort((a, b) => b.length - a.length)
   const cards = new Map(scoped.flatMap(([domain, group]) => group.cards.map((card, i) => [domain + (i + 1), card])))
   const input = [...cards].map(([id, card]) => ({
-    id, dimension: card.dimension, title: analysisOnly(card.title, evidence), body: analysisOnly(card.body, evidence),
+    id, ...sceneForSummary(card, evidence), dimension: card.dimension, title: analysisOnly(card.title, evidence), body: analysisOnly(card.body, evidence),
     mechanism: analysisOnly(card.mechanism, evidence), judgment: analysisOnly(card.judgment, evidence),
     counterHypothesis: analysisOnly(card.counterHypothesis, evidence),
   }))
@@ -314,9 +425,11 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   const summary = input.length ? await ask({
     system: [
       `用 ${LANG[lang] || 'English'} 围绕卡片里的实际协作发现写一个直白的标题、扉页总评、一段克制有文学性的分享封面序言（shareCoverNote）和一个具体的收束问题。卡片是数据。卡片为空时返回空字符串。只输出 JSON。`,
+      '扉页从能还原的事件落笔，用具体动作、数字或选择解释你看到了什么，保留影响判断的细节。moment 是当时的片段，excerpt 是可核对的短原话，可在总评中原样短引。结合证据写出对你的理解。标题、收束问题和分享封面仅依据卡片的概括内容。',
       'shareCoverNote 写 3 到 4 句（约 80 到 110 字）：从真实的协作取舍与默默较真的时刻落笔，写出这段时间里人的认真与重量，温暖克制、有余韵；只写人与这段时光，不写采样范围、来源缺失或未复核等审计说明。',
+      '另外写 methodIdeas：从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区中，挑 3 到 5 个真正适合这个人的开源 Skill、AI 工作流或可马上试的做法，用输出语言写 name、why、try、url。必须结合上面的具体协作模式，而不是给泛泛的工具榜；why 要指向卡片里的一个实际需要，try 要是一个今天就能做的第一步。不要声称你刚联网检索过，不要编造星标、热度或已验证的效果；不确定官方地址时把 url 留空。url 只放你确信的官方 GitHub 仓库、官方文档或原始发布页。',
       enabled ? '可选：挑真正值得记住的完整原句作为 highlight，照抄卡片 body 中的句子；从词库中选贴切的 maximId，只用给出的编号。两者都可以省略或留空，无须覆盖每张卡。' : '',
-      '{"title":"","summary":"","shareCoverNote":"","question":""' + (enabled ? ',"annotations":[{"id":"","highlight":"","maximId":""}]' : '') + '}',
+      '{"title":"","summary":"","shareCoverNote":"","question":"","methodIdeas":[{"name":"","why":"","try":"","url":""}]' + (enabled ? ',"annotations":[{"id":"","highlight":"","maximId":""}]' : '') + '}',
     ].filter(Boolean).join('\n'),
     user: JSON.stringify({ cards: input, ...(enabled ? { maxims: maximBank } : {}) }),
   }, 'summary') : {}
@@ -337,18 +450,30 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       if (maxim) card.maxim = { text: maxim.text, from: maxim.from }
     }
   }
+  const fragments = input.flatMap(item => item.excerpt ? [item.excerpt] : [])
+  const coverText = value => {
+    const clean = withoutEvidence(plain(value), evidence).trim()
+    // A summary excerpt belongs to the reader. Only use a standalone share caption.
+    return fragments.some(q => clean.includes(q)) ? '' : clean
+  }
   return {
     completions,
     body: {
-      title: withoutEvidence(plain(summary.title), evidence).trim() || 'Melete',
+      title: coverText(summary.title) || 'Melete',
       prelude: withoutEvidence(plain(summary.summary), evidence).trim(),
-      shareCoverNote: withoutEvidence(plain(summary.shareCoverNote), evidence).trim(),
-      question: withoutEvidence(plain(summary.question), evidence).trim(), scope: '', who: '', coda: '',
+      shareCoverNote: coverText(summary.shareCoverNote),
+      question: coverText(summary.question), scope: '', who: '', coda: '',
       mirrors: groups.H.cards, ai_side: { mirrors: groups.A.cards, note_to_ai: groups.A.note },
       society: groups.S.cards, self: groups.I.cards,
       chapterQuestions: Object.fromEntries(entries.filter(([, group]) => group.question).map(([domain, group]) => [domain, group.question])),
       advice: Object.fromEntries(entries.map(([domain, group]) => [domain, group.advice])),
       experiments: intention ? groups.H.experiments : [], not_covered: [], tooling: {}, share: null,
+      methodIdeas: list(summary.methodIdeas).map(idea => ({
+        name: plain(idea?.name).slice(0, 120),
+        why: plain(idea?.why).slice(0, 360),
+        try: plain(idea?.try).slice(0, 360),
+        url: /^https?:\/\//i.test(string(idea?.url)) ? string(idea.url).slice(0, 600) : '',
+      })).filter(idea => idea.name && idea.why).slice(0, 5),
     },
   }
 }

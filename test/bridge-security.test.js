@@ -100,7 +100,8 @@ test('bridge enforces token, host, origin, scoped review and settings requests, 
     assert.equal(postSettings.status, 200)
     assert.deepEqual(await postSettings.json(), {
       format: 2, language: 'ja', style: 'maya', defaultDays: 7, occasionalSwitch: true, highlightsAndMaxims: true,
-      tempConversationPolicy: 'delete',
+      tempConversationPolicy: 'delete', shareIncludeSelf: true, shareHideProjects: false,
+      shareShowMoments: true, shareShowVerifiedSources: true, savedMethods: [],
     })
     const badPolicy = await fetch(`${bridge.url}/melete/settings`, {
       method: 'POST',

@@ -246,7 +246,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
         modelPrompts.push(prompt)
         if (modelPrompts.length === 5) return JSON.stringify({ title: '新生成的合成复盘', summary: 'Synthetic summary', question: '' })
         if (modelPrompts.length !== 1) return JSON.stringify({ cards: [] })
-        return JSON.stringify({ cards: [{ title: '先把任务说清楚', dimension: 'H1.1', body: 'Synthetic analysis.',
+        return JSON.stringify({ cards: [{ eventTitle: '先把任务说清楚', title: '清晰交代型协作者', dimension: 'H1.1', body: 'Synthetic analysis.',
           judgment: 'A clear request.', counterHypothesis: 'It may be a one-off.',
           evidence: [{ quote: 'First request', where: '会话 aabbccdd #1' }, { quote: 'Second request', where: '会话 aabbccdd #2' }],
         }] })

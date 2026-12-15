@@ -179,6 +179,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     for (const quote of excerpts) value = value.replaceAll(quote, '')
     return withoutSourceNames(sanitizeExportText(value, projs, { hideProjects, lang }), sourceNames)
   }
+  const cleanEvidence = value => withoutSourceNames(sanitizeExportText(value, projs, { hideProjects, lang }), sourceNames)
   const isZh = lang.startsWith('zh')
   const title = isZh ? 'Melete 复盘' : 'Melete Review'
   const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? meta.range : cleanText(meta.range)
@@ -189,6 +190,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     const names = showVerifiedSources && /^A[1-5]/.test(m.dimension || '') ? verifiedSourceLabels(m) : []
     return {
       dimension: cleanText(m.dimension || ''),
+      eventTitle: cleanText(m.eventTitle || ''),
       title: cleanText(m.title || ''),
       body: cleanText(m.body || m.seen || ''),
       mechanism: cleanText(m.mechanism || ''),
@@ -197,6 +199,14 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
       source: names.map(name => sanitizeExportText(name, projs, { hideProjects, lang })).filter(Boolean).join(' / '),
       ask: cleanText(m.ask || m.question || ''),
       glossary: array(m.glossary).map(item => ({ term: cleanText(item.term), definition: cleanText(item.definition) })).filter(g => g.term && g.definition),
+      evidence: array(m.evidence).map(item => ({
+        quote: cleanEvidence(item.quote || ''),
+        where: cleanEvidence(item.where || ''),
+      })).filter(item => item.quote),
+      readings: array(m.readings).map(item => ({
+        by: typeof item?.by === 'string' ? item.by : '',
+        text: cleanEvidence(typeof item === 'string' ? item : item?.text || ''),
+      })).filter(item => item.text),
     }
   }
 
@@ -260,6 +270,12 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
         question: selfQuestion,
       }
     : null
+  const methodIdeas = array(review.methodIdeas).map(idea => ({
+    name: cleanText(idea.name || ''),
+    why: cleanText(idea.why || ''),
+    try: cleanText(idea.try || ''),
+    url: /^https?:\/\//i.test(String(idea.url || '')) ? String(idea.url).slice(0, 600) : '',
+  })).filter(idea => idea.name && idea.why)
 
   return renderMeleteReviewHtml({
     lang,
@@ -276,6 +292,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     experiments,
     recentUpdate,
     methods: loadMethods(),
+    methodIdeas,
     footerNote: sourceExportNote(isZh, showVerifiedSources),
   })
 }

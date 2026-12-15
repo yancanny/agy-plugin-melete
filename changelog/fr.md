@@ -1,4 +1,8 @@
 # Notes de version
+
+## 0.3.6 — 2026.12.16
+
+- Les nouvelles cartes de débrief conservent séparément le titre de l’événement (`eventTitle`) et un titre de type fondé sur un jugement (`title`) ; le corps est assemblé avec le titre de l’événement comme premier paragraphe. Les débriefs existants ne changent pas.
 ## 0.3.5 — 2026.12.15
 
 - Corrige le bouton « Voir le dialogue original et le contexte » des preuves d’une carte pour qu’il ouvre le passage correspondant, et rétablit les styles manquants des liens de citation et du pagineur dans les versions publiques.

@@ -34,10 +34,12 @@ test('HTML includes sealed self-observation by default, excludes it when include
   assert.match(html, /Content-Security-Policy/)
   assert.match(html, /<details class="envelope">/)
   assert.match(html, /Private sole observation/)
-  assert.doesNotMatch(html, /<script>|Unreviewed title|repeated source phrase|Private tooling|Unverified domain/)
+  assert.match(html, /repeated source phrase/)
+  assert.match(html, /popovertarget="ev-pop-/)
+  assert.doesNotMatch(html, /<script>|Unreviewed title|Private tooling|Unverified domain/)
 
   const publicOnlyHtml = exportReviewHtml(sampleReview, { includeSelf: false })
-  assert.doesNotMatch(publicOnlyHtml, /<script>|Unreviewed title|repeated source phrase|Legacy private|Misfiled|Mislabeled|Private tooling|Private sole|Private advice|Unverified domain/)
+  assert.doesNotMatch(publicOnlyHtml, /<script>|Unreviewed title|Legacy private|Misfiled|Mislabeled|Private tooling|Private sole|Private advice|Unverified domain/)
 
   const hiddenHtml = exportReviewHtml(sampleReview, { hideProjects: true })
   assert.match(hiddenHtml, /在某项目和某项目中核对了输入，也对照了 SampleWorkspaceDocs 和项目节奏/)

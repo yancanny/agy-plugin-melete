@@ -216,7 +216,7 @@ export async function createBridgeServer(options = {}) {
     const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`)
     const path = url.pathname.replace(/^\/melete(?=\/|$)/, '') || '/'
 
-    const actions = ['/review', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/export/review']
+    const actions = ['/review', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/data/reveal', '/export/review']
     if (method === 'POST' && actions.some(action => url.pathname === '/melete' + action)) {
       if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' })
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
@@ -274,6 +274,11 @@ export async function createBridgeServer(options = {}) {
         const file = await store.findShareFile(filename)
         if (!file) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
         revealInFinder(file)
+        return sendJson(res, 200, { ok: true }, reflectedOrigin)
+      }
+      if (path === '/data/reveal') {
+        await store.ensureShareDirectory()
+        revealInFinder(store.ROOT)
         return sendJson(res, 200, { ok: true }, reflectedOrigin)
       }
       if (path === '/share/save') {

@@ -1,10 +1,12 @@
 {
   "name": "agy-plugin-melete",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Melete for Google Antigravity by yancanny — AI collaboration debriefs via /melete（Antigravity 的 AI 协作复盘）",
   "type": "module",
   "main": "src/host.js",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "bin": {
     "melete-agy-bridge": "bin/melete-agy-bridge.js"
   },
@@ -18,8 +20,40 @@
     "bridge:install": "node bin/melete-agy-bridge.js install",
     "bridge:uninstall": "node bin/melete-agy-bridge.js uninstall"
   },
-  "files": ["plugin.json", "hooks.json", "bin", "src", "skills", "lens", "dist", "assets", "changelog", "README.md", "LICENSE", "NOTICE", "README.zh-CN.md", "README.es.md", "README.ja.md", "README.ko.md", "README.fr.md", "README.de.md", "README.ru.md", "README.pt.md", "docs/demo", "CHANGELOG.md"],
-  "keywords": ["antigravity-plugin", "agy-plugin", "melete", "reflection", "review", "melete-ai-review", "debrief", "ai-collaboration"],
+  "files": [
+    "plugin.json",
+    "hooks.json",
+    "bin",
+    "src",
+    "skills",
+    "lens",
+    "dist",
+    "assets",
+    "changelog",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "README.zh-CN.md",
+    "README.es.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.fr.md",
+    "README.de.md",
+    "README.ru.md",
+    "README.pt.md",
+    "docs/demo",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "antigravity-plugin",
+    "agy-plugin",
+    "melete",
+    "reflection",
+    "review",
+    "melete-ai-review",
+    "debrief",
+    "ai-collaboration"
+  ],
   "author": "Yan Canny",
   "license": "Apache-2.0",
   "repository": {

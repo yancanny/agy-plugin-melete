@@ -305,9 +305,9 @@ export function readSession(file, skipped = {}, range = null) {
         break
       case 'assistant/message': {
         const txt = redact(textOf(d.message?.content))
-        const explicit = identityLabel(d.message?.model ?? d.model)
+        const explicit = identityLabel(d.message?.source?.model ?? d.message?.model ?? d.model)
         const context = requests.get(requestKey(o, d))
-        const explicitAgent = identityLabel(d.message?.agentName ?? d.agentName)
+        const explicitAgent = identityLabel(d.message?.agentName ?? d.agentName ?? d.message?.source?.agentName)
         const model = explicit || context?.model || ''
         const agent = explicitAgent || context?.agent || ''
         const linked = (model && !explicit) || (agent && !explicitAgent)
