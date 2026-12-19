@@ -19,7 +19,7 @@ examples_en:
   - "Debrief how I worked with AI over the last 30 days."
   - "Look back on this year of AI use and what judgment I should keep."
   - "Suggest a few open-source methods worth trying from how I have been working."
-version: 0.5.10
+version: 0.5.11
 author: yancanny
 metadata:
   author: yancanny

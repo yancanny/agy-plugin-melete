@@ -18,13 +18,61 @@ function loadCatalogMethods() {
   try { return JSON.parse(readFileSync(methodsPath, 'utf8')); } catch { return []; }
 }
 
+const DOMAIN_I18N = {
+  zh: {
+    H: ['你的用法', '你怎样把事交给 AI、怎样拍板与留白', '优化建议'],
+    A: ['AI 的表现', '它是否诚实、守分寸、能止损、听劝', '风险防范'],
+    S: ['社会互动', '你们一起产出的东西，怎样走向他人与世界', '外部应对'],
+  },
+  en: {
+    H: ['How you use AI', 'How you steer, verify, and collaborate', 'Workflow suggestions'],
+    A: ['How AI performed', 'Delivery, honesty, boundaries, and steering', 'Risk & guardrails'],
+    S: ['Social interaction', 'How your joint work meets other people', 'Outward collaboration'],
+  },
+  ja: {
+    H: ['あなたの使い方', 'AI への任せ方、判断、余白の取り方', '改善のヒント'],
+    A: ['AI の振る舞い', '誠実さ、節度、歯止め、軌道修正', 'リスク対策'],
+    S: ['社会との関わり', 'AI と作ったものが外の世界へどう届くか', '外向きの協働'],
+  },
+  ko: {
+    H: ['당신의 사용법', 'AI에게 일을 맡기고 결정하며 여백을 두는 방식', '작업 개선 제안'],
+    A: ['AI의 모습', '정직함, 선 지키기, 멈춤, 피드백 수용', '위험 대비'],
+    S: ['사회적 상호작용', 'AI와 만든 결과물이 바깥세상과 만나는 방식', '대외 협업'],
+  },
+  es: {
+    H: ['Cómo usas la IA', 'Cómo diriges, verificas y colaboras', 'Sugerencias de flujo'],
+    A: ['Desempeño de la IA', 'Entrega, honestidad, límites y respuesta', 'Riesgos y resguardos'],
+    S: ['Interacción social', 'Cómo llega a otros lo que produces con la IA', 'Colaboración externa'],
+  },
+  fr: {
+    H: ['Votre usage de l’IA', 'Comment vous orientez, vérifiez et collaborez', 'Pistes d’amélioration'],
+    A: ['Comportement de l’IA', 'Fiabilité, honnêteté, limites et écoute', 'Risques et garde-fous'],
+    S: ['Interaction sociale', 'Comment vos productions rencontrent le monde', 'Collaboration externe'],
+  },
+  de: {
+    H: ['Deine KI-Nutzung', 'Wie du steuerst, prüfst und zusammenarbeitest', 'Ablauf-Hinweise'],
+    A: ['Verhalten der KI', 'Lieferung, Ehrlichkeit, Grenzen und Korrektur', 'Risiken & Leitplanken'],
+    S: ['Gesellschaftliche Wirkung', 'Wie gemeinsame Ergebnisse nach außen wirken', 'Zusammenarbeit nach außen'],
+  },
+  ru: {
+    H: ['Как вы работаете с ИИ', 'Как вы направляете, проверяете и сотрудничаете', 'Рекомендации'],
+    A: ['Поведение ИИ', 'Честность, границы, точность и реакция на правки', 'Риски и защита'],
+    S: ['Взаимодействие с миром', 'Как совместные результаты выходят к другим людям', 'Внешняя работа'],
+  },
+  pt: {
+    H: ['Como você usa a IA', 'Como você conduz, verifica e colabora', 'Sugestões de fluxo'],
+    A: ['Desempenho da IA', 'Entrega, honestidade, limites e ajustes', 'Riscos e cuidados'],
+    S: ['Interação social', 'Como o que vocês produzem alcança outras pessoas', 'Colaboração externa'],
+  },
+};
+
 export function renderInteractiveReviewHtml(data, { includeSelf = true, redactions = {}, style = '' } = {}) {
   const names = Object.keys(redactions).filter(name => name.trim()).sort((a, b) => b.length - a.length);
   const pattern = names.length ? new RegExp(names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu') : null;
   const redact = value => (pattern && typeof value === 'string' ? value.replace(pattern, m => redactions[m]) : (value ?? ''));
 
   const lang = data.lang || data.meta?.lang || 'zh';
-  const isZh = lang.startsWith('zh');
+  const domDict = DOMAIN_I18N[String(lang || 'en').slice(0, 2).toLowerCase()] || DOMAIN_I18N.en;
   const locale = shareLocale(lang);
   const styleId = pickCivilizationStyle(lang, style || data.style);
   const range = data.range || data.meta?.range || '';
@@ -57,26 +105,20 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
 
   const domains = [
     {
-      id: 'H', name: isZh ? '你的用法' : 'How you use AI',
-      sub: isZh ? '你怎样把事交给 AI、怎样拍板与留白' : 'How you steer, verify, and collaborate',
-      adviceTitle: isZh ? '优化建议' : 'Workflow suggestions',
+      id: 'H', name: domDict.H[0], sub: domDict.H[1], adviceTitle: domDict.H[2],
       cards: toCards(data.usage || data.mirrors),
       adviceText: redact(data.usageAdvice || data.advice?.H?.[0]?.body || ''),
       question: redact(data.usageQuestion || data.chapterQuestions?.H || ''),
     },
     {
-      id: 'A', name: isZh ? 'AI 的表现' : 'How AI performed',
-      sub: isZh ? '它是否诚实、守分寸、能止损、听劝' : 'Delivery, honesty, boundaries, and steering',
-      adviceTitle: isZh ? '风险防范' : 'Risk & guardrails',
+      id: 'A', name: domDict.A[0], sub: domDict.A[1], adviceTitle: domDict.A[2],
       cards: toCards(data.aiCards || data.ai_side?.mirrors),
       adviceText: redact(data.aiAdvice || data.advice?.A?.[0]?.body || ''),
       noteToAi: redact(data.noteToAi || data.ai_side?.note_to_ai || ''),
       question: redact(data.aiQuestion || data.chapterQuestions?.A || ''),
     },
     {
-      id: 'S', name: isZh ? '社会互动' : 'Social interaction',
-      sub: isZh ? '你们一起产出的东西，怎样走向他人与世界' : 'How your joint work meets other people',
-      adviceTitle: isZh ? '外部应对' : 'Outward collaboration',
+      id: 'S', name: domDict.S[0], sub: domDict.S[1], adviceTitle: domDict.S[2],
       cards: toCards(data.society),
       adviceText: redact(data.societyAdvice || data.advice?.S?.[0]?.body || ''),
       question: redact(data.societyQuestion || data.chapterQuestions?.S || ''),

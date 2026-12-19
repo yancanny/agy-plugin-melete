@@ -94,3 +94,23 @@ test('directory reveal opens the directory on each desktop platform', t => {
   assert.deepEqual(revealCommand(dir, 'win32'), { cmd: 'explorer.exe', args: [win32.normalize(dir)] })
   assert.deepEqual(revealCommand(dir, 'linux'), { cmd: 'xdg-open', args: [dir] })
 })
+
+test('detailed HTML preserves dual-title paragraph breaks and localizes H/A/S domains in 9 languages', () => {
+  const review = {
+    meta: { lang: 'ko', range: '2026-01-01 ~ 2026-12-20', generation: { stages: 2 } },
+    mirrors: [{
+      dimension: 'H1.1',
+      title: '판단 제목',
+      eventTitle: '사건 요약 한 문장.',
+      body: '사건 요약 한 문장.\n\n여기가 둘째 문단 분석입니다.',
+    }],
+    ai_side: { mirrors: [{ dimension: 'A1.1', title: 'AI 판단', body: 'AI 쪽 상세.' }] },
+    society: [{ dimension: 'S1.1', title: '사회 판단', body: '외부 접점.' }],
+  }
+  const html = exportReviewHtml(review)
+  assert.match(html, /사건 요약 한 문장\.\n\n여기가 둘째 문단 분석입니다\./)
+  assert.match(html, /당신의 사용법/)
+  assert.match(html, /AI의 모습/)
+  assert.match(html, /사회적 상호작용/)
+  assert.doesNotMatch(html, />How you use AI</)
+})

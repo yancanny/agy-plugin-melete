@@ -425,7 +425,8 @@ function skillMomentTag(rawDim, isZh) {
     const num = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
     const vol = styleId === 'chinese' && isZh ? (civ.nums[i] || String(i + 1)) : String(i + 1).padStart(2, '0');
     const head = p.id === 'overview' ? '' : `<header class="inner-head"><div class="top"><span class="mark">${esc(civ.mark)}</span><span class="word">Melete</span><span class="range">${esc(rangeText)}</span><span class="pno">${num}</span></div><div class="kicker">${esc(vol)}</div><h1>${esc(p.title)}</h1><p class="sub">${esc(p.sub)}</p>${renderDirBar(p.id)}</header>`;
-    const foot = data.signature === false ? '' : `<footer class="foot"><p class="sn">${esc(sourceNote)}</p><div class="foot-row"><span>Melete · ${esc(labels.signature)}</span><span class="pno">${num}</span></div></footer>`;
+    const sigText = /^Melete\b/.test(labels.signature) ? labels.signature : `Melete · ${labels.signature}`;
+    const foot = data.signature === false ? '' : `<footer class="foot"><p class="sn">${esc(sourceNote)}</p><div class="foot-row"><span>${esc(sigText)}</span><span class="pno">${num}</span></div></footer>`;
     return `<section class="mel-page" data-page="${esc(p.id)}" data-style="${esc(styleId)}">${head}${p.body()}${foot}</section>`;
   }).join('\n');
 

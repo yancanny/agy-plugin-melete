@@ -133,10 +133,19 @@ test('详细 HTML、多页分享和单张分享入口均保留新旧标题与正
   assertSuccess(run('./render-share.mjs', input, '--out', dir, '--name', 'deck', '--style', 'greek', '--html'));
   const detail = readFileSync(join(dir, 'detail.html'), 'utf8');
   const deck = readFileSync(join(dir, 'deck.html'), 'utf8');
+  assert.ok(!deck.includes('Melete · Melete'), 'deck footer must not repeat Melete prefix');
   for (const [card] of Object.values(review)) {
     assertCard(detail, 'h3', card, '分析解释了情境与代价。');
     assertCard(deck, 'h2', card, card.shareLine);
   }
+  const inputDe = join(dir, 'input-de.json');
+  writeFileSync(inputDe, JSON.stringify({ ...review, lang: 'de' }));
+  assertSuccess(run('./render-review-html.mjs', inputDe, '--out', dir, '--name', 'detail-de', '--style', 'greek'));
+  const detailDe = readFileSync(join(dir, 'detail-de.html'), 'utf8');
+  assert.ok(detailDe.includes('Deine KI-Nutzung'));
+  assert.ok(detailDe.includes('Verhalten der KI'));
+  assert.ok(detailDe.includes('Gesellschaftliche Wirkung'));
+  assert.ok(!detailDe.includes('>How you use AI<'));
   const [card] = review.usage;
   writeFileSync(input, JSON.stringify({ mirrors: [card] }));
   assertSuccess(run('./render-share.mjs', input, '--out', dir, '--name', 'single', '--html'));
