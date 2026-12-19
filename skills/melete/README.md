@@ -1,6 +1,6 @@
 # Melete Skill
 
-**Melete 2026.12.16 · 明辨 Plus**
+**Melete 2026.12.20 · 明辨 Plus**
 
 回看你和 AI 是怎么一起做事的。
 

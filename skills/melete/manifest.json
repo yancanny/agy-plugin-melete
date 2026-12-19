@@ -1,10 +1,10 @@
 {
   "name": "melete",
-  "skill_version": "0.5.9",
+  "skill_version": "0.5.10",
   "lens_version": "0.5.3",
-  "commit": "bc31f746154f700c25208bd7af0fe1ff20dd95eb",
+  "commit": "ac98d5d77ffe389055fdb3d8b7d67f5f1e2beb26",
   "commit_scope": "upstream_base",
-  "released_at": "2026-12-16",
+  "released_at": "2026-12-20",
   "channel": "github",
   "upstream": {
     "repository": "https://github.com/yancanny/melete-skill",
@@ -34,5 +34,5 @@
       ]
     }
   },
-  "release": "Melete 2026.12.16 · 明辨 Plus"
+  "release": "Melete 2026.12.20 · 明辨 Plus"
 }
