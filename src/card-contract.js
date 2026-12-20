@@ -7,13 +7,11 @@ export const EVENT_TITLE_RULE = [
 ].join('')
 
 export const JUDGMENT_TITLE_RULE = [
-  'title 是新的判断标题：给这次协作里的这个人或 AI 一个类型称呼，判断其呈现出的本质、心理、固定人格、行为类型或长期倾向。',
-  '目标形态是「[程度/品质] + [角色/类型]」的名词性类型判断，例如「高自主、高审慎、高版本治理意识的控制型 AI 协作者」。',
-  '允许判断本质、心理、固定人格和长期行为类型；仍须基于证据、写明程度与边界，不美化、不贬低、不夸大。',
-  '只写证据支持的程度；证据不足可以写「证据不足，尚不足以判断」（用输出语言表达）。',
-  '不要写成事件摘要、建议、祈使句、问句或半句；不要机械套「高 X、高 Y」，不硬凑标签；通常 1–3 个核心特质，目标约 15–25 个汉字（其他语言等量）。',
-  '避免对偶标题、廉价比喻、播音腔和盘点套话；不要用泛泛褒义词凑数，写进 title 的每个品质都要在本卡 evidence / judgment 里有依据。',
-  '四域对象：H=你和 AI 协作时呈现的角色、本质或行为方式；A=AI 的行为类型与实际倾向；S=你面对外部读者、合作者时的行事类型；I=从你自述里可见的取舍、在意与性格/心理状态。',
+  'title 是这张卡的核心判断标题：点出这段证据最值得回看的地方，不复述 eventTitle。',
+  '形态自然变化：可以是简短的反差或张力、抓手与代价、具体动作落点，或在证据厚实的主卡上自然使用简短的人物或角色称呼（不设硬配额，按材料贴切度决定）。',
+  '长短有起伏、做出段落感：多数控制在 4–16 个汉字（其他语言等量），有极短的钉子（4–7 字），也有稍完整的短判断（10–16 字），让整章读起来有呼吸、不整齐划一。',
+  '只写证据支持的程度；证据不足时直接写「证据不足，暂不下结论」（用输出语言表达）。',
+  '避免对偶标题、播音腔、学术词和泛泛夸赞；不要写成问句、建议或祈使句，不带日期或会话序号；写进 title 的每个判断都要在本卡 evidence / judgment 里有依据。',
 ].join('')
 
 export const CARD_BODY_RULE = [
@@ -82,9 +80,7 @@ export function titleIssue(eventTitle, title) {
   if (titleComparable(event) === titleComparable(judged)) return 'title-equals-event'
   if (/[?？]$/.test(judged) || /^(?:为什么|为何|怎么|如何|是否|能否|可否)\b/.test(judged)) return 'title-question'
   if (/^(?:请|建议|应该|应当|不妨|试试|试着|尝试|务必|记得|不要|别|需要|可以)|^(?:please|try|consider|you should|you must|start|begin|use|ask|write|avoid)\b/i.test(judged)) return 'title-advice'
-  if (/^(?:你|您)(?:会|更|在|已|曾|常|总|把|用|倾向|选择|做|做|没有|不)/.test(judged) ||
-      /^(?:他|她|它|AI|助手)(?:在|会|能|已|曾|常|总|把|用|更|较|倾向|选择|不)/.test(judged) ||
-      /^(?:你|您)(?:的)?(?:表现|做法|方式)/.test(judged)) return 'title-behavior-sentence'
+  if (/^(?:你|您)(?:更?倾向|的做法|的表现|的方式)/.test(judged)) return 'title-behavior-sentence'
   if (/\d{4}[-/.年]\d{1,2}/.test(judged) || /(?:^|\s)#\d+/.test(judged)) return 'title-event-detail'
   if ([...judged].length > 80) return 'title-too-long'
   if (retellsEvent(event, judged)) return 'title-retells-event'

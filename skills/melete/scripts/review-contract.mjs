@@ -12,12 +12,11 @@ const cardLists = {
 const nonblank = value => typeof value === 'string' && value.trim().length > 0;
 const singleLine = value => nonblank(value) && !/[\r\n\u2028\u2029]/u.test(value);
 const comparable = value => value.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
-const insufficientEvidence = /^(?:证据不足[，,]\s*尚不足以判断|insufficient evidence(?: to judge)?)$/iu;
+const insufficientEvidence = /^(?:证据不足[，,]\s*(?:尚不足以判断|暂不下结论)|insufficient evidence(?: to judge)?)$/iu;
 
-// 明显的句子形式先用规则挡住；证据是否支持具体类型仍由撰写者核对。
+// 明显的句子形式或半句先用规则挡住；不再强制每张都用「……者」名词结尾。
 const sentencePunctuation = /[。！？!?]|[.:：；;，,、]$/u;
-const chineseSentence = /^(?:(?:你|我|用户|助手|AI)\s*)?(?:建议|应当|应该|请|务必|不妨|下次|最好|需要|可以试|先.{1,18}再|把|让|将这|在这次|这次|当时|刚刚|随后|为什么|怎样|如何|是否)|^(?:你|我|用户|助手|AI)\s*(?:在|于|曾|被|把|将|让|对|给|要求|主动|先|反复|决定|完成|修改|重写|核对|检查|提交|拒绝|选择|回答)|(?:是|属于|表现出)(?:一个|一种|一位)/iu;
-const chineseTypeEnding = /(?:者|人|员|家|师|手|客|派|控|型|类型|伙伴|搭档|助手|角色|人格|性格|倾向|取向|模式|风格|特质|心态|状态|心理|习惯|作风|代理|顾问|队友|同伴)$/u;
+const chineseSentence = /^(?:(?:你|我|用户|助手|AI)\s*)?(?:建议|应当|应该|请|务必|不妨|下次|最好|需要|可以试|先.{1,18}再|把|让|将这|在这次|这次|当时|刚刚|随后|为什么|怎样|如何|是否)|^(?:你|我|用户|助手|AI)\s*(?:更?倾向|的做法|的表现|的方式|后来|于|曾|被|将|让|对|给|要求|主动|反复|决定|完成|修改|重写|核对|检查|提交|拒绝|选择|回答)|(?:是|属于|表现出)(?:一个|一种|一位)|(?:也很|并且|而且|然后|以及|但是|或)$/iu;
 const englishSentence = /^(?:please|try|consider|avoid|make sure|next time|do not|you should|you need to|we should|we need to|how to|why|should (?:we|you)|review|check|verify|use|keep|write|add|ask|start|stop)(?=\s|$)|^(?:(?:this time|then|yesterday)\b|(?:you|i|we)\s+|(?:the user|the assistant|ai)\s+(?:am|was|were|is|are|has|have|had|asked|checked|chose|made|changed|wrote|reviewed|rewrote|verified|updated|submitted|refused|decided|kept|completed|responded|should|must|will|can)\b)/iu;
 
 function validateTitles(card) {
@@ -27,7 +26,7 @@ function validateTitles(card) {
     errors.push('eventTitle 必须是无首尾空白的非空单行事件标题');
   }
   if (!singleLine(title)) {
-    errors.push('title 必须是非空单行类型判断');
+    errors.push('title 必须是非空单行判断标题');
     return errors;
   }
   const judgment = title.trim();
@@ -36,9 +35,9 @@ function validateTitles(card) {
   } else if (!insufficientEvidence.test(judgment) && (
     sentencePunctuation.test(judgment) || englishSentence.test(judgment) ||
     (/[\p{Script=Han}]/u.test(judgment) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(judgment) &&
-      (chineseSentence.test(judgment) || !chineseTypeEnding.test(judgment)))
+      chineseSentence.test(judgment))
   )) {
-    errors.push('title 请改成「程度或品质 + 角色或类型」的名词性判断');
+    errors.push('title 请写成简短、有依据的判断标题（不要写成事件句、问句、建议或半句）');
   }
   return errors;
 }

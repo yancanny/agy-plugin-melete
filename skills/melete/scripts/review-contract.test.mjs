@@ -85,7 +85,7 @@ test('拒绝空字段、同义排版的同标题、事件句、建议、祈使�
     Object.assign(review.usage[0], fields);
     assert.ok(inspectReview(review, { strict: true }).errors.length > 0, JSON.stringify(fields));
   }
-  for (const title of ['证据不足，尚不足以判断', 'Verification-minded AI collaborator', 'Review-focused collaborator']) {
+  for (const title of ['证据不足，尚不足以判断', '证据不足，暂不下结论', '放手不放闸', '材料空着也硬写完', 'Verification-minded AI collaborator', 'Review-focused collaborator']) {
     const review = report();
     review.usage[0].title = title;
     assert.deepEqual(inspectReview(review, { strict: true }).errors, [], title);

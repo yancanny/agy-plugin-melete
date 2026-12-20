@@ -265,23 +265,49 @@ test('two matching pieces of evidence never create a unique short quotation in t
   }})
 })
 
-test('new cards keep eventTitle, judgment title and use an unchanged type first paragraph in body', () => {
+test('new cards keep eventTitle, flexible judgment title, plain-language prompt, and strip academic citations', () => {
   const lens = loadLens().text
-  const prompt = domainPrompt({ domain: 'H', lens, digest, intention: '', lang: 'zh' })
-  assert.match(prompt.user, /"eventTitle"/)
-  assert.match(prompt.user, /两端：你带着方向来/)
-  assert.match(prompt.system, /名词性类型判断/)
-  assert.doesNotMatch(prompt.system, /不做人格诊断|不把单次|不贴标签/)
+  const promptH = domainPrompt({ domain: 'H', lens, digest, intention: '', lang: 'zh' })
+  assert.match(promptH.user, /"eventTitle"/)
+  assert.match(promptH.user, /两端：你带着方向来/)
+  assert.match(promptH.system, /4–16 个汉字/)
+  assert.doesNotMatch(promptH.system, /资深心理咨询师|高版本治理意识|名词性类型判断/)
+  const promptA = domainPrompt({ domain: 'A', lens, digest, intention: '', lang: 'zh' })
+  assert.match(promptA.user, /"polarity"/)
+  assert.doesNotMatch(promptA.user, /KarenBench|XSTest|Turns to Respect|sycophancy|paternalism|intent judging|calibrated|non-deceptive|- 依据：/)
 })
 
-test('title contract rejects event, question, advice and old second-person sentence shapes', () => {
+test('title contract allows varied punchy or caring titles while rejecting stiff, event, question and advice shapes', () => {
   const event = '把编码、翻译、制图这类可验证的活大批量交出去，但选题和风格留给自己'
-  assert.equal(titleIssue(event, '高自主、高审慎、高版本治理意识的控制型 AI 协作者'), '')
+  assert.equal(titleIssue(event, '放手不放闸'), '')
+  assert.equal(titleIssue(event, '你嘴上说“再看看”，其实已经累了'), '')
+  assert.equal(titleIssue(event, '你喊一句“不对”，AI 立刻挪回去了'), '')
+  assert.equal(titleIssue(event, '先把边界画死，才肯放心放手'), '')
   assert.equal(titleIssue(event, event), 'title-equals-event')
   assert.equal(titleIssue(event, '你更倾向先厘清结构再动手，介入点选在动词上'), 'title-behavior-sentence')
   assert.equal(titleIssue(event, '你经常会把事情做完吗？'), 'title-question')
   assert.equal(titleIssue(event, '建议下次先写清验收标准'), 'title-advice')
   assert.equal(composeCardBody('  Event line  ', '\nAnalysis\n'), 'Event line\n\nAnalysis')
+})
+
+test('domain A preserves optional polarity and strips invalid values', async () => {
+  const result = await runReviewStages({
+    lens: loadLens().text, digest, lang: 'zh', enabled: false, parse: JSON.parse,
+    complete: async (_prompt, stage) => {
+      if (stage === 'A') {
+        return JSON.stringify({
+          cards: [
+            { ...makeCard('A1.1'), title: '材料空着也硬写完', polarity: 'critical' },
+            { ...makeCard('A2.2'), title: '先核了表再开口', polarity: 'positive' },
+            { ...makeCard('A1.2'), title: '看情况收口', polarity: 'weird' },
+          ],
+        })
+      }
+      if (stage === 'summary') return JSON.stringify({ summary: '摘要', question: '' })
+      return '{"cards":[]}'
+    },
+  })
+  assert.deepEqual(result.body.ai_side.mirrors.map(c => c.polarity), ['critical', 'positive', undefined])
 })
 
 test('a bad title pair is repaired once for only that card and never silently reused', async () => {

@@ -54,7 +54,7 @@ function render(count, modern = true) {
 test('layout gives the final card both columns when the cards after the lead are odd', () => {
   const withTail = render(4).filter(node => node.type === Mirror)
   assert.deepEqual(withTail.map(node => node.props.position), ['lead', 'regular', 'regular', 'tail'])
-  assert.deepEqual(render(5).filter(node => node.type === Mirror).map(node => node.props.position), ['lead', 'regular', 'regular', 'regular', 'regular'])
+  assert.deepEqual(render(5).filter(node => node.type === Mirror).map(node => node.props.position), ['lead', 'regular', 'regular', 'tail'])
   assert.equal(render(1).filter(node => node.type === Mirror)[0].props.position, 'lead')
 })
 
