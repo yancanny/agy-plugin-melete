@@ -361,23 +361,30 @@ export function renderDeckHtml(data, { includeSelf = true, includeFree = true, i
   }
 
 function skillMomentTag(rawDim, isZh) {
-  const p = (String(rawDim || '').toUpperCase().match(/^[HASI]\d/) || [''])[0];
-  if (p === 'H1' || p === 'H2') return isZh ? '当时拍板' : 'Your call';
-  if (p === 'H3' || p === 'H4' || p === 'H5') return isZh ? '当时一幕' : 'Moment';
-  if (p === 'A5') return isZh ? '延伸一刻' : 'Follow-up';
-  if (p.startsWith('A')) return isZh ? '当时交锋' : 'Exchange';
-  if (p.startsWith('S')) return isZh ? '对外一刻' : 'Outward';
-  if (p.startsWith('I')) return isZh ? '你曾写下' : 'Your note';
-  return isZh ? '当时现场' : 'Moment';
+  const d = (String(rawDim || '').toUpperCase().match(/^([HASI])/) || [''])[1];
+  if (d === 'H') return isZh ? '当时你是这么说的' : 'What you said';
+  if (d === 'A') return isZh ? '当时 AI 是这么做的' : 'What AI did';
+  if (d === 'S') return isZh ? '当时你是这么对外的' : 'What went out';
+  if (d === 'I') return isZh ? '你当时这么写' : 'What you wrote';
+  return isZh ? '当时原话' : 'From the chat';
+}
+
+function stripSkillMomentPrefix(text) {
+  return String(text || '').trim().replace(/^(?:用户回复|你回复|用户说|你说|当时用户|User replied|You said|User said)\s*[：: ]*(?=[「『“"])/i, '');
 }
 
   const renderCards = (list, showSrc = false) => `<div class="cards">${list.map((c, idx) => {
     const isLead = idx === 0;
-    const text = renderShareCardText(c);
     const dimLabel = formatSkillDim(c.dimension, locale);
     const dt = c.shareDate ?? c.date ?? '';
-    const mm = c.shareMoment ?? c.moment ?? '';
-    return `<article class="card${isLead ? ' lead' : ''}">${isLead ? '<span class="lead-q" aria-hidden="true">“</span>' : ''}${(dimLabel || dt) ? `<div class="kicker"><span>${dimLabel ? '● ' + esc(dimLabel) : ''}</span>${dt ? `<span class="cdate">${esc(dt)}</span>` : ''}</div>` : ''}<h2>${emph(c.title || '')}</h2>${text ? `<p${c.eventTitle ? ' class="dual-title-body"' : ''}>${text}</p>` : ''}${mm ? `<div class="moment-strip"><span class="mtag">${esc(skillMomentTag(c.dimension, isZh))}</span>${esc(mm)}</div>` : ''}${showSrc && c.source ? `<div class="pill">${esc(c.source)}</div>` : ''}</article>`;
+    const mm = stripSkillMomentPrefix(c.shareMoment ?? c.moment ?? '');
+    let text = renderShareCardText(c);
+    if (mm && c.eventTitle) {
+      const evEsc = esc(String(c.eventTitle).trim());
+      if (text.startsWith(evEsc + '<br><br>')) text = text.slice((evEsc + '<br><br>').length);
+      else if (text.startsWith(evEsc + '\n\n')) text = text.slice((evEsc + '\n\n').length);
+    }
+    return `<article class="card${isLead ? ' lead' : ''}">${isLead ? '<span class="lead-q" aria-hidden="true">“</span>' : ''}${(dimLabel || dt) ? `<div class="kicker"><span>${dimLabel ? '● ' + esc(dimLabel) : ''}</span>${dt ? `<span class="cdate">${esc(dt)}</span>` : ''}</div>` : ''}<h2>${emph(c.title || '')}</h2>${text ? `<p${c.eventTitle && !mm ? ' class="dual-title-body"' : ''}>${text}</p>` : ''}${mm ? `<div class="moment-strip"><span class="mtag">${esc(skillMomentTag(c.dimension, isZh))}</span>${esc(mm)}</div>` : ''}${showSrc && c.source ? `<div class="pill">${esc(c.source)}</div>` : ''}</article>`;
   }).join('')}</div>`;
 
   const renderGlossary = (list) => {

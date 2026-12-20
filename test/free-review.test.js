@@ -242,7 +242,7 @@ test('all 9 languages have promo footer preserving melete-skill and HTML export 
 test('client UI places Free Review tab F after I, omits when absent/card-only, and orders share cards properly', () => {
   const { ReviewCards, buildShareData, promoFooterTextClient } = loadClientExports()
   const reviewWithFree = {
-    meta: { id: 'ui-1', createdAt: '2026-12-20T08:00:00Z', rangeKind: 'year', year: 2026, timezone: 'Asia/Shanghai' },
+    meta: { id: 'ui-1', generation: { stages: 2 }, createdAt: '2026-12-20T08:00:00Z', rangeKind: 'year', year: 2026, timezone: 'Asia/Shanghai' },
     title: '合成复盘',
     mirrors: [{ dimension: 'H1.1', title: '公开镜子', body: '正文。', evidence: [] }],
     self: [{ dimension: 'I1.1', title: '给自己的信' }],

@@ -58,13 +58,18 @@ test('layout gives the final card both columns when the cards after the lead are
   assert.equal(render(1).filter(node => node.type === Mirror)[0].props.position, 'lead')
 })
 
-test('legacy report can still render emphasis, evidence, and the report cover', () => {
-  const legacy = render(1, false)
-  const card = legacy.find(node => node.type === Mirror)
-  const elements = nodes(Mirror(card.props))
-  assert.ok(legacy.some(node => node.props?.className === 'mel-card mel-cover mel-cover-v2'))
-  assert.equal(elements.find(node => node.props?.className === 'mel-highlight').children[0], 'review')
-  assert.ok(!elements.some(node => node.props?.['aria-haspopup'] === 'dialog'))
+test('legacy report shows safe Prisma Max notice without crashing and keeps delete action', () => {
+  let deleted = false
+  const legacy = nodes(ReviewCards({
+    review: { meta: { id: 'legacy-1' }, mirrors: [{ dimension: 'H1', title: 'Old card', body: 'Old **review** details.' }] },
+    t: key => key, style: 'greek', lang: 'zh', onDelete: () => { deleted = true },
+  }))
+  assert.ok(legacy.some(node => node.props?.className === 'mel-card mel-empty mel-legacy-notice'))
+  assert.match(JSON.stringify(legacy), /早期格式|Prisma Max/)
+  const delBtn = legacy.find(node => node.type === 'button' && JSON.stringify(node.children).includes('删除这份旧记录'))
+  assert.ok(delBtn)
+  delBtn.props.onClick()
+  assert.equal(deleted, true)
 })
 
 
@@ -85,12 +90,12 @@ test('postcard excludes the old shared summary when the report contains the priv
 })
 
 
-test('legacy private letter is sealed in the shared reading panel', () => {
+test('legacy private letter shows safe Prisma Max notice and never leaks letter body', () => {
   const tree = nodes(ReviewCards({
     review: { title: 'Legacy sample', self_letter: 'Synthetic letter body' },
     t: key => key, style: 'greek', lang: 'en',
   }))
-  assert.ok(tree.some(node => node.props?.className === 'mel-card mel-envelope'))
+  assert.ok(tree.some(node => node.props?.className === 'mel-card mel-empty mel-legacy-notice'))
   assert.doesNotMatch(JSON.stringify(tree), /Synthetic letter body/)
 })
 

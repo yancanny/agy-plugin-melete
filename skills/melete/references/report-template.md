@@ -131,7 +131,7 @@ by: {做回顾的 AI}
 
 执行 [SKILL.md](../SKILL.md) 的组装和校验命令。最终卡片保留 `title`、`eventTitle`、`body` 与证据等原有字段，`body` 为 `${eventTitle}\n\n${analysis.trim()}`，草稿字段 `analysis` 在组装后移除。正文忽略首尾空白后，首段逐字等于 `eventTitle`。Markdown 或聊天文本以 `title` 作卡片小标题，以同样的首段顺序呈现正文。已保存的旧报告继续用原有标题和正文阅读。
 
-## 五、自由复盘（`freeReview` · Prisma Pro 互动万花筒）
+## 五、自由复盘（`freeReview` · Prisma Max 互动万花筒）
 
 每次复盘在同一轮交付常规四域报告与一份**单一版本**的**自由复盘**（仅依据公共三域 H/A/S 的 `eventTitle`、精选脱敏短原话与现场切片，不含「自我观察」）：
 
