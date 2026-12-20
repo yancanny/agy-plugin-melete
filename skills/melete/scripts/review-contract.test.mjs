@@ -15,6 +15,12 @@ import {
   paginateFreeReview,
   promoFooterHtml,
   promoFooterText,
+  pickFreeLayout,
+  renderFreeReviewSectionHtml,
+  sanitizeCustomSvg,
+  selectFreeReviewForExport,
+  COVER_KINDS,
+  FREE_LAYOUTS,
 } from './free-review.mjs';
 import { renderDeckHtml } from './render-share.mjs';
 import { checkShare, isStaticHtml } from './check-share.mjs';
@@ -393,4 +399,94 @@ test('regression: heading-only and card-in-blocks rejected, legacy UTC and 最�
       if (b.type === 'prose') assert.ok(b.text.endsWith('。'), 'split must respect sentence boundary');
     }
   }
+});
+
+test('Prisma Pro: kaleidoscope cards, SVG sanitizer, blind-box layout, Option A export, static HTML & share deck', () => {
+  // 1. 10 cover kinds & 3 blind-box layouts
+  assert.equal(COVER_KINDS.length, 10);
+  assert.deepEqual(FREE_LAYOUTS, ['editorial', 'bento', 'masonry']);
+  assert.ok(FREE_LAYOUTS.includes(pickFreeLayout('seed-alpha')));
+  assert.equal(pickFreeLayout('seed-alpha'), pickFreeLayout('seed-alpha'));
+
+  // 2. SVG sanitizer rejects all dangerous patterns while preserving clean geometry
+  assert.equal(sanitizeCustomSvg('<svg viewBox="0 0 100 100"><script>alert(1)</script></svg>'), '');
+  assert.equal(sanitizeCustomSvg('<svg viewBox="0 0 100 100"><rect width="10" height="10" onclick="alert(1)"/></svg>'), '');
+  assert.equal(sanitizeCustomSvg('<svg viewBox="0 0 100 100"><foreignObject><div>x</div></foreignObject></svg>'), '');
+  assert.equal(sanitizeCustomSvg('<svg viewBox="0 0 100 100"><image href="https://evil.example/a.png"/></svg>'), '');
+  assert.equal(sanitizeCustomSvg('<svg viewBox="0 0 100 100"><path d="M0,0 L10,10" fill="url(javascript:alert(1))"/></svg>'), '');
+  const cleanSvg = sanitizeCustomSvg('<svg viewBox="0 0 200 100"><rect x="10" y="10" width="80" height="40" rx="8" fill="#181722" stroke="var(--ac)" stroke-width="1.5"/><text x="50" y="34" fill="#fff" text-anchor="middle">节点</text></svg>');
+  assert.ok(cleanSvg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'));
+  assert.ok(cleanSvg.includes('<text'));
+
+  // 3. Full 12-card kaleidoscope normalization + single bad card graceful degradation
+  const fr = normalizeFreeReview({
+    title: '这一段里的底色',
+    coverKind: 'book',
+    layout: 'masonry',
+    voice: 'candid-partner',
+    tasteProfile: {
+      heading: '品味、喜好和怎么拍板',
+      items: [
+        { label: '审美', text: '克制，不抢戏', evidence: '二维码回文末' },
+        { label: '偏好', text: '先要草图', evidence: '不动插件' },
+        { label: '拍板', text: '信任执行不信任拍板', evidence: '睡前划停手线' },
+      ],
+    },
+    cards: [
+      { type: 'mindmap', tone: 'indigo', kicker: '思维导图', title: '最后一寸', center: '最后一寸', nodes: [{ label: '验收', detail: '写死结尾' }, { label: '撤回', detail: '不进记忆' }], priority: 1 },
+      { type: 'modeMeter', tone: 'amber', title: '清醒 vs 睡前', states: [{ label: '清醒', meters: [{ label: '自主', valueLabel: '收紧', percent: 35 }], note: '按步盯' }, { label: '睡前', meters: [{ label: '自主', valueLabel: '放行', percent: 80 }], note: '点名外包' }], priority: 1 },
+      { type: 'miniMock', tone: 'rose', title: '二维码位置', before: { label: 'AI 放的', note: '右上角' }, after: { label: '你改的', note: '文末小链接' }, priority: 2 },
+      { type: 'flipCard', tone: 'plum', title: '一次反差', front: { label: '正面', text: '写入 7 条记忆' }, back: { label: '背面', text: '当轮撤回' }, priority: 1 },
+      { type: 'spectrum', tone: 'jade', title: '松紧光谱', leftLabel: '紧', rightLabel: '松', marks: [{ label: '验收', pos: 10, detail: '最紧' }, { label: '草图', pos: 90, detail: '最松' }], priority: 2 },
+      { type: 'dotMatrix', tone: 'sky', title: '关键落点', total: 30, active: [{ index: 2, label: '9月', detail: '定调' }], priority: 3 },
+      { type: 'splitBar', tone: 'indigo', title: '分工天平', left: { label: '你留的', percent: 45, items: ['口径', '审美'] }, right: { label: 'AI 接的', percent: 55, items: ['检索', '改文件'] }, priority: 2 },
+      { type: 'pills', tone: 'plum', title: '避雷清单', items: ['模板占位页', '无副本覆盖'], priority: 3 },
+      { type: 'timeline', tone: 'jade', title: '松紧变化', items: [{ when: '9月', label: '收紧', text: '写死结尾' }, { when: '12月', label: '放手', text: '点名外包' }], priority: 2 },
+      { type: 'stamp', tone: 'rose', kicker: '原话切片', text: '先不要直接改我插件。', date: '11 月', priority: 1 },
+      { type: 'note', tone: 'amber', title: '一点代价', text: '护栏常常事后补。', priority: 3 },
+      { type: 'customDiagram', tone: 'sky', title: '安全定制图', svg: cleanSvg, caption: '纯白名单几何图解。', priority: 2 },
+      { type: 'customDiagram', tone: 'rose', title: '恶意注入应退化', svg: '<svg viewBox="0 0 100 100"><script>bad()</script></svg>', caption: 'SAFE_FALLBACK_CAPTION', priority: 3 },
+    ],
+  });
+  assert.equal(fr.mode, 'kaleidoscope');
+  assert.equal(fr.layout, 'masonry');
+  assert.equal(fr.coverKind, 'book');
+  assert.equal(fr.cards.length, 13);
+  assert.equal(fr.cards[12].type, 'note', 'malicious SVG must downgrade cleanly to plain note');
+  assert.equal(fr.cards[12].text, 'SAFE_FALLBACK_CAPTION');
+
+  // 4. Pagination respects 4-page cap with whole cards and priority ordering
+  const kpPages = paginateFreeReview(fr, { maxPages: 4 });
+  assert.ok(kpPages.length >= 2 && kpPages.length <= 4);
+  assert.equal(kpPages[0].cards[0].type, 'tasteProfile');
+  assert.equal(kpPages[0].mode, 'kaleidoscope');
+
+  // 5. Option A export selector: public-quotes & public-isolated kept, untagged legacy omitted
+  assert.ok(selectFreeReviewForExport({ freeReview: fr, meta: { generation: { freeReviewSource: 'public-quotes' } } }, { includeSelf: false }));
+  assert.ok(selectFreeReviewForExport({ freeReview: fr, meta: { generation: { freeReviewSource: 'public-isolated' } } }, { includeSelf: false }));
+  assert.equal(selectFreeReviewForExport({ freeReview: fr, meta: {} }, { includeSelf: false }), null);
+
+  // 6. Static HTML renderer outputs pure static expanded infographics with single external link
+  const sectionHtml = renderFreeReviewSectionHtml(fr, 'zh');
+  assert.ok(sectionHtml.includes('kp-taste'));
+  assert.ok(sectionHtml.includes('kp-mm-svg'));
+  assert.ok(!sectionHtml.includes('<script'));
+  const fullHtml = renderMeleteReviewHtml({
+    title: '先停在这里',
+    prelude: '精悍总评两句话。',
+    lang: 'zh',
+    promoFooterYear: 2026,
+    freeReview: fr,
+  });
+  assert.equal(isStaticHtml(fullHtml), true);
+  assert.ok(fullHtml.includes('hero-summary'));
+  assert.deepEqual(fullHtml.match(/<a\s+[^>]*href="https?:\/\/[^"]+"/g) || [], [`<a href="${MELETE_SKILL_URL}"`]);
+
+  // 7. Share deck renders kaleidoscope pages cleanly without errors
+  const deckHtml = renderDeckHtml({ title: '先停在这里', lang: 'zh', rangeKind: 'year', year: 2026, freeReview: fr });
+  assert.ok(deckHtml.includes('data-page="free-1"'));
+  assert.ok(deckHtml.includes('kp-share-content'));
+  assert.ok(deckHtml.includes('kp-taste'));
+  assert.ok(deckHtml.includes('kp-mm-svg'));
+  assert.equal(checkShare(deckHtml).errors.length, 0);
 });

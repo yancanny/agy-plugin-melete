@@ -1,6 +1,6 @@
 {
   "name": "melete",
-  "skill_version": "0.6.0",
+  "skill_version": "0.7.0",
   "lens_version": "0.5.3",
   "commit": "3fc82000d93171cb33c9ba20593fdaace082dd05",
   "commit_scope": "upstream_base",
@@ -34,5 +34,5 @@
       ]
     }
   },
-  "release": "Melete 2026.12.20 · 明辨 Plus"
+  "release": "Melete 2026.12.20 · Prisma Pro"
 }

@@ -19,7 +19,7 @@ export const name = 'agy-plugin-melete'
 const PLUGIN_DIR = fileURLToPath(new URL('../', import.meta.url))
 const updates = createPluginUpdates(fileURLToPath(new URL('../', import.meta.url)), 'github')
 const VERSION = updates.version
-const RELEASE = '2026.12.20 · 明辨 Plus'
+const RELEASE = '2026.12.20 · Prisma Pro'
 const EDITION = 'Antigravity'
 const CHANGELOG_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']
 

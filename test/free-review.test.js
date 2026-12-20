@@ -323,10 +323,9 @@ test('regression: public free-review input isolates I domain, HTML respects incl
   })
   const freeCall = captured.find(c => c.stage === 'free')
   assert.ok(freeCall)
-  assert.ok(freeCall.user.includes('合成观察正文'))
-  assert.ok(!freeCall.user.includes('PUBLIC_H_FACT'))
+  assert.ok(freeCall.user.includes('PUBLIC_H_FACT'))
   assert.ok(!freeCall.user.includes('PRIVATE_I_SECRET_FACT'))
-  assert.equal(run.freeReviewSource, 'public-isolated')
+  assert.equal(run.freeReviewSource, 'public-quotes')
 
   const trustedReview = {
     meta: {
@@ -442,7 +441,8 @@ test('audit regression: real dist/client.js respects includeSelf, shareBlocks, p
       return JSON.stringify({ cards: [] })
     },
   })
-  assert.ok(freePromptUser.includes('不含原话的公开分析结论'))
-  assert.ok(!freePromptUser.includes(sharedRaw))
+  assert.ok(freePromptUser.includes('公开事件概述'))
+  assert.ok(freePromptUser.includes(sharedRaw))
+  assert.ok(!freePromptUser.includes('不含原话的公开分析结论'))
   assert.ok(!freePromptUser.includes(privateIntent))
 })

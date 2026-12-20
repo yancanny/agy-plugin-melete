@@ -104,7 +104,7 @@ test('the native job exposes one usable ticket at a time for four domains and th
     assert.fail('Stage did not advance')
   }
   const tickets = new Set()
-  for (const [index, marker] of ['你的用法', 'AI 的表现', '社会互动', '自我观察', '扉页总评', '自由复盘'].entries()) {
+  for (const [index, marker] of ['你的用法', 'AI 的表现', '社会互动', '自我观察', '精悍总评', '万花筒自由复盘'].entries()) {
     const ticket = await waitFor(() => {
       const value = task.job().ticket
       return value && !tickets.has(value) ? value : null

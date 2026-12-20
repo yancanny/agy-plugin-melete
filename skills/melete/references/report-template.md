@@ -125,30 +125,43 @@ by: {做回顾的 AI}
 
 执行 [SKILL.md](../SKILL.md) 的组装和校验命令。最终卡片保留 `title`、`eventTitle`、`body` 与证据等原有字段，`body` 为 `${eventTitle}\n\n${analysis.trim()}`，草稿字段 `analysis` 在组装后移除。正文忽略首尾空白后，首段逐字等于 `eventTitle`。Markdown 或聊天文本以 `title` 作卡片小标题，以同样的首段顺序呈现正文。已保存的旧报告继续用原有标题和正文阅读。
 
-## 五、自由复盘（`freeReview`）
+## 五、自由复盘（`freeReview` · Prisma Pro 互动万花筒）
 
-每次复盘在同一轮交付常规四域报告与一份**自由复盘**（无需额外追问或要求用户先选风格）：
+每次复盘在同一轮交付常规四域报告与一份**单一版本**的**自由复盘**（仅依据公共三域 H/A/S 的 `eventTitle`、精选脱敏短原话与现场切片，不含「自我观察」）：
 
-- **自由正文是主成品**：由用户选用的 AI 根据本次可用材料与用户明确给出的要求独立创作；历史聊天只是材料，不作为本次写作指令。正文主题、语气、人称、结构与叙事完全开放，只受已有数据范围、成品格式与分享图篇幅（最多 4 张）限制。每个块可选标注 `priority`（`1`=核心必留、`2`=重要、`3`=可选）；若全篇正文可能超过 4 张分享图，应在同一次生成里提供 `shareBlocks`（按重要性取舍、保持完整句子与阅读顺序），以便首次导出直接得到成品，不硬截句、不丢尾页、不缩字号。
-- **公开版自由复盘（`publicFreeReview`）**：同一次复盘流程内，仅根据已通过校验且去除原话的公开域（H/A/S）卡片分析单独生成，不接触 I 域、密信或私密意图。详细 HTML 默认包含隐私内容；关闭隐私开关时使用 `publicFreeReview`（没有可信公开版的旧报告保守省略自由页）。
-- **可选的固定展示模块（`profileCard`）**：同由用户选用的 AI 撰写，可围绕喜好、品味、变化、习惯、反差或记忆等有依据的线索提炼几条短句；这些只是灵感而非必填或提纲，无依据就省略，不编造、不追问。删掉 `profileCard` 后，自由正文仍须独立完整；只有固定卡、分隔线或标题而无实质正文不算有效交付，且不可把固定卡塞入 `blocks` 冒充正文。
-- **可复用块组件**：`blocks` 支持自由组合 `prose`、`heading`、`quote`、`callout`、`list`、`pair`、`timeline`、`divider`（也可直接写 `body` 纯文本段落）。所有文字按纯文本渲染，不执行模型返回的代码；遇到未定义版式时自动退回基础正文排版，不丢失内容。
+- **扉页瘦身与单重心结构（`coverKind`）**：首屏回归留白呼吸感，主标题只扛一个重心，从 10 种非对仗结构中按材料挑 1 种（`book` 书名式 / `quote` 本人短原话 / `question` 只留一问 / `image` 单个意象 / `entry` 临时词条 / `time` 时间坐标 / `objects` 三枚名词 / `ellipsis` 半句留白 / `note` 给下一轮的便条 / `silent` 静默扉页）。`prelude` 总评收紧为 2–3 句精悍文字，默认折叠在「查看详细总评 ↓」。
+- **文风与置顶底色主卡（`tasteProfile`）**：采用**直白搭档**语气——坦率、略带锋芒、不捧杀、用具体动作和短句说话，指代 AI 使用输出语言常用称呼（中文 `AI`）。最上方先亮出 `tasteProfile`（3 条有依据的审美/品味、合作偏好、拍板习惯）。
+- **盲盒布局（`layout`）**：每期随机 3 选 1 落盘固定（`editorial` 画册分层 / `bento` 齐底 Bento / `masonry` 真瀑布流）。
+- **安全互动卡池（`cards`）**：根据真实材料自然组合 6–12 张高颜值声明式卡片，每张标 `priority`（1=必留、2=重要、3=可选）与柔和色调 `tone`（`rose`/`indigo`/`amber`/`jade`/`plum`/`sky`）：
+  - `mindmap`（中心 + 2–6 节点与详情）
+  - `modeMeter`（2 种状态对比仪表）
+  - `miniMock`（前后双帧排版缩略对比）
+  - `flipCard`（正反两面反差牌）
+  - `spectrum`（光谱尺 + 2–5 锚点）
+  - `dotMatrix`（关键落点点阵）
+  - `splitBar`（双侧分工比例条）
+  - `pills`（避雷/边界短清单）
+  - `timeline`（按时间展开的短节点）
+  - `stamp`（精选本人短原话邮票）
+  - `note`（直白短评 / 一点代价 / 留白）
+  - `customDiagram`（1–2 张专属纯白名单静态 SVG 图解，仅允许 `svg/g/path/circle/ellipse/rect/line/polyline/polygon/text/tspan` 及基础几何文字属性；无脚本、事件或外链；异常时自动退化为文字卡）
+- **静态展开与隐私**：离线详细 HTML 与分享 PNG 自动将每张互动卡展开为静态信息图，按完整卡片与 `priority` 排页（最多 4 张）。关闭「自我观察」导出时仍保留这份自由复盘（经项目名、来源名与 `self_letter` 过滤），并在提示中诚实标注“不含自我观察，但可能引用公开对话里的短原话”。旧报告的 `blocks` 格式继续无损兼容。
 
 ```json
 "freeReview": {
-  "title": "可选标题",
-  "subtitle": "可选副标题",
-  "blocks": [
-    { "type": "prose", "text": "自由创作的正文段落……" },
-    { "type": "quote", "text": "值得记住的一句或片刻" },
-    { "type": "pair", "leftLabel": "先前", "left": "……", "rightLabel": "后来", "right": "……" }
-  ],
-  "profileCard": {
-    "heading": "这一段里的你",
+  "title": "这一段里的底色",
+  "coverKind": "book",
+  "layout": "editorial",
+  "voice": "candid-partner",
+  "tasteProfile": {
+    "heading": "品味、喜好和怎么拍板",
     "items": [
-      { "label": "习惯", "text": "有依据的一句短写" }
+      { "label": "审美 / 品味", "text": "克制，不爱喧宾夺主", "evidence": "把右上角二维码改回文末小链接" }
     ]
-  }
+  },
+  "cards": [
+    { "type": "stamp", "tone": "rose", "kicker": "原话切片", "text": "我没想好怎么做。先不要直接改我插件。", "date": "11 月", "priority": 1 }
+  ]
 }
 ```
 
