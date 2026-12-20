@@ -1,5 +1,12 @@
 # Notes de version
 
+## 0.4.0 — 2026.12.20
+
+- Ajout de la page « Réflexion libre » après la lettre personnelle, générée en une seule passe (local ou cloud Antigravity) avec carte facultative fondée (activée par défaut, désactivable dans Plus → Avancé, sans page vide).
+- Mise à jour des cartes de partage et du HTML hors ligne : titre « L’IA et moi… » avec date d’origine conservée lors des réexports, Réflexion libre dès la page 2 (4 pages max) avant les cartes standard et pied de page unique melete-skill en fin de série (avec lien GitHub en HTML).
+- La réflexion libre est exportée en entier si elle tient. Au-delà de quatre pages, les paragraphes entiers choisis par l’IA sont prioritaires. Le HTML inclut l’observation de soi par défaut. Si vous la désactivez, la réflexion libre fondée sur les cartes publiques reste présente.
+- Synchronisation du Skill intégré melete-skill vers v0.6.0 et passage du code propre du plugin et du Skill d’Apache-2.0 à MITNC-1.0 (licence personnalisée à code source disponible) ; les contributions externes antérieures et versions précédentes gardent Apache-2.0, React (MIT) et la grille (CC BY 4.0) restent inchangés.
+
 ## 0.3.9 — 2026.12.20
 
 - Les images longues partagées ne dupliquent plus le titre de fait sur les cartes à double titre, les numéros de page intérieurs ne chevauchent plus l’emblème solaire/lunaire et les exports très hauts sont découpés en plusieurs fichiers. Le HTML détaillé hors ligne conserve les sauts de paragraphe et traduit les titres de domaines dans les 9 langues. En anglais, les notes de version des réglages s’affichent uniquement en anglais. Le Skill intégré corrige aussi le pied de page répété dans les images et le HTML.

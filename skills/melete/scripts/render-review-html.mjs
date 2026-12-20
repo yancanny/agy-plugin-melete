@@ -9,6 +9,7 @@ import { checkShare, readShareFile } from './check-share.mjs';
 import { CIV_STYLES, formatSkillDim, pickCivilizationStyle, shareLocale } from './render-share.mjs';
 import { assertValidReview } from './review-contract.mjs';
 import { isSelfObservation, renderMeleteReviewHtml } from './review-html-renderer.mjs';
+import { buildCoverMeta, normalizeFreeReview } from './free-review.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -142,6 +143,9 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
     stats: data.recentUpdate.stats || null,
   } : null;
 
+  const cover = buildCoverMeta(data, lang);
+  const freeReview = normalizeFreeReview(data.freeReview, redact);
+
   return renderMeleteReviewHtml({
     lang,
     style: styleId,
@@ -155,9 +159,11 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
     anchorTime: redact(data.anchorTime || data.meta?.rhythmDetail?.anchor_moment || ''),
     domains,
     selfDomain,
+    freeReview,
     experiments,
     recentUpdate,
     methods: loadCatalogMethods(),
+    promoFooterYear: cover.footerYear,
     formatDim: raw => formatSkillDim(raw, locale),
   });
 }

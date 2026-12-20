@@ -20,6 +20,15 @@ import { checkShare, readShareFile, shareText } from './check-share.mjs';
 
 import { assertValidReview, shareCardText } from './review-contract.mjs';
 import { isSelfObservation } from './review-html-renderer.mjs';
+import {
+  aiAttributionText,
+  buildCoverMeta,
+  freeReviewLabels,
+  normalizeFreeReview,
+  paginateFreeReview,
+  promoFooterHtml,
+  renderFreeBlockHtml,
+} from './free-review.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -48,10 +57,12 @@ function present(v) {
 
 export function fill(tpl, data) {
   const labels = { ...(LABELS[data.lang] || LABELS.en), ...(data.labels || {}) };
+  const cover = buildCoverMeta(data, data.lang || 'zh');
   const aiSource = data.ai && typeof data.aiSource === 'string' ? data.aiSource.trim() : '';
-  const sourceNote = data.lang === 'zh'
-    ? 'AI 生成的个人复盘，基于分享者选定的会话。' + (aiSource ? ' 名称仅标明对应记录的来源，所提及的厂商未审核或背书。' : '')
-    : 'AI-generated personal review of selected sessions.' + (aiSource ? ' Names identify the cited sources. No provider review or endorsement.' : '');
+  const sourceNote = (data.lang || 'zh').startsWith('zh')
+    ? '由你选用的 AI 生成的个人复盘，基于分享者选定的会话。' + (aiSource ? ' 名称仅标明对应记录的来源，所提及的厂商未审核或背书。' : '')
+    : `${aiAttributionText(data.lang || 'en')}. Personal review of selected sessions.` + (aiSource ? ' Names identify the cited sources. No provider review or endorsement.' : '');
+  const promoHtml = promoFooterHtml(data.lang || 'zh', cover.footerYear);
   data = { ...data, aiSource, sourceNote };
   let html = tpl.replace(/^<!doctype html>\s*<!--[\s\S]*?-->\s*/i, '<!doctype html>\n');
   html = html.replace(/<!--each:(\w+)-->([\s\S]*?)<!--\/each:\1-->/g, (_, key, body) =>
@@ -65,6 +76,7 @@ export function fill(tpl, data) {
         })).join(''));
   html = html.replace(/<!--if:(\w+)-->([\s\S]*?)<!--\/if:\1-->/g, (_, key, body) => (present(data[key]) ? body : ''));
   html = html.replace(/\{\{label\.(\w+)\}\}/g, (_, k) => esc(labels[k] || ''));
+  html = html.replace(/\{\{promoFooterHtml\}\}/g, () => promoHtml);
   html = html.replace(/\{\{(\w+)\}\}/g, (_, k) => esc(data[k]));
   return html;
 }
@@ -219,7 +231,7 @@ export function matchSkillMethods(matchedDims = [], lang = 'zh', limit = 3) {
 }
 
 function isDeckData(data) {
-  return Boolean(data && (data.deck || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.ai_side?.mirrors) || Array.isArray(data.society) || Array.isArray(data.self) || Array.isArray(data.inner) || Array.isArray(data.matchedDims) || Array.isArray(data.methods) || data.advice || data.chapterQuestions));
+  return Boolean(data && (data.deck || data.freeReview || Array.isArray(data.usage) || Array.isArray(data.aiCards) || Array.isArray(data.ai_side?.mirrors) || Array.isArray(data.society) || Array.isArray(data.self) || Array.isArray(data.inner) || Array.isArray(data.matchedDims) || Array.isArray(data.methods) || data.advice || data.chapterQuestions));
 }
 
 export const CIV_STYLES = {
@@ -255,18 +267,20 @@ export function formatSkillDim(raw, locale) {
   return locale.dimensions[code] || locale.dimensions[code.split('.')[0]] || value;
 }
 
-export function renderDeckHtml(data, { includeSelf = true, style = '', theme = 'auto' } = {}) {
+export function renderDeckHtml(data, { includeSelf = true, includeFree = true, includeCover = true, style = '', theme = 'auto' } = {}) {
   const lang = data.lang || data.meta?.lang || 'zh';
   const isZh = lang.startsWith('zh');
   const locale = shareLocale(lang);
   const styleId = pickCivilizationStyle(lang, style || data.style);
   const civ = CIV_STYLES[styleId] || CIV_STYLES.chinese;
   const labels = { ...(LABELS[lang] || LABELS.en), ...(data.labels || {}) };
+  const freeLabels = freeReviewLabels(lang);
+  const cover = buildCoverMeta(data, lang);
   const kindMap = locale.kindLabels;
   const aiSource = typeof data.aiSource === 'string' ? data.aiSource.trim() : '';
   const sourceNote = isZh
-    ? 'AI 生成的个人复盘，基于分享者选定的会话。' + (aiSource ? ' 名称仅标明对应记录的来源，所提及的厂商未审核或背书。' : '')
-    : 'AI-generated personal review of selected sessions.' + (aiSource ? ' Names identify the cited sources. No provider review or endorsement.' : '');
+    ? '由你选用的 AI 生成的个人复盘，基于分享者选定的会话。' + (aiSource ? ' 名称仅标明对应记录的来源，所提及的厂商未审核或背书。' : '')
+    : `${aiAttributionText(lang)}. Personal review of selected sessions.` + (aiSource ? ' Names identify the cited sources. No provider review or endorsement.' : '');
   const rawAiCards = Array.isArray(data.aiCards) && data.aiCards.length ? data.aiCards : (Array.isArray(data.ai_side?.mirrors) ? data.ai_side.mirrors : []);
   const methods = Array.isArray(data.methods) && data.methods.length
     ? data.methods.slice(0, 3)
@@ -290,7 +304,7 @@ export function renderDeckHtml(data, { includeSelf = true, style = '', theme = '
   const selfQuestion = data.selfQuestion || data.chapterQuestions?.I || '';
   const monthlyPulse = Array.isArray(data.monthlyPulse) ? data.monthlyPulse : data.meta?.rhythmDetail?.monthly_intensity;
   const anchorTime = data.anchorTime || data.meta?.rhythmDetail?.anchor_moment || '';
-  const rangeText = typeof data.range === 'string' && data.range ? data.range : (data.meta?.rangeLabel || (typeof data.meta?.range === 'string' ? data.meta.range : ''));
+  const rangeText = cover.subtitleDate || (typeof data.range === 'string' && data.range ? data.range : (data.meta?.rangeLabel || (typeof data.meta?.range === 'string' ? data.meta.range : '')));
 
   const recent = data.recentUpdate;
   const recentCount = recent?.stats?.withUserInput;
@@ -300,32 +314,48 @@ export function renderDeckHtml(data, { includeSelf = true, style = '', theme = '
       : `${recent.year} year to date · ${recentCount} conversations (counted separately)`)
     : '';
   const coverNote = legacyPrivateOverview ? '' : (data.shareCoverNote || data.prelude || data.summary || '');
+  const coverExtraTitle = !legacyPrivateOverview && data.title && data.title !== cover.title ? data.title : '';
   const pages = [];
-  pages.push({
-    id: 'overview',
-    title: locale.pages.overview.title,
-    sub: locale.pages.overview.sub,
-    body: () => `
-      <div class="hero">
-        <div class="top"><span class="mark">${isZh ? '复盘' : 'Μ'}</span><span class="word">Melete</span><span class="range">${esc(rangeText)}</span></div>
-        <h1 class="headline">${esc(legacyPrivateOverview ? locale.pages.overview.title : (data.title || ''))}</h1>
-        ${coverNote ? `<p class="summary">${emph(coverNote)}</p>` : ''}
-      </div>
-      <div class="content">
-        ${(data.numbers || []).length ? `<div class="nums">${(data.numbers || []).slice(0, 4).map(n => `<div class="num"><b>${esc(n.value)}</b><span>${esc(n.label)}</span></div>`).join('')}</div>` : ''}
-        ${Array.isArray(monthlyPulse) && monthlyPulse.length === 12 && monthlyPulse.some(v => v > 0) ? (() => {
-          const mx = Math.max(1, ...monthlyPulse);
-          const bars = monthlyPulse.map((v, i) => {
-            const bh = Math.max(8, Math.round(84 * (v / mx)));
-            const x = 10 + i * 70;
-            return `<rect x="${x}" y="${96 - bh}" width="46" height="${bh}" rx="8" fill="var(--ac)" opacity="${(0.28 + 0.72 * v / mx).toFixed(2)}"/><text x="${x + 23}" y="122" text-anchor="middle" font-size="18" fill="var(--sub)">${i + 1}</text>`;
-          }).join('');
-          return `<div class="panel"><div class="panel-head"><span>${esc(locale.pulseTitle)}</span>${anchorTime ? `<b>${esc(anchorTime)}</b>` : ''}</div><svg viewBox="0 0 856 132" width="100%" height="132">${bars}</svg></div>`;
-        })() : ''}
-        ${recentLine ? `<div class="panel">${esc(recentLine)}</div>` : ''}
-        ${!legacyPrivateOverview && data.question ? `<div class="q">${esc(data.question)}</div>` : ''}
-      </div>`,
-  });
+  if (includeCover) {
+    pages.push({
+      id: 'overview',
+      title: locale.pages.overview.title,
+      sub: locale.pages.overview.sub,
+      body: () => `
+        <div class="hero">
+          <div class="top"><span class="mark">${isZh ? '复盘' : 'Μ'}</span><span class="word">Melete</span>${rangeText ? `<span class="range">${esc(rangeText)}</span>` : ''}</div>
+          <h1 class="headline">${esc(cover.title)}</h1>
+          ${cover.subtitleDate ? `<p class="cover-date">${esc(cover.subtitleDate)}</p>` : ''}
+          ${coverExtraTitle ? `<p class="cover-epigraph">${esc(coverExtraTitle)}</p>` : ''}
+          ${coverNote ? `<p class="summary">${emph(coverNote)}</p>` : ''}
+        </div>
+        <div class="content">
+          ${(data.numbers || []).length ? `<div class="nums">${(data.numbers || []).slice(0, 4).map(n => `<div class="num"><b>${esc(n.value)}</b><span>${esc(n.label)}</span></div>`).join('')}</div>` : ''}
+          ${Array.isArray(monthlyPulse) && monthlyPulse.length === 12 && monthlyPulse.some(v => v > 0) ? (() => {
+            const mx = Math.max(1, ...monthlyPulse);
+            const bars = monthlyPulse.map((v, i) => {
+              const bh = Math.max(8, Math.round(84 * (v / mx)));
+              const x = 10 + i * 70;
+              return `<rect x="${x}" y="${96 - bh}" width="46" height="${bh}" rx="8" fill="var(--ac)" opacity="${(0.28 + 0.72 * v / mx).toFixed(2)}"/><text x="${x + 23}" y="122" text-anchor="middle" font-size="18" fill="var(--sub)">${i + 1}</text>`;
+            }).join('');
+            return `<div class="panel"><div class="panel-head"><span>${esc(locale.pulseTitle)}</span>${anchorTime ? `<b>${esc(anchorTime)}</b>` : ''}</div><svg viewBox="0 0 856 132" width="100%" height="132">${bars}</svg></div>`;
+          })() : ''}
+          ${recentLine ? `<div class="panel">${esc(recentLine)}</div>` : ''}
+          ${!legacyPrivateOverview && data.question ? `<div class="q">${esc(data.question)}</div>` : ''}
+        </div>`,
+    });
+  }
+
+  // 有封面时自由复盘从第 2 张开始，无封面从第 1 张开始；自由正文加固定模块最多 4 张，全部排完再接常规报告。
+  const freePages = includeFree ? paginateFreeReview(data.freeReview) : [];
+  for (const fp of freePages) {
+    pages.push({
+      id: `free-${fp.index + 1}`,
+      title: fp.index === 0 ? (fp.title || freeLabels.tab) : `${freeLabels.tab} · ${fp.index + 1}/${fp.total}`,
+      sub: fp.index === 0 ? (fp.subtitle || freeLabels.sub) : aiAttributionText(lang),
+      body: () => `<div class="content fr-share-content">${fp.blocks.map(b => renderFreeBlockHtml(b, lang)).join('')}${fp.index === fp.total - 1 ? `<p class="fr-share-attr">${esc(aiAttributionText(lang))}</p>` : ''}</div>`,
+    });
+  }
 
 function skillMomentTag(rawDim, isZh) {
   const p = (String(rawDim || '').toUpperCase().match(/^[HASI]\d/) || [''])[0];
@@ -421,12 +451,17 @@ function skillMomentTag(rawDim, isZh) {
   };
 
   const total = pages.length;
+  const promoHtml = promoFooterHtml(lang, cover.footerYear);
   const sections = pages.map((p, i) => {
     const num = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
     const vol = styleId === 'chinese' && isZh ? (civ.nums[i] || String(i + 1)) : String(i + 1).padStart(2, '0');
-    const head = p.id === 'overview' ? '' : `<header class="inner-head"><div class="top"><span class="mark">${esc(civ.mark)}</span><span class="word">Melete</span><span class="range">${esc(rangeText)}</span><span class="pno">${num}</span></div><div class="kicker">${esc(vol)}</div><h1>${esc(p.title)}</h1><p class="sub">${esc(p.sub)}</p>${renderDirBar(p.id)}</header>`;
+    const head = p.id === 'overview' ? '' : `<header class="inner-head"><div class="top"><span class="mark">${esc(civ.mark)}</span><span class="word">Melete</span>${rangeText ? `<span class="range">${esc(rangeText)}</span>` : ''}<span class="pno">${num}</span></div><div class="kicker">${esc(vol)}</div><h1>${esc(p.title)}</h1><p class="sub">${esc(p.sub)}</p>${renderDirBar(p.id)}</header>`;
     const sigText = /^Melete\b/.test(labels.signature) ? labels.signature : `Melete · ${labels.signature}`;
-    const foot = data.signature === false ? '' : `<footer class="foot"><p class="sn">${esc(sourceNote)}</p><div class="foot-row"><span>${esc(sigText)}</span><span class="pno">${num}</span></div></footer>`;
+    const isLast = i === total - 1;
+    const promoStrip = isLast ? `<p class="promo-foot">${promoHtml}</p>` : '';
+    const foot = data.signature === false
+      ? (promoStrip ? `<footer class="foot">${promoStrip}</footer>` : '')
+      : `<footer class="foot"><p class="sn">${esc(sourceNote)}</p><div class="foot-row"><span>${esc(sigText)}</span><span class="pno">${num}</span></div>${promoStrip}</footer>`;
     return `<section class="mel-page" data-page="${esc(p.id)}" data-style="${esc(styleId)}">${head}${p.body()}${foot}</section>`;
   }).join('\n');
 
@@ -453,7 +488,9 @@ body{margin:0;background:#111;display:flex;flex-direction:column;align-items:cen
 .range{margin-left:auto;font-variant-numeric:tabular-nums;}
 .pno{font-family:var(--serif);color:var(--ac);font-variant-numeric:tabular-nums;}
 .headline{margin:44px 0 0;font-family:var(--serif);font-size:70px;line-height:1.22;overflow-wrap:anywhere;}
-.summary{margin:24px 0 0;font-size:32px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere;}
+.cover-date{margin:16px 0 0;font-size:28px;color:var(--ac);letter-spacing:.04em;font-variant-numeric:tabular-nums;}
+.cover-epigraph{margin:20px 0 0;font-family:var(--serif);font-size:36px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere;}
+.summary{margin:20px 0 0;font-size:32px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere;}
 .inner-head h1{margin:28px 0 0;font-family:var(--serif);font-size:62px;line-height:1.2;overflow-wrap:anywhere;}
 .inner-head .sub{margin:12px 0 0;font-size:28px;color:var(--sub);}
 .dir-bar{margin-top:22px;display:flex;flex-wrap:wrap;gap:14px 24px;font-size:24px;}
@@ -500,6 +537,34 @@ mark{background:rgba(184,145,63,.26);color:var(--ink);padding:2px 6px;border-rad
 .foot{margin-top:auto;padding:48px 80px 56px;color:var(--faint);}
 .sn{margin:0 0 18px;font-size:21px;line-height:1.45;}
 .foot-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:24px;}
+.promo-foot{margin:28px 0 0;padding-top:22px;border-top:1px dashed var(--line);font-size:22px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere;}
+.promo-foot a{color:var(--ac);text-decoration:underline;text-underline-offset:4px;}
+.fr-share-content{gap:28px;}
+.fr-h{margin:10px 0 0;font-family:var(--serif);font-size:44px;line-height:1.3;color:var(--ink);overflow-wrap:anywhere;}
+.fr-p{margin:0;font-size:34px;line-height:1.68;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;}
+.fr-quote{margin:0;padding:24px 32px;border-left:6px solid var(--ac);border-radius:0 18px 18px 0;background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+.fr-quote p{margin:0;font-family:var(--serif);font-size:36px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;}
+.fr-quote cite{display:block;margin-top:12px;font-style:normal;font-size:24px;color:var(--sub);}
+.fr-callout{padding:28px 34px;border-radius:20px;background:var(--card);border:2px solid color-mix(in srgb,var(--ac) 34%,var(--line));}
+.fr-callout-k,.fr-list-k,.fr-pair-k,.fr-profile-k{font-size:24px;font-weight:600;color:var(--ac);letter-spacing:.06em;margin-bottom:12px;}
+.fr-callout p{margin:0;font-size:32px;line-height:1.62;color:var(--sub);white-space:pre-line;overflow-wrap:anywhere;}
+.fr-list{padding:28px 34px;border-radius:20px;background:var(--card);border:2px solid var(--line);}
+.fr-list ul{margin:0;padding-left:34px;display:flex;flex-direction:column;gap:14px;}
+.fr-list li{font-size:32px;line-height:1.58;color:var(--ink);overflow-wrap:anywhere;}
+.fr-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;}
+.fr-pair-col{padding:26px 30px;border-radius:20px;background:var(--card);border:2px solid var(--line);}
+.fr-pair-col p{margin:0;font-size:30px;line-height:1.58;color:var(--ink);overflow-wrap:anywhere;}
+.fr-tl{padding:28px 34px;border-radius:20px;background:var(--card);border:2px solid var(--line);}
+.fr-tl ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:16px;}
+.fr-tl li{display:flex;gap:18px;align-items:baseline;font-size:31px;line-height:1.56;color:var(--ink);overflow-wrap:anywhere;}
+.fr-tl-w{flex:0 0 auto;font-weight:600;color:var(--ac);font-variant-numeric:tabular-nums;}
+.fr-div{border:0;border-top:2px dashed var(--line);margin:8px 0;}
+.fr-profile{padding:30px 36px;border-radius:22px;background:color-mix(in srgb,var(--ac) 7%,var(--card));border:2px solid color-mix(in srgb,var(--ac) 30%,var(--line));}
+.fr-profile-grid{display:flex;flex-direction:column;gap:14px;}
+.fr-profile-item{font-size:30px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;}
+.fr-profile-item b{color:var(--ac);margin-right:12px;}
+.fr-share-attr{margin:8px 0 0;font-size:23px;color:var(--faint);}
+@media (max-width:720px){.fr-pair{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -614,6 +679,8 @@ async function main() {
   const includeSelf = args.includes('--no-self') || args.includes('--public-only')
     ? false
     : (args.includes('--include-self') || deck);
+  const includeFree = !args.includes('--no-free');
+  const includeCover = !args.includes('--no-cover');
   const redactionPath = opt('--redactions');
   if (redactionPath) {
     const redactions = JSON.parse(readShareFile(redactionPath));
@@ -668,7 +735,7 @@ async function main() {
   const finalStyle = pickCivilizationStyle(data.lang, opt('--style') || data.style);
   if (deck) console.log(`✓ 文明风格：${CIV_STYLES[finalStyle]?.name || finalStyle} (${finalStyle})`);
   const html = deck
-    ? renderDeckHtml(data, { includeSelf, style: finalStyle, theme: chosenTheme })
+    ? renderDeckHtml(data, { includeSelf, includeFree, includeCover, style: finalStyle, theme: chosenTheme })
     : fill(readFileSync(join(here, '..', 'assets', 'share.html'), 'utf8'), data);
 
   const a = checkShare(deck ? '' : shareText(data, { includeSelf }), { data, includeSelf });

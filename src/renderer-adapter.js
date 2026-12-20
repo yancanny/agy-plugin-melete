@@ -1,3 +1,4 @@
+// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 // Antigravity 桌面端薄渲染器适配层（零外部依赖，可独立注入浏览器渲染器，也可在合成 DOM 中直接测试）。
 // 职责：
 // 1. 在 Antigravity 的原生侧栏挂载复盘入口。

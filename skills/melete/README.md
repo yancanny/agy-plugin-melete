@@ -14,7 +14,8 @@ Melete 是一个 Agent Skill。装进你常用的 AI 工具以后，对它说一
 
 - **四域完整回顾**：覆盖 **你的用法（优化建议）**、**AI 的表现（风险防范）**、**社会互动（外部应对）**、**自我观察（健康与心理提示）**。既看你怎么分工、核查与长进，也把 AI 的过度拒绝、家长主义、不听劝、盲试死循环、偷工改验收和迎合改口一起放进镜子里。
 - **双层专家文风**：标题给出有证据、有边界的判断，正文直接说人话、坦诚评价；机制说明自然嵌入专业词汇并附日常解释；每条观察都给出「判断依据 + 另一种解释」以及可核对出处。
-- **文字和图片一起交付**：支持本地渲染时，首轮复盘附上多页 PNG，随后询问是否需要详细交互 HTML。
+- **自由复盘（默认包含）**：由你选用的 AI 基于本次可用材料独立创作自由正文，并可附带一张有依据的固定展示模块（无依据则省略，删掉该卡后正文仍独立成立）。分享图从封面后的第 2 张起先排自由复盘（最多 4 张），再接常规报告，并在最后一张底部附一次 `melete-skill` 引导页脚。
+- **文字和图片一起交付**：支持本地渲染时，一次请求完成常规报告、自由复盘与整组多页 PNG，也可导出离线静态 HTML。
 - **自我观察（单独收起）**：只从你亲手写下的话与作息时间线索出发，默认收在信封里、不进入总评，分享前由你勾选是否包含；信封只是折叠阅读，不是加密；涉及身心健康时写明“AI 判断并不准确，请以医生的诊断为准”。
 
 ## 怎么用
@@ -73,7 +74,7 @@ scripts/                通用多宿主只读摘要与统计（melete-digest.mjs
 
 ## 许可
 
-- 代码（`scripts/`、`assets/`）：Apache License 2.0，见 `LICENSE`。
+- 代码（`scripts/`、`assets/`）：自 v0.6.0 起许可证从 Apache-2.0 切换为 **MITNC-1.0**（自定义源码可用许可，SPDX：`LicenseRef-MITNC-1.0`，见 `LICENSE`）；此前按 Apache-2.0 发布的旧版与副本仍保留原授权。
 - 照见图谱与文字规范（`references/`、`SKILL.md`）：CC BY 4.0。
 - “Melete”名称由作者保留：使用名称须注明来源，且不得用于查看他人数据的功能。详见 `NOTICE`。
 
@@ -87,7 +88,7 @@ Say “复盘” (debrief) to your AI, and Melete reads your past conversations 
 
 When you want to share, a second pass works strictly from the public three domains (never raw chat logs or Self-observation) to add optional highlights and render a local long image or self-contained HTML.
 
-Code under Apache-2.0; the Lens (`0.5.3`) and written spec under CC BY 4.0.
+Starting from v0.6.0, code license switched from Apache-2.0 to **MITNC-1.0** (custom source-available license, `LicenseRef-MITNC-1.0`; prior Apache-2.0 releases keep their original authorization). The Lens (`0.5.3`) and written spec remain under CC BY 4.0.
 
 ## Compare Melete versions
 

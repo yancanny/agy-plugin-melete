@@ -80,4 +80,4 @@ Default on-device reviews use [Antigravity SDK LiteRT models](https://antigravit
 
 The companion bridge binds strictly to loopback (`127.0.0.1` / `::1`), verifies `Host`, desktop `Origin`, and session tokens, never exposes raw transcript routes, and blocks symlink escapes.
 
-Code: Apache-2.0. The Melete Lens: CC BY 4.0. See [NOTICE](NOTICE) for image and runtime attributions.
+Code: starting from v0.4.0, Melete author-owned code and bundled `skills/melete/` code switched from Apache-2.0 to **MITNC-1.0** (custom source-available license, `LicenseRef-MITNC-1.0`, see [LICENSE](LICENSE)). Prior external contributions (`Clever530`) remain under Apache-2.0 (see [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0) and [NOTICE](NOTICE)), and prior Apache-2.0 releases (`<= v0.3.9`) retain their original authorization. The Melete Lens remains CC BY 4.0. See [NOTICE](NOTICE) for image and runtime (React MIT) attributions.

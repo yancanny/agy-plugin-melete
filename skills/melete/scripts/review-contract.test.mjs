@@ -7,6 +7,17 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { assembleBody, inspectReview } from './review-contract.mjs';
 import { renderMeleteReviewHtml } from './review-html-renderer.mjs';
+import {
+  MELETE_SKILL_URL,
+  aiAttributionText,
+  buildCoverMeta,
+  normalizeFreeReview,
+  paginateFreeReview,
+  promoFooterHtml,
+  promoFooterText,
+} from './free-review.mjs';
+import { renderDeckHtml } from './render-share.mjs';
+import { checkShare, isStaticHtml } from './check-share.mjs';
 
 const cards = {
   usage: ['H1', '你逐项核对版本差异后才放行', '高自主、高审慎、高版本治理意识的控制型 AI 协作者'],
@@ -174,3 +185,212 @@ test('可选本机 Chrome 实际导出多页 PNG', { skip: !process.env.MELETE_T
     assert.ok(png.readUInt32BE(20) > 1000);
   }
 }));
+
+test('自由复盘：正文为主、去卡独立成立、只做固定卡被拒、不支持版式安全降级且不执行代码', () => {
+  // 1. 只做固定卡不算交付
+  const cardOnly = normalizeFreeReview({
+    profileCard: { heading: '这一段里的你', items: [{ label: '习惯', text: '晚上改代码' }] },
+  });
+  assert.equal(cardOnly, null);
+
+  // 2. 去掉固定卡后，自由正文独立成立
+  const proseOnly = normalizeFreeReview({
+    title: '一次不按套路的回顾',
+    blocks: [
+      { type: 'prose', text: '这一年你和 AI 讨论了无数细节，最明显的节奏是先写草稿再拆掉重写。' },
+      { type: 'pair', leftLabel: '年初', left: '整段让 AI 直接交稿', rightLabel: '年末', right: '先写边界再逐条核对' },
+      { type: 'timeline', title: '几个转折', items: [{ when: '4 月', text: '开始手写验收清单' }, { when: '10 月', text: '把大任务拆成独立小段' }] },
+      { type: 'unknown_future_chart', title: '节奏分布', summary: '周中高频、周末沉淀', rows: [['代码', '高'], ['写作', '中']], html: '<script>alert(1)</script>' },
+    ],
+  });
+  assert.ok(proseOnly);
+  assert.equal(proseOnly.profileCard, undefined);
+  assert.equal(proseOnly.blocks.length, 4);
+  assert.equal(proseOnly.blocks[3].type, 'prose');
+  assert.ok(proseOnly.blocks[3].text.includes('节奏分布'));
+  assert.ok(proseOnly.blocks[3].text.includes('代码 · 高'));
+  assert.ok(!proseOnly.blocks[3].text.includes('<script>'));
+
+  // 3. 含固定卡与超长正文：短稿不凑页（1 张），超长稿收束在最多 4 张
+  const shortPages = paginateFreeReview(proseOnly);
+  assert.equal(shortPages.length, 1);
+
+  const hugeBlocks = Array.from({ length: 18 }, (_, i) => ({
+    type: 'prose',
+    text: `第 ${i + 1} 段回顾记录了你在跨月协作中的一次具体取舍。你没有直接采纳第一版方案，而是先核对了实际边界，再让 AI 围绕真实约束重写一版。这样的来回在长周期里反复出现，逐渐形成了你稳定的判断节奏。`,
+  }));
+  const longPages = paginateFreeReview({
+    title: '漫长的一年',
+    blocks: hugeBlocks,
+    profileCard: {
+      heading: '这一段里的你',
+      items: Array.from({ length: 6 }, (_, i) => ({ label: `线索${i + 1}`, text: `有依据的习惯与品味记录第 ${i + 1} 条。` })),
+    },
+  });
+  assert.ok(longPages.length >= 2 && longPages.length <= 4, `expected 2..4 pages, got ${longPages.length}`);
+});
+
+test('封面标题、跨年时区、旧报告重导不改日期、页序与九语单次页脚链接', () => {
+  // 封面 5 种范围（中文）
+  assert.equal(buildCoverMeta({ meta: { rangeKind: 'year', year: 2026, range: '2026-01-01 ~ 2026-12-20' } }, 'zh').title, '我和 AI 的 2026');
+  assert.equal(buildCoverMeta({ meta: { rangeKind: 'custom', range: '2026-07-01 ~ 2026-07-31' } }, 'zh').title, '我和 AI 的 7 月');
+  assert.equal(buildCoverMeta({ meta: { rangeKind: 'days', days: 30, range: '2026-11-20 ~ 2026-12-20' } }, 'zh').title, '我和 AI 的这 30 天');
+  assert.equal(buildCoverMeta({ meta: { rangeKind: 'custom', range: '2026-03-10 ~ 2026-05-02' } }, 'zh').title, '我和 AI 的这段时间');
+  assert.equal(buildCoverMeta({ meta: { rangeKind: 'all', range: '2025-05-01 ~ 2026-12-20' } }, 'zh').title, '我和 AI 的这些日子');
+
+  // 跨年 + 时区边界：同一 UTC 时刻在纽约是 2026-12-31，在上海是 2027-01-01
+  const boundaryIso = '2027-01-01T04:30:00.000Z';
+  const nyMeta = buildCoverMeta({ meta: { rangeKind: 'days', days: 30, createdAt: boundaryIso, timezone: 'America/New_York' } }, 'en');
+  const shMeta = buildCoverMeta({ meta: { rangeKind: 'days', days: 30, createdAt: boundaryIso, timezone: 'Asia/Shanghai' } }, 'zh');
+  assert.equal(nyMeta.subtitleDate, '2026.12.31');
+  assert.equal(nyMeta.footerYear, 2026);
+  assert.equal(shMeta.subtitleDate, '2027.01.01');
+  assert.equal(shMeta.footerYear, 2027);
+
+  // 重导旧报告不改日期与页脚年份（即使现在是 2028 年）
+  const oldReview = {
+    meta: {
+      rangeKind: 'custom',
+      range: '2025-04-01 ~ 2025-06-30',
+      coverDate: '2025.04.01 – 2025.06.30',
+      createdAt: '2025-07-01T08:00:00.000Z',
+      createdYearLocal: 2025,
+    },
+  };
+  const reexport = buildCoverMeta(oldReview, 'zh', { now: Date.parse('2028-09-09T00:00:00Z') });
+  assert.equal(reexport.subtitleDate, '2025.04.01 – 2025.06.30');
+  assert.equal(reexport.footerYear, 2025);
+
+  // 九语页脚与精确中文文案、melete-skill 不翻译且带链接
+  assert.equal(
+    promoFooterText('zh', 2026),
+    '想看使用回顾，可以跟 AI Agent 说：使用 GitHub 上的 melete-skill 复盘我的2026。',
+  );
+  for (const l of ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']) {
+    const txt = promoFooterText(l, 2026);
+    const html = promoFooterHtml(l, 2026);
+    assert.ok(txt.includes('melete-skill'), l);
+    assert.ok(txt.includes('2026'), l);
+    assert.ok(html.includes(`href="${MELETE_SKILL_URL}"`), l);
+    assert.ok(aiAttributionText(l).length > 4, l);
+  }
+
+  // 多页顺序：有封面时自由复盘从第 2 张起，无封面时从第 1 张起，且尾页脚仅出现一次
+  const base = {
+    ...report(),
+    lang: 'zh',
+    meta: { rangeKind: 'year', year: 2026, range: '2026-01-01 ~ 2026-12-20', coverDate: '2026.01.01 – 2026.12.20' },
+    freeReview: {
+      title: '给 2026 留一段边注',
+      blocks: [
+        { type: 'prose', text: '这一年你和 AI 一起完成了从模糊想法到落地交付的几次完整循环。' },
+        { type: 'quote', text: '先跑真实测试，再谈结论。' },
+      ],
+      profileCard: { heading: '这一段里的你', items: [{ label: '反差', text: '嘴上追求速度，发布前却逐行核对。' }] },
+    },
+  };
+  const withCover = renderDeckHtml(base, { includeSelf: true, includeFree: true, includeCover: true, style: 'chinese' });
+  const idsWithCover = [...withCover.matchAll(/data-page="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(idsWithCover[0], 'overview');
+  assert.equal(idsWithCover[1], 'free-1');
+  assert.ok(idsWithCover.indexOf('usage') > idsWithCover.indexOf('free-1'));
+  assert.equal(withCover.split('class="promo-foot"').length - 1, 1);
+  assert.ok(withCover.includes('我和 AI 的 2026'));
+  assert.ok(withCover.includes('2026.01.01 – 2026.12.20'));
+  assert.ok(withCover.includes('由你选用的 AI 生成'));
+  assert.equal(isStaticHtml(withCover), true);
+  assert.deepEqual(checkShare(withCover, { isHtml: true, includeSelf: true }).errors, []);
+
+  const withoutCover = renderDeckHtml(base, { includeSelf: true, includeFree: true, includeCover: false, style: 'chinese' });
+  const idsWithoutCover = [...withoutCover.matchAll(/data-page="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(idsWithoutCover[0], 'free-1');
+  assert.equal(withoutCover.split('class="promo-foot"').length - 1, 1);
+
+  const noFree = renderDeckHtml(base, { includeSelf: true, includeFree: false, includeCover: true, style: 'chinese' });
+  assert.ok(!noFree.includes('data-page="free-1"'));
+
+  // 静态 HTML 安全校验仍拒绝其他外部链接
+  assert.equal(isStaticHtml('<a href="https://example.com/evil">x</a>'), false);
+  assert.equal(isStaticHtml(`<a href="${MELETE_SKILL_URL}">melete-skill</a>`), true);
+});
+
+test('regression: heading-only and card-in-blocks rejected, legacy UTC and 最近30天 fixed, priority/shareBlocks pagination without hard truncation, methodIdeas.url static', () => {
+  // 1. Heading-only content must NOT count as valid freeReview body
+  assert.equal(normalizeFreeReview({
+    title: '只有标题',
+    blocks: [{ type: 'heading', text: '这是一个足够长的标题内容用于测试标题不能冒充正文' }, { type: 'divider' }],
+  }), null);
+
+  // 2. profileCard stuffed inside blocks must NOT count as prose body
+  assert.equal(normalizeFreeReview({
+    blocks: [{ type: 'profileCard', heading: '画像卡', items: [{ label: '标签', text: '这是塞在 blocks 里的固定卡内容' }] }],
+  }), null);
+
+  // 3. Unknown block with >1200 chars preserves full readable text (chunked safely, never truncated at 1200)
+  const longUnknownTail = 'UNKNOWN_TAIL_SENTINEL_2026';
+  const longUnknown = normalizeFreeReview({
+    blocks: [{ type: 'custom-future-widget', body: 'A'.repeat(1600) + ' ' + longUnknownTail }],
+  });
+  assert.ok(longUnknown);
+  assert.ok(longUnknown.blocks.some(b => b.text.includes(longUnknownTail)), 'long unknown block must preserve tail text');
+
+  // 4. Legacy "最近 30 天" CJK range classification
+  const cjkDays = buildCoverMeta({ meta: { range: '最近 30 天', createdAt: '2026-06-15T12:00:00Z', timezone: 'Asia/Shanghai' } }, 'zh');
+  assert.equal(cjkDays.kind, 'days');
+  assert.equal(cjkDays.days, 30);
+  assert.equal(cjkDays.title, '我和 AI 的这 30 天');
+
+  // 5. Legacy report missing timezone deterministically resolves to UTC (no host TZ drift across New Year)
+  const legacyNoTz = buildCoverMeta({ meta: { rangeKind: 'custom', createdAt: '2026-01-01T00:30:00Z' } }, 'en');
+  assert.equal(legacyNoTz.subtitleDate, '2026.01.01');
+  assert.equal(legacyNoTz.footerYear, 2026);
+
+  // 6. Priority-based whole-block selection preserves reading order and avoids mid-sentence ellipsis truncation
+  const prioFree = normalizeFreeReview({
+    title: '优先级取舍测试',
+    blocks: [
+      { type: 'prose', priority: 3, text: 'OPTIONAL_FIRST ' + '这段是次要的补充说明，超过四页时可以整段省略。'.repeat(10) },
+      { type: 'prose', priority: 1, text: 'CORE_SECOND ' + '这段是最核心的完整观察，必须完整保留且不能被硬截断。'.repeat(4) },
+      { type: 'prose', priority: 3, text: 'OPTIONAL_THIRD ' + '这是另一段可选细节，放不下时整段省略。'.repeat(10) },
+      { type: 'prose', priority: 1, text: 'CORE_FOURTH ' + '这段是另一段核心收束结论，也必须完整保留。'.repeat(4) },
+    ],
+  });
+  const prioPages = paginateFreeReview(prioFree, { maxPages: 4, pageBudget: 420 });
+  assert.ok(prioPages.length >= 1 && prioPages.length <= 4);
+  const joinedPrio = prioPages.flatMap(p => p.blocks).map(b => b.text || '').join('\n');
+  assert.ok(joinedPrio.includes('CORE_SECOND'));
+  assert.ok(joinedPrio.includes('CORE_FOURTH'));
+  assert.ok(joinedPrio.indexOf('CORE_SECOND') < joinedPrio.indexOf('CORE_FOURTH'), 'must preserve original reading order');
+  assert.ok(!joinedPrio.includes('…'), 'must not hard-truncate with ellipsis');
+
+  // 7. shareBlocks is preferred when full blocks exceed 4 pages
+  const withShare = normalizeFreeReview({
+    title: 'AI 准备分享版测试',
+    blocks: Array.from({ length: 12 }, (_, i) => ({
+      type: 'prose',
+      text: `FULL_BLOCK_${i + 1} ` + '完整长文段落内容用于触发超过四页限制。'.repeat(8),
+    })),
+    shareBlocks: [
+      { type: 'prose', text: 'SHARE_READY_BLOCK_1 这是 AI 在复盘阶段准备好的精简分享版正文第一段。' },
+      { type: 'prose', text: 'SHARE_READY_BLOCK_2 这是精简分享版正文第二段，直接可用。' },
+    ],
+  });
+  const sharePages = paginateFreeReview(withShare, { maxPages: 4, pageBudget: 420 });
+  assert.equal(sharePages.length, 1);
+  const shareJoined = sharePages.flatMap(p => p.blocks).map(b => b.text || '').join('\n');
+  assert.ok(shareJoined.includes('SHARE_READY_BLOCK_1'));
+  assert.ok(shareJoined.includes('SHARE_READY_BLOCK_2'));
+  assert.ok(!shareJoined.includes('FULL_BLOCK_1'));
+
+  // 8. Single extra-long block splits cleanly on sentence boundaries
+  const singleHuge = normalizeFreeReview({
+    blocks: [{ type: 'prose', text: Array.from({ length: 60 }, (_, i) => `第${i + 1}句完整内容。`).join('') }],
+  });
+  const hugePages = paginateFreeReview(singleHuge, { maxPages: 4, pageBudget: 260 });
+  assert.ok(hugePages.length >= 2 && hugePages.length <= 4);
+  for (const p of hugePages) {
+    for (const b of p.blocks) {
+      if (b.type === 'prose') assert.ok(b.text.endsWith('。'), 'split must respect sentence boundary');
+    }
+  }
+});

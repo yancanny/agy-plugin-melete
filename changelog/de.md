@@ -1,5 +1,12 @@
 # Änderungsprotokoll
 
+## 0.4.0 — 2026.12.20
+
+- Seite „Freier Rückblick“ nach dem Brief an dich selbst hinzugefügt: wird lokal oder über Antigravity-Cloud im selben Durchlauf samt optionaler fundierter Karte erzeugt (standardmäßig aktiv, unter Mehr → Erweitert abschaltbar).
+- Share-Karten und Offline-HTML aktualisiert: „KI und ich…“-Deckblatt mit festem Erstellungsdatum (bleibt beim Re-Export erhalten), Freier Rückblick ab Seite 2 (max. 4 Seiten) vor den regulären Karten und einmalige melete-skill-Fußzeile am Ende (mit GitHub-Link im HTML).
+- Der freie Rückblick wird vollständig exportiert, wenn er hineinpasst. Bei mehr als vier Seiten haben vollständige, von der KI gewählte Absätze Vorrang. HTML enthält standardmäßig die Selbstbeobachtung. Ist sie ausgeschaltet, bleibt der freie Rückblick auf Basis öffentlicher Karten erhalten.
+- Eingebettetes melete-skill auf v0.6.0 synchronisiert und eigenen Plugin- sowie Skill-Code von Apache-2.0 auf MITNC-1.0 (benutzerdefinierte Source-Available-Lizenz) umgestellt; frühere externe Beiträge und ältere Versionen behalten Apache-2.0, React (MIT) und Lens (CC BY 4.0) bleiben unverändert.
+
 ## 0.3.9 — 2026.12.20
 
 - Lange Teilen-Bilder wiederholen den Ereignistitel bei Doppel-Titel-Karten nicht mehr, innere Seitenzahlen überlappen nicht mehr das Sonnen-/Mond-Symbol und sehr hohe Exporte werden sicher aufgeteilt. Das ausführliche Offline-HTML erhält Absatzumbrüche und zeigt Bereichstitel in allen 9 Sprachen an. Bei englischer Oberfläche erscheinen die Versionshinweise in den Einstellungen nur auf Englisch. Der integrierte Skill korrigiert auch doppelte Fußzeilen in Bildern und HTML.

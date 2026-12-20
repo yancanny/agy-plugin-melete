@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { freeReviewPlainText, normalizeFreeReview } from './free-review.mjs'
 
 const LENS_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'lens', 'lens-for-chat.md')
 
@@ -362,6 +363,10 @@ export function toMarkdown(review) {
     if (review.self_letter) out.push(review.self_letter, '')
     for (const item of review.advice?.I || []) out.push(item.title ? '### ' + item.title : '', item.body, '')
     if (review.chapterQuestions?.I) out.push(review.chapterQuestions.I, '')
+  }
+  if (review.freeReview) {
+    const freeText = freeReviewPlainText(normalizeFreeReview(review.freeReview))
+    if (freeText) out.push('', '## 自由复盘 / Free reflection', '', freeText, '')
   }
   return out.join('\n')
 }

@@ -79,8 +79,9 @@ test('postcard excludes the old shared summary when the report contains the priv
   const data = buildShareData(review, 'en')
   assert.match(JSON.stringify(data), /Public observation/)
   assert.doesNotMatch(JSON.stringify(data), /Private|Misfiled/)
-  assert.equal(buildShareData({ ...review, self: [], mirrors: [] }, 'en').headline, 'Private headline')
-  assert.notEqual(buildShareData({ ...review, self: [], mirrors: [], self_letter: 'Legacy letter' }, 'en').headline, 'Private headline')
+  assert.equal(buildShareData({ ...review, self: [], mirrors: [] }, 'en').headline, 'Me and AI over this period')
+  assert.equal(buildShareData({ ...review, self: [], mirrors: [] }, 'en').coverEpigraph, 'Private headline')
+  assert.notEqual(buildShareData({ ...review, self: [], mirrors: [], self_letter: 'Legacy letter' }, 'en').coverEpigraph, 'Private headline')
 })
 
 

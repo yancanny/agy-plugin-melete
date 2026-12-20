@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.4.0 — 2026.12.20
+
+- Añadida la página «Reflexión libre» junto a la carta personal, generada en una sola ejecución local o en la nube de Antigravity con tarjeta opcional con base real (activa por defecto, desactivable en Más → Avanzado, sin páginas vacías).
+- Actualizadas las tarjetas compartibles y el HTML sin conexión: titular «La IA y yo…» con fecha original conservada al reexportar, Reflexión libre desde la página 2 (máx. 4) antes de las tarjetas habituales y un único pie melete-skill al final (con enlace a GitHub en HTML).
+- La reflexión libre se exporta completa si cabe. Por encima de cuatro páginas se priorizan párrafos completos elegidos por la IA. El HTML incluye la autoobservación por defecto. Al desactivarla, conserva la reflexión libre basada en tarjetas públicas.
+- Sincronizado el Skill incluido melete-skill a v0.6.0 y cambiado el código propio del plugin y del Skill de Apache-2.0 a MITNC-1.0 (licencia personalizada de código disponible); las contribuciones externas previas y versiones anteriores conservan Apache-2.0, y React (MIT) y el marco (CC BY 4.0) siguen igual.
+
 ## 0.3.9 — 2026.12.20
 
 - Las imágenes largas compartidas ya no duplican el título del hecho en las tarjetas de doble título, la numeración interior ya no se superpone al emblema solar/lunar y las exportaciones muy altas se dividen en partes seguras. El HTML detallado sin conexión conserva los saltos de párrafo y traduce los encabezados de dominio en los 9 idiomas. Al elegir inglés, las notas de versión de Ajustes se muestran solo en inglés. La Skill incluida también corrige el pie repetido en imágenes y HTML.

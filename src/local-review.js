@@ -1,3 +1,4 @@
+// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -7,6 +8,7 @@ import { buildDigestAsync, redact } from './agy-digest-core.js'
 import { extractJson, loadLens, reviewMaxims, toMarkdown } from './review.js'
 
 import { formatFailureDetail, runReviewStages } from './review-stages.js'
+import { buildCoverMeta, formatDateInTimeZone, yearInTimeZone } from './free-review.mjs'
 
 // The Antigravity SDK runs this checkpoint on-device. The agent has no tools
 // and receives only the already-scoped digest over stdin.
@@ -155,7 +157,9 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
     }
     try {
       const lang = ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt'].includes(input.lang) ? input.lang : 'en'
-      const enabled = typeof input.highlightsAndMaxims === 'boolean' ? input.highlightsAndMaxims : (await store.readSettings()).highlightsAndMaxims !== false
+      const savedSettings = await store.readSettings()
+      const enabled = typeof input.highlightsAndMaxims === 'boolean' ? input.highlightsAndMaxims : savedSettings.highlightsAndMaxims !== false
+      const freeReviewEnabled = typeof input.freeReview === 'boolean' ? input.freeReview : savedSettings.enableFreeReview !== false
       if (!isActive()) return
       const intention = typeof input.intention === 'string' ? input.intention.trim().slice(0, 500) : ''
       const end = day(new Date(range.until))
@@ -202,10 +206,10 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       currentStage = 'writing'
       job.state = 'writing'
       job.reading = null
-      job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', summary: 'queued' }
+      job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', summary: 'queued', ...(freeReviewEnabled ? { free: 'queued' } : {}) }
       let nextTicket = ticket
-      const { body, completions } = await runReviewStages({
-        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled,
+      const { body, completions, freeReviewSource } = await runReviewStages({
+        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeFreeReview: freeReviewEnabled,
         signal: controller.signal,
         parse: extractJson, maximBank: enabled ? reviewMaxims(lang) : [],
         progress: (done, total) => { if (isActive()) job.progress = { done, total } },
@@ -234,16 +238,23 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         totalCalls: completions.length,
       } : null
       const now = new Date()
+      const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' } })()
       const id = now.toISOString().replace(/[:.]/g, '-') + '-' + randomBytes(3).toString('hex')
+      const rangeStr = (range.since ? day(new Date(range.since)) : data.stats.earliest || end) + ' ~ ' + end
+      const createdDateLocal = formatDateInTimeZone(now, tz)
+      const createdYearLocal = yearInTimeZone(now, tz)
+      const coverInfo = buildCoverMeta({ meta: { rangeKind: range.kind, year: range.year ?? null, days: input?.range?.kind === 'days' ? input.range.days : null, range: rangeStr, rangeBounds: { since: range.since, until: range.until }, createdAt: now.toISOString(), timezone: tz, createdDateLocal, createdYearLocal } }, lang)
       const review = {
         ...body,
         ...(recentUpdate ? { recentUpdate } : {}),
         meta: {
-          format: 1, id, createdAt: now.toISOString(), by, lang, sources: ['antigravity'],
+          format: 1, id, createdAt: now.toISOString(), timezone: tz, createdDateLocal, createdYearLocal, coverDate: coverInfo.subtitleDate,
+          by, lang, sources: ['antigravity'],
           lens: 'melete-official' + '@' + lens.version, rangeKind: range.kind,
-          range: (range.since ? day(new Date(range.since)) : data.stats.earliest || end) + ' ~ ' + end,
+          year: range.year ?? null, days: input?.range?.kind === 'days' ? input.range.days : null,
+          range: rangeStr,
           rangeBounds: { since: range.since, until: range.until },
-          ...(nativeUsage ? { nativeUsage } : {}), generation: { stages: 2, highlightsAndMaxims: enabled },
+          ...(nativeUsage ? { nativeUsage } : {}), generation: { stages: 2, highlightsAndMaxims: enabled, freeReview: freeReviewEnabled, ...(freeReviewSource ? { freeReviewSource } : {}) },
           intention, stats: data.stats, shareStats: data.stats.shareStats, rhythm: data.stats.shareRhythm || data.stats.rhythm,
           rhythmDetail: data.stats.rhythmDetail ?? null, toolbox: data.stats.toolbox ?? null,
         },

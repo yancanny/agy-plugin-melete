@@ -115,4 +115,4 @@ npm run bridge:uninstall
 
 ## 许可
 
-代码使用 Apache-2.0，照见图谱使用 CC BY 4.0。图像与 React 运行时的许可见 [NOTICE](NOTICE) 和 `dist/` 下的许可证文件。
+自 v0.4.0 起，本插件作者自研代码及内置 `skills/melete/` 代码许可证从 Apache-2.0 切换为 **MITNC-1.0**（自定义源码可用许可，`LicenseRef-MITNC-1.0`，见 [LICENSE](LICENSE)）；外部协作者（`Clever530`）既有贡献保留原 Apache-2.0 许可与署名（见 [LICENSE-APACHE-2.0](LICENSE-APACHE-2.0) 与 [NOTICE](NOTICE)），此前按 Apache-2.0 发布的旧版与副本仍保留原授权。照见图谱保持 CC BY 4.0。图像与 React 运行时（MIT）的许可见 [NOTICE](NOTICE) 和 `dist/` 下的许可证文件。

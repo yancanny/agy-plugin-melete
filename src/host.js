@@ -1,3 +1,4 @@
+// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 import { createPluginUpdates } from './plugin-updates.mjs'
 import { fileURLToPath } from 'node:url'
 import { isStaticHtml } from './static-html.mjs'

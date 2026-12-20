@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   style: 'auto', // auto = 按地区；greek | chinese | babylonian | indian | egyptian | roman | maya | inca
   occasionalSwitch: true,
   highlightsAndMaxims: true,
+  enableFreeReview: true,
   defaultDays: null, // null = 推荐年度，0 = 全部
   tempConversationPolicy: 'delete', // 云端复盘成功后：delete | archive | keep
   shareIncludeSelf: true,
@@ -153,6 +154,7 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       if (patch.style !== undefined && !STYLES.has(patch.style)) throw new Error('bad-style')
       if (STYLES.has(patch.style)) next.style = patch.style
       if (typeof patch.highlightsAndMaxims === 'boolean') next.highlightsAndMaxims = patch.highlightsAndMaxims
+      if (typeof patch.enableFreeReview === 'boolean') next.enableFreeReview = patch.enableFreeReview
       if (typeof patch.occasionalSwitch === 'boolean') next.occasionalSwitch = patch.occasionalSwitch
       if (typeof patch.checkUpdatesOnOpen === 'boolean') next.checkUpdatesOnOpen = patch.checkUpdatesOnOpen
       if (patch.defaultDays === null) next.defaultDays = null

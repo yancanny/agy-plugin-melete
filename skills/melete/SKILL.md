@@ -19,7 +19,7 @@ examples_en:
   - "Debrief how I worked with AI over the last 30 days."
   - "Look back on this year of AI use and what judgment I should keep."
   - "Suggest a few open-source methods worth trying from how I have been working."
-version: 0.5.11
+version: 0.6.0
 author: yancanny
 metadata:
   author: yancanny
@@ -129,7 +129,7 @@ Code 模式可在这条命令后加 `--progress`：脚本只把「清点来源 /
 - **结果页只保留本次复盘的建议与「试试这么做」**：各域建议与本次观察、出处对应；用户写明意图且观察到可核对差距时，给出一个可以试的做法和下次回看时留意什么。结果页不另塞「你的新世界」方法卡。社区方法库统一放在离线交互 HTML 的独立「你的新世界」页签（或在用户单独探索方法时从 `references/methods.json` 本机读取）。
 - **顺手找几条真正贴合这次经历的方法**：复盘时结合上面的具体协作模式和用户写下的意图，从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区里，给用户准备 `methodIdeas`：每条写 `name`、`why`、`try`、`url`（确知官方地址才填，不确定就留空）。不要编造链接、星标或热度，不要假装刚联网检索；这些是可供选择的外部线索，不是已经核验的本地证据，也不能覆盖本次复盘自己的判断与建议。
 - **1–2 月当年近况独立落盘**：当按默认规则附当年近况时，将其单独写入 `review.json` 的 `recentUpdate`（含独立 `year`、`range`、`stats` 与简短近况正文），不计入主年度 `meta.stats` 与四域年度判断。
-- **先在后台起结构化草稿**：每张新卡分别填写事件标题 `eventTitle`、名词性类型判断 `title` 和分析 `analysis`。依据本次协作证据判断本质、心理、固定人格或长期行为类型，给出程度与边界。另写机制、词注、判断依据、另一种解释、脱敏出处、专属建议、纠偏指令、各章问题、长图短评 `shareLine` 和封面序言 `shareCoverNote`。脚本组装 `body`，生成 PNG 与离线 HTML 共用的 `review.json`。
+- **先在后台起结构化草稿**：每张新卡分别填写事件标题 `eventTitle`、名词性类型判断 `title` 和分析 `analysis`。依据本次协作证据判断本质、心理、固定人格或长期行为类型，给出程度与边界。另写机制、词注、判断依据、另一种解释、脱敏出处、专属建议、纠偏指令、各章问题、长图短评 `shareLine` 和封面序言 `shareCoverNote`。同一次复盘请求内一并创作**自由复盘 `freeReview`**（自由正文为主成品，每块可标注 `priority`：`1`=核心必留、`2`=重要、`3`=可选；篇幅超过 4 张时同步给出精简分享版 `shareBlocks`；可按需附带一块有依据的固定展示模块 `profileCard`），并仅依据已校验的公开域（H/A/S）卡片分析另备**公开版 `publicFreeReview`**（供关闭隐私导出 HTML/公开分享使用，不含 I 域、密信或私密意图；具体结构见 `references/report-template.md`），无需另问用户风格或再发第二轮请求。脚本组装 `body`，生成 PNG 与离线 HTML 共用的 `review.json`。
 - 范围长（90 天以上）时：先统计（按月、按任务类型、按来源分组），再挑代表性的对话与 AI 行为切片细看。
 
 ### 4. 首轮直出多页 PNG（精简导语，不贴全文）
@@ -142,7 +142,7 @@ Code 模式可在这条命令后加 `--progress`：脚本只把「清点来源 /
    ```
 
    标题问题按报错的卡片位置，仅修正该卡的 `eventTitle` 或 `title` 一次，保留既有分析与其余卡片，再运行组装与复检。证据不足可用「证据不足，尚不足以判断」。仍未通过时报告该卡的校验问题，以通过的卡片生成报告；始终用判断标题交付。语义自查确认每个标题回答的是角色或类型，事件、建议与问句各在自己的栏位。脚本不可用的纯对话宿主逐卡核对，按判断标题、事件首段、一个空行、分析的顺序交付文字。
-2. 直接用 `review.json` 渲染全套多页 PNG 长图（含统计脉冲、公开三域、有据的「自我观察」页与「你的新世界」；`--style` 可留空走 75% 随机 / 25% 匹配地区自动选风）：
+2. 直接用 `review.json` 渲染全套多页 PNG 长图（封面「我和 AI 的……」+ 自由复盘 1–4 张 + 公开三域 + 有据的「自我观察」页 + 「你的新世界」，最后一张底部附一次引导页脚；`--style` 可留空走 75% 随机 / 25% 匹配地区自动选风）：
 
    ```bash
    node <SKILL_ROOT>/scripts/render-share.mjs ~/.melete/skill/reviews/<文件名>.json --out ~/.melete/skill/shares --png --tool <宿主名> --period <周期>
@@ -189,6 +189,7 @@ node <SKILL_ROOT>/scripts/render-review-html.mjs ~/.melete/skill/reviews/<文件
 | `references/gotchas.md` | 真实踩过的坑 |
 | `assets/share.html` | 单张精简分享模板 |
 | `scripts/validate-review.mjs` | 用草稿组装正文，交付前核验每张卡的双标题 |
+| `scripts/free-review.mjs` | 自由复盘规范化、封面标题/时区日期、多语言页脚与 4 页上限分页 |
 | `scripts/render-review-html.mjs` | 生成详细离线交互阅读版 |
 | `scripts/render-share.mjs` | 填模板、检查、出长图（需要 Node 22 以上和本机 Chrome / Edge） |
 | `scripts/check-share.mjs` | 分享内容的确定性红线检查 |

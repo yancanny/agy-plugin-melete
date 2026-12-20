@@ -245,6 +245,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
       complete: async prompt => {
         modelPrompts.push(prompt)
         if (modelPrompts.length === 5) return JSON.stringify({ title: '新生成的合成复盘', summary: 'Synthetic summary', question: '' })
+        if (modelPrompts.length === 6) return JSON.stringify({ title: '这段协作的纹理', blocks: [{ type: 'prose', text: '这两周里，你总是在动手之前先把边界写清楚。' }] })
         if (modelPrompts.length !== 1) return JSON.stringify({ cards: [] })
         return JSON.stringify({ cards: [{ eventTitle: '先把任务说清楚', title: '清晰交代型协作者', dimension: 'H1.1', body: 'Synthetic analysis.',
           judgment: 'A clear request.', counterHypothesis: 'It may be a one-off.',
@@ -383,7 +384,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     p2.querySelector('[data-melete-action="start-review"]').click()
     await waitFor(() => p2.textContent.includes('新生成的合成复盘'))
     assert.equal(digestInput.kind, 'year')
-    assert.equal(modelPrompts.length, 5)
+    assert.equal(modelPrompts.length, 6)
     assert.match(modelPrompts[0].user, /想学会新东西/)
     assert.match(modelPrompts[0].user, /你的用法/)
     assert.equal(domRead.state.newConvClicks, 0)
