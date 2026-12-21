@@ -25,6 +25,15 @@ import {
   artifactLabels,
   computeTextDiffParts,
   renderPrismaCardStaticHtml,
+  SELF_PORTRAIT_FORMS,
+  drawSelfPortraitDirections,
+  deriveParticipantsFromAttribution,
+  resolveWriterRole,
+  normalizeModelIdentity,
+  freeReviewLabels,
+  freeReviewPlainText,
+  renderSelfPortraitStaticHtml,
+  renderMemoStaticHtml,
 } from './free-review.mjs';
 import { renderDeckHtml } from './render-share.mjs';
 import { checkShare, isStaticHtml } from './check-share.mjs';
@@ -560,4 +569,158 @@ test('Prisma Max+: 6 new artifacts normalize, degrade safely, render zero-JS HTM
   for (const c of fr.cards) {
     assert.ok(renderPrismaCardStaticHtml(c, 'zh').includes(`data-card-type="${c.type}"`));
   }
+});
+
+test('selfPortrait & memo: independent seats, seeds, recentForms weighting, SVG safety, identity roles, privacy, 4-page cap, 9 languages', () => {
+  // 1. Seed reproducibility & recentForms repeat-avoidance weighting
+  const d1 = drawSelfPortraitDirections('seed-alpha', []);
+  const d2 = drawSelfPortraitDirections('seed-alpha', []);
+  assert.deepEqual(d1.map(x => x.id), d2.map(x => x.id));
+  assert.equal(d1.length, 2);
+  assert.notEqual(d1[0].id, d1[1].id);
+  let recentHits = 0;
+  let otherHits = 0;
+  const recent = ['bio', 'resume'];
+  for (let i = 0; i < 400; i++) {
+    const pick = drawSelfPortraitDirections(`w-seed-${i}`, recent).map(x => x.id);
+    if (pick.includes('bio')) recentHits++;
+    if (pick.includes('diary')) otherHits++;
+  }
+  assert.ok(recentHits < otherHits, `expected recent form to appear less often (${recentHits} vs ${otherHits})`);
+
+  // 2. Participants & writerRole resolution
+  const participants = deriveParticipantsFromAttribution({
+    'abc#1': { agent: 'Codex', model: 'gpt-5.2-codex', host: 'ChatGPT', basis: 'event' },
+    'def#2': { agent: 'DSH', model: 'claude-sonnet-4-5', host: 'DSH', basis: 'request' },
+  });
+  assert.equal(participants.length, 2);
+  assert.equal(resolveWriterRole({ modelId: 'gpt-5.2-codex' }, participants), 'collaborator');
+  assert.equal(resolveWriterRole({ modelId: 'gemini-3-pro' }, participants), 'reviewer-only');
+  assert.equal(resolveWriterRole({}, participants), 'unknown');
+  assert.equal(resolveWriterRole({ modelId: 'gemini-3-pro' }, []), 'unknown');
+
+  // 3. Secret stripping in modelIdentity
+  const cleanedId = normalizeModelIdentity({
+    displayName: 'Test sk-1234567890abcdef /Users/alice/secret',
+    modelId: 'model-v1 12345678-1234-1234-1234-123456789abc',
+    provider: 'test@example.com',
+    host: 'LocalHost',
+    generatedAt: '2026-12-21T10:00:00Z',
+    basis: 'response',
+    writerRole: 'collaborator',
+    participants,
+  });
+  assert.ok(!/sk-|\/Users\/|12345678-1234|@example\.com/.test(JSON.stringify(cleanedId)));
+  assert.equal(cleanedId.generatedAt, '2026-12-21');
+  assert.equal(cleanedId.basis, 'response');
+  assert.equal(cleanedId.writerRole, 'collaborator');
+
+  // 4. Malicious SVG dropped cleanly while keeping selfPortrait prose
+  const badSvgFr = normalizeFreeReview({
+    title: '安全自画像',
+    selfPortrait: {
+      form: 'diary',
+      body: '这是一段即便 SVG 被拒绝也会完整保留的自画像正文。',
+      svg: '<svg viewBox="0 0 240 240"><script>alert(1)</script><circle cx="120" cy="120" r="60" onclick="alert(2)"/></svg>',
+      messageForNext: { audience: 'next-ai', text: '下次先把验收标准摆在最前面。' },
+      modelIdentity: cleanedId,
+    },
+    cards: [],
+  });
+  assert.equal(badSvgFr.mode, 'kaleidoscope');
+  assert.ok(badSvgFr.selfPortrait);
+  assert.equal(badSvgFr.selfPortrait.svg, undefined);
+  assert.match(badSvgFr.selfPortrait.body, /完整保留/);
+  assert.ok(freeReviewPlainText(badSvgFr).includes('验收标准'));
+
+  // 5. Sparse material: selfPortrait alone without cards or memo
+  const sparse = normalizeFreeReview({
+    selfPortrait: { form: 'bio', body: '材料很薄，我只写三句留个印记。' },
+  });
+  assert.ok(sparse);
+  assert.equal(sparse.cards.length, 0);
+  assert.equal(sparse.memo, undefined);
+
+  // 6. Full 16 ordinary cards + independent selfPortrait + memo (neither consumes 16-card cap)
+  const full16 = Array.from({ length: 16 }, (_, i) => ({
+    type: 'note',
+    title: `观察 ${i + 1}`,
+    text: `第 ${i + 1} 条独立观察内容，用于测试独立席位与分页上限。`,
+    priority: i < 4 ? 1 : 2,
+  }));
+  const full = normalizeFreeReview({
+    title: '满载自由复盘',
+    tasteProfile: { heading: '底色', items: [{ label: '品味', text: '先画边界再动手', evidence: '反复提到先看草图' }] },
+    selfPortrait: {
+      form: 'colophon',
+      title: '这一期的执笔者',
+      body: '我陪你把散乱的记录整理成一页能回看的小册子。',
+      svg: '<svg viewBox="0 0 240 240"><rect x="30" y="30" width="180" height="180" rx="18" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="120" cy="110" r="34" fill="none" stroke="var(--ac)" stroke-width="5"/></svg>',
+      messageForNext: { audience: 'both', text: '留一点空白给下次重看。' },
+      signoff: '当期执笔',
+      modelIdentity: {
+        displayName: 'Alpha Model',
+        modelId: 'alpha-2026-12',
+        version: '2026.12',
+        provider: 'AlphaLab',
+        host: 'DSH',
+        generatedAt: '2026-12-21',
+        basis: 'response',
+        writerRole: 'reviewer-only',
+        participants,
+      },
+    },
+    cards: full16,
+    memo: {
+      title: '夹在末尾的一句话',
+      body: '那次你在晚上九点忽然停下来问自己到底想留什么，这句让我记了很久。',
+      moment: { when: '12-20', quote: '别急着做满，先看它像不像我。', source: '会话 abcd1234 #4' },
+      sign: '旁观搭档',
+      tone: 'amber',
+    },
+  });
+  assert.equal(full.cards.length, 16);
+  assert.ok(full.selfPortrait.svg.includes('<circle'));
+  assert.ok(full.memo);
+
+  // 7. 4-page share PNG pagination keeps whole cards and reserves independent seats
+  const pages = paginateFreeReview(full, { maxPages: 4 });
+  assert.ok(pages.length <= 4, `expected <=4 pages, got ${pages.length}`);
+  const types = pages.flatMap(p => p.cards.map(c => c.type));
+  assert.ok(types.includes('tasteProfile'));
+  assert.ok(types.includes('selfPortrait'));
+  assert.ok(types.includes('memo'));
+
+  // 8. showVerifiedSources hides/shows identity in HTML & share deck
+  const htmlNamed = renderMeleteReviewHtml({ title: '测试', prelude: '总评', lang: 'zh', promoFooterYear: 2026, freeReview: full, showVerifiedSources: true });
+  assert.equal(isStaticHtml(htmlNamed), true);
+  assert.ok(htmlNamed.includes('Alpha Model'));
+  assert.ok(htmlNamed.includes('alpha-2026-12'));
+  assert.ok(htmlNamed.includes('AlphaLab'));
+  const htmlHidden = renderMeleteReviewHtml({ title: '测试', prelude: '总评', lang: 'zh', promoFooterYear: 2026, freeReview: full, showVerifiedSources: false });
+  assert.ok(!htmlHidden.includes('Alpha Model'));
+  assert.ok(!htmlHidden.includes('alpha-2026-12'));
+  assert.ok(!htmlHidden.includes('AlphaLab'));
+  assert.ok(htmlHidden.includes('已按当前分享设置隐藏模型身份'));
+
+  const spDeckNamed = renderSelfPortraitStaticHtml(full.selfPortrait, 'zh', { showVerifiedSources: true });
+  const spDeckHidden = renderSelfPortraitStaticHtml(full.selfPortrait, 'zh', { showVerifiedSources: false });
+  assert.ok(spDeckNamed.includes('AlphaLab'));
+  assert.ok(!spDeckHidden.includes('AlphaLab'));
+  assert.ok(renderMemoStaticHtml(full.memo, 'zh').includes('夹在末尾的一句话'));
+
+  // 9. 9-language labels: English has zero CJK, no SELF/HEALTH redline collisions
+  for (const code of ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']) {
+    const fl = freeReviewLabels(code);
+    for (const k of ['spKicker', 'spHeading', 'spMsgNote', 'spCopy', 'spIdentityTitle', 'spIdentityHidden', 'memoKicker', 'memoMoment']) {
+      assert.ok(fl[k], `missing ${code}.${k}`);
+    }
+    if (code === 'en') {
+      assert.ok(!/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(Object.values(fl).join(' ')), 'English labels must not contain CJK');
+    }
+    assert.ok(!/本心|写给你自己的信|写给自己的信|自我观察|健康与心理提示|心声|心绪|信封/.test([fl.spKicker, fl.spHeading, fl.spMsgUser, fl.spMsgNextAi, fl.spMsgBoth, fl.memoKicker, fl.memoHeading].join(' ')));
+  }
+  const shareCheck = checkShare(htmlHidden.replace(/<[^>]+>/g, ' '));
+  assert.ok(!shareCheck.issues?.some(x => x.kind === 'self' || x.kind === 'health'), `unexpected share redline: ${JSON.stringify(shareCheck.issues)}`);
+  assert.equal(SELF_PORTRAIT_FORMS.length, 8);
 });

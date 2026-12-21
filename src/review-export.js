@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { renderMeleteReviewHtml } from './review-html-renderer.mjs'
-import { buildCoverMeta, normalizeFreeReview, selectFreeReviewForExport } from './free-review.mjs'
+import { buildCoverMeta, normalizeFreeReview, normalizeModelIdentity, selectFreeReviewForExport } from './free-review.mjs'
 
 let cachedMethods = null
 function loadMethods() {
@@ -365,6 +365,21 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   const cover = buildCoverMeta(review, lang)
   const selectedFree = selectFreeReviewForExport(review, { includeSelf })
   const freeReview = selectedFree ? normalizeFreeReview(selectedFree, cleanText) : null
+  if (freeReview?.selfPortrait && selectedFree?.selfPortrait?.modelIdentity) {
+    const rawId = selectedFree.selfPortrait.modelIdentity
+    if (showVerifiedSources) {
+      const preserved = normalizeModelIdentity(rawId, s => sanitizeExportText(s, projs, { hideProjects, lang }))
+      if (preserved) freeReview.selfPortrait.modelIdentity = preserved
+    } else {
+      const minimal = normalizeModelIdentity({
+        ...(rawId.generatedAt ? { generatedAt: rawId.generatedAt } : {}),
+        ...(rawId.writerRole ? { writerRole: rawId.writerRole } : {}),
+        basis: 'unknown',
+      })
+      if (minimal) freeReview.selfPortrait.modelIdentity = minimal
+      else delete freeReview.selfPortrait.modelIdentity
+    }
+  }
 
   return renderMeleteReviewHtml({
     lang,
@@ -379,6 +394,7 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     domains,
     selfDomain,
     freeReview,
+    showVerifiedSources,
     experiments,
     recentUpdate,
     methods: loadMethods(),

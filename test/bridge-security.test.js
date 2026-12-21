@@ -95,11 +95,12 @@ test('bridge enforces token, host, origin, scoped review and settings requests, 
     const postSettings = await fetch(`${bridge.url}/melete/settings`, {
       method: 'POST',
       headers: { Origin: appOrigin, 'X-Melete-Token': bridge.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language: 'ja', style: 'maya', defaultDays: 7 }),
+      body: JSON.stringify({ language: 'ja', style: 'maya', defaultDays: 7, freeReviewMode: 'flagship' }),
     })
     assert.equal(postSettings.status, 200)
     assert.deepEqual(await postSettings.json(), {
-      format: 2, language: 'ja', style: 'maya', defaultDays: 7, occasionalSwitch: true, highlightsAndMaxims: true, enableFreeReview: true,
+      format: 2, language: 'ja', style: 'maya', defaultDays: 7, occasionalSwitch: true, highlightsAndMaxims: true, enableFreeReview: true, freeReviewMode: 'flagship',
+      lastFreeForms: [],
       tempConversationPolicy: 'delete', shareIncludeSelf: true, shareHideProjects: false,
       shareShowMoments: true, shareShowVerifiedSources: true, savedMethods: [],
     })

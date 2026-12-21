@@ -23,7 +23,7 @@ test('native model binds the prompt and result to one dedicated conversation', a
   assert.deepEqual(await model.onHook({ event: 'pre', ticket, conversationId: other }), { ok: false })
   assert.deepEqual(await model.onHook({ event: 'stop', ticket, conversationId: other }), { ok: false })
   assert.deepEqual(await model.onHook({ event: 'stop', ticket, conversationId, terminationReason: 'NO_TOOL_CALL' }), { ok: true })
-  assert.deepEqual(await result, { text: reply, model: 'native-selected', conversationId })
+  assert.deepEqual(await result, { text: reply, model: 'native-selected', modelId: 'native-selected', displayName: 'native-selected', host: 'Antigravity', modelBasis: 'host-selected', conversationId })
 })
 
 test('a review without a native hook fails before any prompt can be taken', async () => {
@@ -56,7 +56,7 @@ test('the native transcript supplies measured final-call tokens for an AI-only r
     const result = model.complete({ system: '', user: 'Synthetic' }, ticket)
     await model.onHook({ event: 'pre', ticket, conversationId, modelName: 'native-selected' })
     await model.onHook({ event: 'stop', ticket, conversationId, terminationReason: 'NO_TOOL_CALL' })
-    assert.deepEqual(await result, { text, model: 'native-selected', conversationId, usage: { input: 1024, output: 64, cached: 32 } })
+    assert.deepEqual(await result, { text, model: 'native-selected', modelId: 'native-selected', displayName: 'native-selected', host: 'Antigravity', modelBasis: 'host-selected', conversationId, usage: { input: 1024, output: 64, cached: 32 } })
   } finally {
     if (previous === undefined) delete process.env.ANTIGRAVITY_HOME
     else process.env.ANTIGRAVITY_HOME = previous

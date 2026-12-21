@@ -67,7 +67,7 @@ const DOMAIN_I18N = {
   },
 };
 
-export function renderInteractiveReviewHtml(data, { includeSelf = true, redactions = {}, style = '' } = {}) {
+export function renderInteractiveReviewHtml(data, { includeSelf = true, showVerifiedSources = true, redactions = {}, style = '' } = {}) {
   const names = Object.keys(redactions).filter(name => name.trim()).sort((a, b) => b.length - a.length);
   const pattern = names.length ? new RegExp(names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu') : null;
   const redact = value => (pattern && typeof value === 'string' ? value.replace(pattern, m => redactions[m]) : (value ?? ''));
@@ -165,6 +165,7 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, redactio
     methods: loadCatalogMethods(),
     promoFooterYear: cover.footerYear,
     formatDim: raw => formatSkillDim(raw, locale),
+    showVerifiedSources,
   });
 }
 
@@ -199,7 +200,8 @@ function main() {
     }
   }
   const styleId = pickCivilizationStyle(data.lang || data.meta?.lang || 'zh', opt('--style') || data.style);
-  const html = renderInteractiveReviewHtml(data, { includeSelf, redactions, style: styleId });
+  const showVerifiedSources = !args.includes('--hide-sources');
+  const html = renderInteractiveReviewHtml(data, { includeSelf, showVerifiedSources, redactions, style: styleId });
   const { errors } = checkShare(html, { isHtml: true, includeSelf });
   if (errors.length) throw new Error(errors.join('；'));
   mkdirSync(outDir, { recursive: true });

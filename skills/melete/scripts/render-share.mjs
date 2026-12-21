@@ -268,7 +268,7 @@ export function formatSkillDim(raw, locale) {
   return locale.dimensions[code] || locale.dimensions[code.split('.')[0]] || value;
 }
 
-export function renderDeckHtml(data, { includeSelf = true, includeFree = true, includeCover = true, style = '', theme = 'auto' } = {}) {
+export function renderDeckHtml(data, { includeSelf = true, includeFree = true, includeCover = true, showVerifiedSources = undefined, style = '', theme = 'auto' } = {}) {
   const lang = data.lang || data.meta?.lang || 'zh';
   const isZh = lang.startsWith('zh');
   const locale = shareLocale(lang);
@@ -279,6 +279,7 @@ export function renderDeckHtml(data, { includeSelf = true, includeFree = true, i
   const cover = buildCoverMeta(data, lang);
   const kindMap = locale.kindLabels;
   const aiSource = typeof data.aiSource === 'string' ? data.aiSource.trim() : '';
+  const showSources = showVerifiedSources !== undefined ? Boolean(showVerifiedSources) : true;
   const sourceNote = isZh
     ? '由你选用的 AI 生成的个人复盘，基于分享者选定的会话。' + (aiSource ? ' 名称仅标明对应记录的来源，所提及的厂商未审核或背书。' : '')
     : `${aiAttributionText(lang)}. Personal review of selected sessions.` + (aiSource ? ' Names identify the cited sources. No provider review or endorsement.' : '');
@@ -355,7 +356,7 @@ export function renderDeckHtml(data, { includeSelf = true, includeFree = true, i
       title: fp.index === 0 ? (fp.title || freeLabels.tab) : `${freeLabels.tab} · ${fp.index + 1}/${fp.total}`,
       sub: fp.index === 0 ? (fp.subtitle || freeLabels.sub) : aiAttributionText(lang),
       body: () => fp.mode === 'kaleidoscope' && fp.cards?.length
-        ? `<div class="content fr-share-content kp-share-content">${fp.cards.map(c => renderPrismaCardStaticHtml(c, lang)).join('')}${fp.index === fp.total - 1 ? `<p class="fr-share-attr">${esc(aiAttributionText(lang))}</p>` : ''}</div>`
+        ? `<div class="content fr-share-content kp-share-content">${fp.cards.map(c => renderPrismaCardStaticHtml(c, lang, { showVerifiedSources: showSources })).join('')}${fp.index === fp.total - 1 ? `<p class="fr-share-attr">${esc(aiAttributionText(lang))}</p>` : ''}</div>`
         : `<div class="content fr-share-content">${fp.blocks.map(b => renderFreeBlockHtml(b, lang)).join('')}${fp.index === fp.total - 1 ? `<p class="fr-share-attr">${esc(aiAttributionText(lang))}</p>` : ''}</div>`,
     });
   }
@@ -633,6 +634,45 @@ mark{background:rgba(184,145,63,.26);color:var(--ink);padding:2px 6px;border-rad
 .fr-profile-item{font-size:30px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;}
 .fr-profile-item b{color:var(--ac);margin-right:12px;}
 .fr-share-attr{margin:8px 0 0;font-size:23px;color:var(--faint);}
+.kp-portrait{position:relative;padding:38px 42px;border-radius:24px;background:color-mix(in srgb,var(--card) 96%,var(--paper));color:var(--ink);border:2px solid color-mix(in srgb,var(--ac) 34%,var(--line));box-shadow:0 12px 32px rgba(0,0,0,.08);}
+.kp-portrait-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;}
+.kp-portrait-kicker{font-size:21px;font-weight:700;letter-spacing:.09em;color:var(--ac);display:flex;align-items:center;flex-wrap:wrap;gap:12px;}
+.kp-portrait-tag{padding:3px 14px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--ac) 40%,transparent);background:color-mix(in srgb,var(--ac) 10%,transparent);font-size:19px;}
+.kp-portrait-inspired{font-size:19px;color:var(--faint);}
+.kp-portrait-body{display:grid;grid-template-columns:1fr;gap:26px;align-items:start;}
+.kp-portrait-body.has-svg{grid-template-columns:220px minmax(0,1fr);}
+.kp-portrait-svg{margin:0;padding:16px;border-radius:16px;border:2px dashed var(--line);background:color-mix(in srgb,var(--paper) 65%,var(--card));color:var(--ink);display:flex;align-items:center;justify-content:center;}
+.kp-portrait-svg svg{display:block;width:100%;height:auto;max-height:200px;}
+.kp-portrait-h{margin:0 0 14px;font-family:var(--serif);font-size:38px;line-height:1.3;color:var(--ink);}
+.kp-portrait-text{font-family:var(--serif);font-size:29px;line-height:1.72;color:var(--ink);}
+.kp-portrait-text p{margin:0 0 14px;}.kp-portrait-text p:last-child{margin-bottom:0;}
+.kp-portrait-ev{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;}
+.kp-portrait-ev span{font-size:21px;color:var(--sub);background:color-mix(in srgb,var(--ac) 8%,transparent);border-left:3px solid var(--ac);padding:4px 14px;border-radius:0 8px 8px 0;}
+.kp-portrait-sign{margin-top:18px;text-align:right;font-family:var(--serif);font-size:26px;font-weight:600;color:var(--ac);}
+.kp-portrait-msg{margin-top:24px;padding:22px 26px;border-radius:16px;border:2px dashed color-mix(in srgb,var(--ac) 40%,var(--line));background:color-mix(in srgb,var(--ac) 6%,var(--paper));}
+.kp-portrait-msg-k{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:19px;color:var(--faint);}
+.kp-portrait-msg-k b{color:var(--ac);}
+.kp-portrait-msg p{margin:0;font-family:var(--serif);font-size:26px;line-height:1.62;color:var(--ink);white-space:pre-line;}
+.kp-colophon{margin-top:24px;padding-top:20px;border-top:2px dashed var(--line);font-size:20px;color:var(--sub);}
+.kp-colo-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-weight:700;color:var(--ink);}
+.kp-colo-head small{font-weight:400;color:var(--faint);}
+.kp-colo-grid{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;}
+.kp-colo-grid dt{font-size:17px;color:var(--faint);}
+.kp-colo-grid dd{margin:2px 0 0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:19px;color:var(--ink);overflow-wrap:anywhere;}
+.kp-colo-part{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.kp-colo-tags{display:flex;flex-wrap:wrap;gap:8px;}
+.kp-colo-tags em{font-style:normal;font-size:18px;padding:2px 12px;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);}
+.kp-memo{position:relative;padding:34px 40px 30px 44px;border-radius:10px 24px 24px 10px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-left:7px solid var(--ac);}
+.kp-memo-clip{position:absolute;top:-16px;right:34px;width:28px;height:52px;color:var(--ac);opacity:.72;}
+.kp-memo-kicker{font-size:20px;font-weight:700;letter-spacing:.09em;color:var(--ac);margin-bottom:10px;}
+.kp-memo-h{margin:0 0 12px;font-family:var(--serif);font-size:34px;color:var(--ink);}
+.kp-memo-text{font-family:var(--serif);font-size:30px;line-height:1.72;color:var(--ink);}
+.kp-memo-text p{margin:0 0 10px;}.kp-memo-text p:last-child{margin-bottom:0;}
+.kp-memo-moment{margin-top:18px;padding:16px 20px;border-radius:12px;background:color-mix(in srgb,var(--ac) 7%,transparent);border-top:2px dashed var(--line);}
+.kp-memo-mk{display:block;font-size:19px;color:var(--ac);font-weight:600;margin-bottom:6px;}
+.kp-memo-moment blockquote{margin:0;font-family:var(--serif);font-size:26px;line-height:1.55;color:var(--ink);}
+.kp-memo-moment small{display:block;margin-top:6px;font-size:18px;color:var(--faint);}
+.kp-memo-sign{margin-top:18px;text-align:right;font-family:var(--serif);font-size:25px;color:var(--sub);}
 @media (max-width:720px){.fr-pair{grid-template-columns:1fr;}}
 </style>
 </head>
@@ -750,6 +790,7 @@ async function main() {
     : (args.includes('--include-self') || deck);
   const includeFree = !args.includes('--no-free');
   const includeCover = !args.includes('--no-cover');
+  const showVerifiedSources = args.includes('--hide-sources') ? false : true;
   const redactionPath = opt('--redactions');
   if (redactionPath) {
     const redactions = JSON.parse(readShareFile(redactionPath));
@@ -804,7 +845,7 @@ async function main() {
   const finalStyle = pickCivilizationStyle(data.lang, opt('--style') || data.style);
   if (deck) console.log(`✓ 文明风格：${CIV_STYLES[finalStyle]?.name || finalStyle} (${finalStyle})`);
   const html = deck
-    ? renderDeckHtml(data, { includeSelf, includeFree, includeCover, style: finalStyle, theme: chosenTheme })
+    ? renderDeckHtml(data, { includeSelf, includeFree, includeCover, showVerifiedSources, style: finalStyle, theme: chosenTheme })
     : fill(readFileSync(join(here, '..', 'assets', 'share.html'), 'utf8'), data);
 
   const a = checkShare(deck ? '' : shareText(data, { includeSelf }), { data, includeSelf });

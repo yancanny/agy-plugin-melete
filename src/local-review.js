@@ -210,6 +210,16 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       let nextTicket = ticket
       const { body, completions, freeReviewSource } = await runReviewStages({
         lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeFreeReview: freeReviewEnabled,
+        freeReviewMode: input.freeReviewMode ?? savedSettings.freeReviewMode,
+        recentForms: Array.isArray(savedSettings.lastFreeForms) ? savedSettings.lastFreeForms : [],
+        writerIdentity: {
+          displayName: model.label || '',
+          modelId: ticket ? '' : (model.label || ''),
+          provider: ticket ? '' : 'litert-local',
+          host: 'Antigravity',
+          basis: ticket ? 'platform-only' : (model.label ? 'host-selected' : 'platform-only'),
+        },
+        onFreeForms: nextForms => { void store.saveSettings({ lastFreeForms: nextForms }).catch(() => {}) },
         signal: controller.signal,
         parse: extractJson, maximBank: enabled ? reviewMaxims(lang) : [],
         progress: (done, total) => { if (isActive()) job.progress = { done, total } },

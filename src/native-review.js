@@ -35,7 +35,7 @@ async function readReply(conversationId, ticket) {
         const usage = count(input) && count(output) && input + output > 0
           ? { input, output, ...(count(cached) ? { cached } : {}) }
           : undefined
-        return { text: latest.content, usage }
+        return { text: latest.content, usage, ...(typeof latest.model === 'string' && latest.model.trim() ? { responseModel: latest.model.trim().slice(0, 120) } : {}) }
       }
     } catch {}
   }
@@ -114,7 +114,19 @@ export function createNativeCloudModel({ reply = readReply, handshakeMs = 15_000
       for (let attempt = 0; attempt < 8; attempt++) {
         try {
           const output = await reply(conversationId, ticket)
-          active.resolve({ ...(typeof output === 'string' ? { text: output } : output), model: active.modelName || this.label, conversationId })
+          const outObj = typeof output === 'string' ? { text: output } : output
+          const respModel = typeof outObj.responseModel === 'string' && outObj.responseModel.trim() ? outObj.responseModel.trim() : ''
+          const hookModel = active.modelName && active.modelName !== this.label ? active.modelName : ''
+          const chosenModel = respModel || hookModel || this.label
+          active.resolve({
+            ...outObj,
+            model: chosenModel,
+            modelId: respModel || hookModel || '',
+            displayName: chosenModel,
+            host: 'Antigravity',
+            modelBasis: respModel ? 'response' : (hookModel ? 'host-selected' : 'platform-only'),
+            conversationId,
+          })
           return { ok: true }
         } catch {
           if (attempt < 7) await delay(150)
