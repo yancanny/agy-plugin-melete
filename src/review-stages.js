@@ -1,4 +1,4 @@
-// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5 / 7d23309) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
+// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (3d9100a / 7d23309) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 // Model-independent orchestration. The platform supplies its own model and excerpt reader.
 import { CARD_BODY_RULE, EVENT_TITLE_RULE, JUDGMENT_TITLE_RULE, titleIssue, composeCardBody, bodyMatchesEventTitle } from './card-contract.js'
 import { COVER_KINDS, normalizeFreeReview, pickFreeLayout } from './free-review.mjs'
@@ -298,6 +298,12 @@ const FREE_CARD_SPECS = {
   echo: '- echo（跨轮回响 / 认领联，kind=seam 或 claim：{"type":"echo","kind":"seam","kicker":"跨轮回响","title":"...","fromWhen":"当初","fromText":"旧规矩/旧念头","toWhen":"后来","toText":"复用或去处","note":"可选","pending":false,"priority":2}）',
   erasurePoem: '- erasurePoem（删剩下的诗，仅当真实短原话自然成立时用，否则不出：{"type":"erasurePoem","kicker":"删剩下的诗","title":"...","sourceLines":["原话1","原话2"],"kept":["留下的短句1","留下的短句2"],"note":"可选","priority":2}）',
   weatherMap: '- weatherMap（协作天气图，绝不编造气压数字：{"type":"weatherMap","kicker":"协作天气图","title":"...","forecast":"一句总天气预报","stations":[{"kind":"high|low|front|rain|clear","time":"可选短时间","label":"短标签","quote":"可选短原话","note":"一句现场说明","pending":false}],"priority":1}，3–5站）',
+  promiseLedger: '- promiseLedger（对账簿，计数由渲染端算，不自报汇总数字：{"type":"promiseLedger","kicker":"对账簿","title":"...","items":[{"claim":"承诺/待办","status":"done|shift|hold|open","fromWhen":"可选","fromText":"当初原话","toWhen":"可选","toText":"后来原话，未见下文留空","pending":false}],"priority":1}，3–8条）',
+  decisionMatrix: '- decisionMatrix（权衡矩阵，不打分不排名：{"type":"decisionMatrix","kicker":"权衡矩阵","title":"...","options":["方案A","方案B"],"rows":["维度1","维度2"],"cells":[[{"text":"短结论","quote":"原话","when":"可选"}]],"picked":0,"priority":1}，2–4列×2–5行，picked 可省略）',
+  evidenceIndex: '- evidenceIndex（证据索引，1处出处也正当，不贴孤证警告：{"type":"evidenceIndex","kicker":"证据索引","title":"...","claims":[{"text":"观察结论","refs":[1,2]}],"sources":[{"id":1,"when":"可选","speaker":"you|ai","quote":"短原话"}],"priority":1}）',
+  circadianDial: '- circadianDial（节律罗盘，仅用真实 hours_24 统计，样本≥10才启用，绝不编造 AI 侧计数：{"type":"circadianDial","kicker":"节律罗盘","title":"...","hours":[24个整数],"spots":[{"hour":21,"label":"短标签","quote":"可选原话","note":"可选说明"}],"priority":2}）',
+  palimpsest: '- palimpsest（重写本，diff 由渲染端自动算，versions 须逐字取自原话，不足2版不出：{"type":"palimpsest","kicker":"重写本","title":"...","layers":[{"when":"可选","text":"原话"}],"priority":2}，2–5版）',
+  marginNotes: '- marginNotes（批注稿纸，左栏原话右栏朱批：{"type":"marginNotes","kicker":"批注稿纸","title":"...","text":"原始摘录","notes":[{"span":"文内准确片段","tag":"短标签","text":"批注","alt":"另一种读法（可选）"}],"priority":1}，1–5条）',
   // 既有辅助组件（保留兼容）
   mindmap: '- mindmap（{"type":"mindmap","tone":"indigo","kicker":"思维导图","title":"...","center":"中心短词","nodes":[{"label":"节点","detail":"1–2句"}],"priority":2}，2–6节点）',
   flow: '- flow（自由关系/流转图解，前端自动排版：{"type":"flow","tone":"sky","kicker":"关系路径","title":"...","nodes":[{"id":"a","label":"短标题","sub":"可选短注"}],"edges":[{"from":"a","to":"b","label":"可选箭头词"}],"caption":"可选小结","priority":2}，3–6节点）',
@@ -315,7 +321,7 @@ const FREE_CARD_SPECS = {
 }
 
 function pickFreeCardMenu(seedStr = '', mode = 'balanced') {
-  const newPool = ['ingredients', 'cutout', 'applause', 'credits', 'domino', 'volvelle', 'echo', 'erasurePoem', 'weatherMap']
+  const newPool = ['ingredients', 'cutout', 'applause', 'credits', 'domino', 'volvelle', 'echo', 'erasurePoem', 'weatherMap', 'promiseLedger', 'decisionMatrix', 'evidenceIndex', 'circadianDial', 'palimpsest', 'marginNotes']
   const legacyPool = ['mindmap', 'flow', 'miniMock', 'flipCard', 'spectrum', 'splitBar', 'timeline']
   let h = 2166136261 >>> 0
   for (const ch of String(seedStr)) {

@@ -21,6 +21,10 @@ import {
   selectFreeReviewForExport,
   COVER_KINDS,
   FREE_LAYOUTS,
+  NEW_ARTIFACT_TYPES,
+  artifactLabels,
+  computeTextDiffParts,
+  renderPrismaCardStaticHtml,
 } from './free-review.mjs';
 import { renderDeckHtml } from './render-share.mjs';
 import { checkShare, isStaticHtml } from './check-share.mjs';
@@ -489,4 +493,71 @@ test('Prisma Pro: kaleidoscope cards, SVG sanitizer, blind-box layout, Option A 
   assert.ok(deckHtml.includes('kp-taste'));
   assert.ok(deckHtml.includes('kp-mm-svg'));
   assert.equal(checkShare(deckHtml).errors.length, 0);
+});
+
+test('Prisma Max+: 6 new artifacts normalize, degrade safely, render zero-JS HTML, and fix dark mode', () => {
+  for (const name of ['promiseLedger', 'decisionMatrix', 'evidenceIndex', 'circadianDial', 'palimpsest', 'marginNotes']) {
+    assert.ok(NEW_ARTIFACT_TYPES.includes(name), `missing ${name} in NEW_ARTIFACT_TYPES`);
+  }
+  for (const lang of ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']) {
+    const al = artifactLabels(lang);
+    for (const k of ['plAll', 'plDone', 'plShift', 'plHold', 'plOpen', 'mxDim', 'mxPicked', 'mxEmpty', 'evClaims', 'evSources', 'evOne', 'evMulti', 'cdUnit', 'cdNote', 'palVer', 'palBase', 'palDiff', 'mnAlt']) {
+      assert.ok(typeof al[k] === 'string' && al[k].length > 0, `missing ${k} in ${lang}`);
+    }
+  }
+  // English label must not contain CJK
+  assert.ok(!/[\u4e00-\u9fff]/.test(artifactLabels('en').plDone));
+  assert.ok(!/[\u4e00-\u9fff]/.test(artifactLabels('en').evOne));
+
+  // Diff helper computes exact ins/del chunks
+  const diff = computeTextDiffParts('先加七个器物', '先选四个器物');
+  assert.ok(diff.some(([op, s]) => op === 'del' && s.includes('加七')));
+  assert.ok(diff.some(([op, s]) => op === 'ins' && s.includes('选四')));
+
+  const raw = {
+    title: '六件新器物验证',
+    layout: 'editorial',
+    cards: [
+      { type: 'promiseLedger', title: '对账簿', items: [
+        { claim: '独立 PNG', status: 'done', fromWhen: '12/14', fromText: '先记一下', toWhen: '12/20', toText: '已出图' },
+        { claim: '七个新器物', status: 'shift', fromText: '全塞进去', toText: '先做六件' },
+        { claim: '检查脚本', status: 'open', fromText: '要不要写个脚本' },
+      ] },
+      { type: 'decisionMatrix', title: '权衡矩阵', options: ['方案A', '方案B'], rows: ['密度', '窄栏'], picked: 1, cells: [
+        [{ text: '偏满', quote: '太满' }, { text: '适中', quote: '刚刚好', when: '12/21' }],
+        [{ text: '挤爆' }, { text: '堆叠卡' }],
+      ] },
+      { type: 'evidenceIndex', title: '证据索引', claims: [
+        { text: '看重窄屏', refs: [1, 2] },
+        { text: '一步步做', refs: [1] },
+      ], sources: [
+        { id: 1, when: '12/20', speaker: 'you', quote: '320px 也要看' },
+        { id: 2, when: '12/21', speaker: 'you', quote: '先跑通一端' },
+      ] },
+      { type: 'circadianDial', title: '节律罗盘', hours: Array.from({ length: 24 }, (_, h) => (h === 21 ? 6 : h === 15 ? 4 : 0)), spots: [{ hour: 21, label: '晚间打磨', quote: '晚上看完' }] },
+      { type: 'palimpsest', title: '重写本', layers: [{ when: 'v1', text: '加几个好看的' }, { when: 'v2', text: '加几个好看且高密度的' }] },
+      { type: 'marginNotes', title: '批注稿纸', text: '你只保留合理的内容。', notes: [{ span: '保留合理', tag: '边界', text: '主动筛选', alt: '借第二视角' }] },
+    ],
+  };
+  const fr = normalizeFreeReview(raw);
+  assert.equal(fr.cards.length, 6);
+
+  // Degradation checks
+  const smallLedger = normalizeFreeReview({ title: '对账降级检查', cards: [{ type: 'promiseLedger', title: '单条承诺记录', items: [{ claim: '只有一条待确认承诺记录需要后续跟进', status: 'open', fromText: '这是当时的完整原话摘录内容' }] }] });
+  assert.equal(smallLedger.cards[0].type, 'echo');
+  const smallDial = normalizeFreeReview({ title: '罗盘降级检查', cards: [{ type: 'circadianDial', title: '样本不足的时段记录', hours: new Array(24).fill(0).map((_, i) => i === 9 ? 2 : 0), spots: [{ hour: 9, label: '早上开始整理计划' }] }] });
+  assert.equal(smallDial.cards[0].type, 'note');
+  const smallPal = normalizeFreeReview({ title: '重写本降级检查', cards: [{ type: 'palimpsest', title: '只有一版原话', layers: [{ text: '只有一版原话，应当安全退化为文字便条' }] }] });
+  assert.equal(smallPal.cards[0].type, 'note');
+
+  // Static HTML rendering: zero script, no punitive "孤证" tag, dark mode media query fixed
+  const fullHtml = renderMeleteReviewHtml({ title: '测试报告', prelude: '总评', lang: 'zh', promoFooterYear: 2026, freeReview: fr });
+  assert.equal(isStaticHtml(fullHtml), true);
+  assert.ok(!fullHtml.includes('孤证'));
+  assert.ok(fullHtml.includes('1 处出处'));
+  assert.ok(fullHtml.includes('2 处互证'));
+  assert.ok(fullHtml.includes('@media (prefers-color-scheme:dark){.kp-wrap{'));
+  for (const c of fr.cards) {
+    assert.ok(renderPrismaCardStaticHtml(c, 'zh').includes(`data-card-type="${c.type}"`));
+  }
 });
