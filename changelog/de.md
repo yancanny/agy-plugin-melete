@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Die neun README-Dateien zeigen die aktuelle Ausgabe Mneme Pro.
 - Adaptive Parallelität & Einzelbereich-Fallback (null Extra-Tokens): `1` lokal, bis `5` in der Cloud (`5→2→1` bei `429`); Erinnerung läuft in Welle 1 mit und ein einzelner Fehlschlag verwirft nicht mehr den Rest. Schritt 02 zeigt zuerst das Kernurteil, 04 schärft Schilder und Empfehlung, 05 vermeidet Dubletten und Fehler-/Schloss-Layout wurden bereinigt.
 - Brief der KI jetzt zweistufig (persönlicher Brief aus Rhythmus, dann 3–4 bereinigte Linien-SVG-Geschenke ohne Vorgabe-Icons); rechte Spalte kombiniert Randnotizen (kühl) und 2×2-Geschenke (warmes Hervorheben); „Hinter dem Glas“ wählt ein festes Spiel (75% Tic-Tac-Toe / Papierflieger, 25% isoliertes `<iframe>`-Minispiel, nur Zurücksetzen).
 - Die Nachlesen folgen Melete 2026.12.23 · Mneme Pro: Erinnerungsraum, Brief der KI, Zeichentisch, neun Teilen-Bilder und eine Offline-Seite in fünf Schritten.

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Los nueve README muestran la edición actual, Mneme Pro.
 - Concurrencia adaptativa y tolerancia a fallos de un dominio (sin tokens extra): `1` en local y hasta `5` en la nube (`5→2→1` ante `429`); Memoria pasa a la ola 1 y un dominio fallido ya no descarta el resto. Paso 02 prioriza el juicio central, 04 refuerza etiquetas y consejo, 05 evita duplicados y se corrigen error/candado.
 - Carta de la IA ahora en dos fases (carta cercana guiada por ritmo primero, luego 3–4 regalos SVG minimalistas saneados sin iconos fijos); columna derecha combina Notas al margen (frío) y rejilla 2×2 de regalos (brillo cálido); «Al otro lado» fija un juego por edición (75% tres en raya / avión de papel, 25% `<iframe>` aislado, solo Reiniciar).
 - Los informes siguen Melete 2026.12.23 · Mneme Pro: memoria, carta de la IA, taller de escultura, nueve imágenes para compartir y una página sin conexión de cinco pasos.
