@@ -379,6 +379,7 @@ export function buildLocalMemorySkeleton(review) {
     const ev = arr(c.evidence).slice(0, 1).filter(e => e?.quote).map(e => ({ quote: str(e.quote).slice(0, 220), where: str(e.where) }))
     return {
       id: `local-sc-${i + 1}`,
+      isSelf: true,
       title: str(c.title).slice(0, 28) || '当时的片刻',
       note: str(c.eventTitle || c.body).slice(0, 110),
       kind: /^I[16]/i.test(str(c.dimension)) ? 'mood' : 'spark',
@@ -437,7 +438,7 @@ export function filterMemoryForExport(review, { includeSelf = true } = {}) {
     pinned: pinnedSet.has(x.id),
     ...(includeSelf && edits.notes[x.id] ? { userNote: edits.notes[x.id] } : {}),
   }))
-  const scraps = decorate(arr(base.scraps).filter(x => includeSelf || x?.kind !== 'mood'))
+  const scraps = decorate(arr(base.scraps).filter(x => includeSelf || (x?.kind !== 'mood' && !x?.isSelf && !/^local-sc-/.test(String(x?.id || '')))))
   const threads = decorate(base.threads)
   const drawers = decorate(base.drawers)
   const openEnds = decorate(base.openEnds)
