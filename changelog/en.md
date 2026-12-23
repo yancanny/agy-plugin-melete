@@ -1,14 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## 0.9.5 — 2026.12.23 · Mneme Pro
 
-- Updated the edition label to Mneme Pro in all nine READMEs.
-- Added 4 zero-extra-token special cards with automatic odd-slot balancing in Step 02 (only when a section has an odd card count and real backing data): Unspoken rule / Replay (`H`), One-line contrast (`A`), and Open thread (`S`).
-- Fixed `sanitizeGiftSvgClient` mistakenly rejecting standard `xmlns="http://www.w3.org/2000/svg"` (which hid every real AI-drawn gift SVG), added default line-art stroke styling for `.mel-lt-gift svg`, added missing 9-language `emptyI` copy, and clarified when domain `I` was skipped on a run.
-- Adaptive concurrency & single-domain resilience (zero extra tokens): `1` for local/sequential hosts, up to `5` for parallel cloud calls stepping down `5→2→1` on `429`; moved Memory Space into Wave 1; skips a single failed domain (e.g. `S`) while keeping completed cards. Step 02 leads with core judgments, Step 04 upper placards feel more like fortune slips while the lower dossier gives judgment/mechanism/suggestion/boundary, Step 05 deduplicates angles, and error/privacy-note layouts are tidied up.
-- Upgraded Letter from AI to two-stage generation (human rhythm-aware letter first, then 3–4 sanitized minimalist SVG gifts with zero preset icons); right rail pairs cool-dashed Margin Notes with a quiet 2×2 AI Gifts shelf (hover/click warms the matching sentence, no extra eyebrows); Across the glass locks one game per review (75% Tic-tac-toe / Paper Plane, 25% sandboxed `<iframe>` micro-game, Reset only) with the Tic-tac-toe cursor parked outside the top-right corner.
-- Review records now follow Melete 2026.12.23 · Mneme Pro, with memory space, the AI letter, the sketch stand, a nine-image share deck, and a five-step offline page.
-- Visual declutter and high-precision point cloud: removed Plaster finish, keeping transparent `40,000`-point stipple shading (identical while dragging or idle) and Contours; dropped three extra Self-portrait captions; decluttered Steps 01–04 with micro-visualizations; updated Step 05 to “Kaleidoscope” with harmonized palette and “All”-only summary blocks; hid static buildings on Review Records.
+- Review Records has five steps. Memory Space organizes main threads, side projects, scraps, and loose ends, with local pinning, hiding, and notes.
+- Collaboration cards lead with a judgment and open to sources and analysis. A two-column gap can be filled from existing evidence when there is enough material, without another model call.
+- Letter from AI can draw on the full review or public records. The rail holds source notes and outline gifts that follow the light or dark theme. You can also draft a letter for an existing review.
+- Self-portrait opens with a point-cloud sketch stand and short placards, followed by a dossier with judgments, mechanisms, suggestions, and limits. Free Review follows the active palette, and Taste Profile, AI Sketch, and Memo appear under All.
+- Share-image sets run to nine pages and offline HTML uses a static five-step layout. Public exports filter private memory when Self-observation is off. All nine READMEs reflect this edition.
+- Review generation adapts concurrency to provider limits. If one domain fails, completed sections are kept, and an empty Self-observation section explains what happened. Waiting, retry, and detail layouts have also been refined.
 
 ## 0.9.0 — 2026.12.21 · Prisma Max
 

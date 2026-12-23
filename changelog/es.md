@@ -1,12 +1,13 @@
 # Historial de cambios
 
-## [Unreleased]
+## 0.9.5 — 2026.12.23 · Mneme Pro
 
-- Los nueve README muestran la edición actual, Mneme Pro.
-- Concurrencia adaptativa y tolerancia a fallos de un dominio (sin tokens extra): `1` en local y hasta `5` en la nube (`5→2→1` ante `429`); Memoria pasa a la ola 1 y un dominio fallido ya no descarta el resto. Paso 02 prioriza el juicio central, 04 refuerza etiquetas y consejo, 05 evita duplicados y se corrigen error/candado.
-- Carta de la IA ahora en dos fases (carta cercana guiada por ritmo primero, luego 3–4 regalos SVG minimalistas saneados sin iconos fijos); columna derecha combina Notas al margen (frío) y rejilla 2×2 de regalos (brillo cálido); «Al otro lado» fija un juego por edición (75% tres en raya / avión de papel, 25% `<iframe>` aislado, solo Reiniciar).
-- Los informes siguen Melete 2026.12.23 · Mneme Pro: memoria, carta de la IA, taller de escultura, nueve imágenes para compartir y una página sin conexión de cinco pasos.
-- Alivio visual y nube de puntos de alta precisión: se eliminó Yeso y quedan `40.000` puntos transparentes (idénticos al girar y en reposo) más curvas; se quitaron tres textos auxiliares del Autorretrato; microvisualizaciones en los pasos 01–04; paso 05 «Caleidoscopio» con paleta armonizada y bloques de resumen solo en «Todo»; edificios estáticos ocultos en el historial.
+- El registro se organiza en cinco pasos. El Espacio de memoria reúne hilos principales, proyectos secundarios, apuntes y asuntos abiertos. Se pueden fijar, ocultar y anotar en el equipo.
+- Las tarjetas de colaboración empiezan por el juicio y muestran fuentes y análisis al abrirlas. Si hay pruebas suficientes, el material existente completa los huecos sin otra llamada al modelo.
+- La carta de la IA puede basarse en la revisión completa o en los registros públicos. La barra lateral muestra notas sobre citas y regalos de línea que se adaptan al tema claro u oscuro.
+- El autorretrato reúne una escultura de puntos, cartelas breves y un dosier con juicios, mecanismos, sugerencias y límites. La revisión libre adopta la paleta activa.
+- Las series para compartir tienen hasta nueve imágenes y el HTML sin conexión presenta cinco pasos estáticos. Al desactivar la autoobservación, se excluyen los recuerdos privados de la exportación pública. Los nueve README reflejan esta edición.
+- La generación se adapta a los límites del proveedor y conserva las secciones terminadas cuando falla un ámbito. La autoobservación vacía incluye una explicación.
 
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
