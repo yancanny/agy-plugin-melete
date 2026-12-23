@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Concurrence adaptative et résilience par domaine (zéro token en plus) : `1` en local, jusqu’à `5` dans le cloud (`5→2→1` sur `429`) ; Mémoire passe en vague 1 et un domaine en échec n’annule plus les autres. L’étape 02 affiche d’abord le jugement, 04 affine cartels et conseils, 05 déduplique et l’alignement erreur/cadenas est corrigé.
 - Lettre de l’IA en deux étapes (rédaction guidée par le rythme puis 3 à 4 cadeaux SVG minimalistes assainis sans icônes prédéfinies) ; colonne droite avec Notes en marge (pointillé froid) et cadeaux 2×2 (lueur chaude) ; « Outre-écran » fige un jeu par édition (75% morpion / avion en papier, 25% `<iframe>` isolé, Réinitialiser seul).
 - Les bilans suivent Melete 2026.12.23 · Mneme Pro : mémoire, lettre de l’IA, atelier de sculpture, neuf images à partager et une page hors ligne en cinq étapes.
 - Allègement visuel et nuage de points haute précision : Plâtre retiré, `40 000` points transparents (identiques en rotation et au repos) et courbes conservés ; trois légendes de l’Autoportrait supprimées ; microvisualisations sur 01–04 ; étape 05 « Kaléidoscope » à palette harmonisée et résumés réservés à « Tout » ; bâtiments statiques masqués.

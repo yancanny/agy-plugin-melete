@@ -31,8 +31,8 @@ export function adaptDshClient(source) {
   replace("const initialRange = s => s.edition === 'Magpie' && s.settings.defaultDays == null",
     "const initialRange = s => s.settings.defaultDays == null")
   replace("if (s.edition === 'Magpie') setRange(initialRange(s))", "setRange(initialRange(s))")
-  replace("h('span', null, t('privacyNote', { model: model || '—' }))",
-    "h('span', null, hostText(lang, (state && state.localModel && state.localModel.kind) === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
+  replace("h('span', { style: { minWidth: 0 } }, t('privacyNote', { model: model || '—' }))",
+    "h('span', { style: { minWidth: 0 } }, hostText(lang, (state && state.localModel && state.localModel.kind) === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("h('p', { className: 'mel-sub', style: { margin: 0 } }, t('privacyText'))",
     "h('p', { className: 'mel-sub', style: { margin: 0 } }, hostText(lang, state.localModel?.kind === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("className: 'mel-btn-start-hero',", "className: 'mel-btn-start-hero', 'data-melete-action': 'start-review',")
