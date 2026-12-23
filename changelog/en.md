@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Review records now follow Melete 2026.12.23 · Mneme Pro, with memory space, the AI letter, the sketch stand, a nine-image share deck, and a five-step offline page.
+- Visual declutter and high-precision point cloud: removed Plaster finish, keeping transparent `40,000`-point stipple shading (identical while dragging or idle) and Contours; dropped three extra Self-portrait captions; decluttered Steps 01–04 with micro-visualizations; updated Step 05 to “Kaleidoscope” with harmonized palette and “All”-only summary blocks; hid static buildings on Review Records.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 - With enough material, Free Review aims for 6–9 cards in Balanced mode and 8–12 in Flagship mode. Masonry uses measured card heights and reflows when you expand, filter, or resize.

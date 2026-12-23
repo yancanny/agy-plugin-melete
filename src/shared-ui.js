@@ -23,6 +23,7 @@ export function adaptDshClient(source) {
   source = source.replaceAll('dsh-plugin-melete"]', 'agy-melete-shared"]')
   replace("tag.dataset.pluginCss = 'dsh-plugin-melete'", "tag.dataset.pluginCss = 'agy-melete-shared'")
   replace("const REPO_URL = 'https://github.com/yancanny/dsh-plugin-melete'", "const REPO_URL = 'https://github.com/yancanny/agy-plugin-melete'")
+  replace("const canDragWindow = Boolean(state) && state.edition !== 'Antigravity' && state.edition !== 'Magpie'", "const canDragWindow = false")
   source = source.replaceAll('var(--dsh-frame-top-clearance, 48px)', 'var(--dsh-frame-top-clearance, 8px)')
   replace('position: fixed; inset: 0; z-index: 10000; display: grid;', 'position: absolute; inset: 0; z-index: 10000; display: grid;')
   source = source.replaceAll('@media (max-width: 860px) {', '@media (max-width: 1120px) {')

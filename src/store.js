@@ -13,6 +13,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   occasionalSwitch: true,
   highlightsAndMaxims: true,
   enableFreeReview: true,
+  enableAiLetter: true,
+  enableMemorySpace: true,
   freeReviewMode: 'balanced',
   lastFreeForms: [],
   defaultDays: null, // null = 推荐年度，0 = 全部
@@ -157,6 +159,8 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       if (STYLES.has(patch.style)) next.style = patch.style
       if (typeof patch.highlightsAndMaxims === 'boolean') next.highlightsAndMaxims = patch.highlightsAndMaxims
       if (typeof patch.enableFreeReview === 'boolean') next.enableFreeReview = patch.enableFreeReview
+      if (typeof patch.enableAiLetter === 'boolean') next.enableAiLetter = patch.enableAiLetter
+      if (typeof patch.enableMemorySpace === 'boolean') next.enableMemorySpace = patch.enableMemorySpace
       if (patch.freeReviewMode === 'balanced' || patch.freeReviewMode === 'flagship') next.freeReviewMode = patch.freeReviewMode
       if (Array.isArray(patch.lastFreeForms)) {
         next.lastFreeForms = [...new Set(patch.lastFreeForms.filter(id => typeof id === 'string' && /^[a-z0-9_-]{1,32}$/i.test(id)))].slice(0, 4)
@@ -327,6 +331,40 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
     }
   }
 
+  async function updateReviewFields(id, assign) {
+    if (!isSafeReportId(id)) return false
+    const dirs = await assertSafeReviewsDir()
+    if (!dirs) return false
+    const jsonPath = resolveInside(dirs.realReviews, `${id}.json`)
+    const safe = await assertSafeReportFile(jsonPath, dirs.realReviews)
+    if (!safe) return false
+    const review = JSON.parse(await readFile(safe.realFile, 'utf8'))
+    if (!review || typeof review !== 'object' || Array.isArray(review)) return false
+    if (assign(review) === false) return false
+    await writeFile(jsonPath, JSON.stringify(review, null, 2), { mode: 0o600 })
+    return true
+  }
+
+  async function updateReviewStatue(id, statueId) {
+    if (!/^[a-z0-9-]{1,40}$/.test(String(statueId))) return false
+    return updateReviewFields(id, review => { review.statueId = statueId })
+  }
+
+  async function updateReviewAiLetter(id, aiLetter) {
+    if (!aiLetter || typeof aiLetter !== 'object' || Array.isArray(aiLetter)) return false
+    return updateReviewFields(id, review => { review.aiLetter = aiLetter })
+  }
+
+  async function updateReviewMemory(id, memory) {
+    if (!memory || typeof memory !== 'object' || Array.isArray(memory)) return false
+    return updateReviewFields(id, review => { review.memory = memory })
+  }
+
+  async function updateReviewMemoryEdits(id, memoryEdits) {
+    if (!memoryEdits || typeof memoryEdits !== 'object' || Array.isArray(memoryEdits)) return false
+    return updateReviewFields(id, review => { review.memoryEdits = memoryEdits })
+  }
+
   async function deleteReview(id) {
     if (!isSafeReportId(id)) return false
     const cleanId = String(id)
@@ -416,6 +454,10 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
     listReviews,
     readReview,
     saveReview,
+    updateReviewStatue,
+    updateReviewAiLetter,
+    updateReviewMemory,
+    updateReviewMemoryEdits,
     deleteReview,
     writeDiagnostics,
     deleteAll,

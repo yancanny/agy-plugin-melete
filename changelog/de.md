@@ -1,5 +1,10 @@
 # Änderungsprotokoll
 
+## [Unreleased]
+
+- Die Nachlesen folgen Melete 2026.12.23 · Mneme Pro: Erinnerungsraum, Brief der KI, Zeichentisch, neun Teilen-Bilder und eine Offline-Seite in fünf Schritten.
+- Visuelle Entlastung und präzise Punktwolke: Gips entfernt, transparente `40.000` Punkte (beim Drehen und im Stillstand identisch) und Höhenlinien behalten; drei Zusatztexte im Selbstbild entfernt; Mikrovisualisierungen in 01–04; Schritt 05 „Kaleidoskop“ mit harmonisierter Palette und Zusammenfassungen nur unter „Alle“; statische Hintergrundgebäude ausgeblendet.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 - Bei genügend Material umfasst der freie Rückblick 6–9 Karten im ausgewogenen und 8–12 im erweiterten Modus. Die Spalten ordnen sich nach realer Kartenhöhe beim Aufklappen, Filtern oder Anpassen der Größe neu an.

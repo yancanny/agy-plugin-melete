@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## [Unreleased]
+
+- Los informes siguen Melete 2026.12.23 · Mneme Pro: memoria, carta de la IA, taller de escultura, nueve imágenes para compartir y una página sin conexión de cinco pasos.
+- Alivio visual y nube de puntos de alta precisión: se eliminó Yeso y quedan `40.000` puntos transparentes (idénticos al girar y en reposo) más curvas; se quitaron tres textos auxiliares del Autorretrato; microvisualizaciones en los pasos 01–04; paso 05 «Caleidoscopio» con paleta armonizada y bloques de resumen solo en «Todo»; edificios estáticos ocultos en el historial.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 - Con suficiente material, la reflexión libre propone de 6 a 9 tarjetas en modo equilibrado y de 8 a 12 en avanzado. Las columnas se reorganizan según la altura real al expandir, filtrar o cambiar el tamaño.

@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### 中文
+
+- 复盘记录对齐 Melete 2026.12.23 · Mneme Pro：记忆空间、AI 的信、自画像写生台与展签、九图分享和五步离线页。
+- 自我观察不再用火漆信封挡住正文。涉及健康线索时，展签会标明请以医生诊断为准。
+- 界面减负、高精度点云与筛选项收紧：记忆空间改用折线活跃山脊、三分比例条、几何节点、点击展开引用与 `⋯` 菜单；协作复盘新增 AI 信号点阵与卡片微光谱，覆盖范围改为折叠小字；AI 的信改用单色眉标、无框右栏与纵向阅读标尺；写生台移除石膏风格，仅保留透明 `40,000` 点高精度点云（浅色深墨 / 深色暖金，拖转与静止完全一致）与等高切片，移除自画像三处冗余注释；`05 自由复盘` 副标题改为「万花筒」，配色随当期主题协调，底色 / AI 小传 / 便笺仅在「全部」下展示；复盘记录页隐藏静态背景建筑。
+
+### English
+
+- Review records now follow Melete 2026.12.23 · Mneme Pro: memory space, the AI letter, the sketch stand and placards, a nine-image share deck, and a five-step offline page.
+- Self-observation is no longer sealed behind an envelope. A placard with a health cue says to follow a doctor's diagnosis.
+- Visual declutter, high-precision point cloud, and scoped filters: Memory Space uses an SVG density ridge, 3-segment proportion bar, geometric beat markers, click-to-reveal quotes, and a `⋯` action menu; Collaboration adds an AI signal dot matrix, micro spectrum axes, and a quiet coverage summary; Letter from AI uses a monochrome eyebrow, frameless right rail, and vertical reading ruler; Sketch Stand removes Plaster finish and keeps transparent `40,000`-point stipple shading (charcoal ink on light, warm gold on dark, identical while dragging or idle) plus Contours, dropping three extra Self-portrait captions; Step 05 switches its subtitle to “Kaleidoscope,” harmonizes tones to the active theme, and limits taste profile, AI sketch, and memo blocks to the “All” filter; Review Records hides static background buildings.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 ### 中文

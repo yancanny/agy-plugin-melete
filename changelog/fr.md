@@ -1,5 +1,10 @@
 # Notes de version
 
+## [Unreleased]
+
+- Les bilans suivent Melete 2026.12.23 · Mneme Pro : mémoire, lettre de l’IA, atelier de sculpture, neuf images à partager et une page hors ligne en cinq étapes.
+- Allègement visuel et nuage de points haute précision : Plâtre retiré, `40 000` points transparents (identiques en rotation et au repos) et courbes conservés ; trois légendes de l’Autoportrait supprimées ; microvisualisations sur 01–04 ; étape 05 « Kaléidoscope » à palette harmonisée et résumés réservés à « Tout » ; bâtiments statiques masqués.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 - Si le contenu suffit, la réflexion libre vise 6 à 9 cartes en mode équilibré et 8 à 12 en avancé. Les colonnes se réorganisent selon la hauteur réelle après dépliage, filtrage ou redimensionnement.

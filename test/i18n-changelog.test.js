@@ -30,7 +30,7 @@ test('Antigravity persists Korean language setting, loads 9-language changelogs,
       selfDomain: { cards: [{ dimension: 'I1.1', title: '자기 관찰', body: '직접 쓴 말' }] },
     })
     assert.match(html, /자기 관찰/)
-    assert.match(html, /나에게 쓰는 편지/)
+    assert.match(html, /id="domain-I"/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

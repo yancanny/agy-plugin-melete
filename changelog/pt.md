@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## [Unreleased]
+
+- As revisões seguem Melete 2026.12.23 · Mneme Pro: memória, carta da IA, ateliê, nove imagens para partilhar e uma página offline em cinco passos.
+- Alívio visual e nuvem de pontos de alta precisão: Gesso removido, mantendo `40.000` pontos transparentes (idênticos ao girar ou parar) e curvas; três legendas extras do Autorretrato removidas; microvisualizações em 01–04; passo 05 «Caleidoscópio» com paleta harmonizada e blocos de resumo só em «Tudo»; prédios estáticos ocultos.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 - Com material suficiente, a reflexão livre costuma ter 6 a 9 cartões no modo equilibrado e 8 a 12 no avançado. As colunas se ajustam à altura real ao expandir, filtrar ou redimensionar.

@@ -10,7 +10,11 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
-import { loadLens } from './review.js'
+import { extractJson, loadLens } from './review.js'
+import { generateAiLetterForReview, generateMemorySpaceForReview } from './review-stages.js'
+import { buildAiLetterInput } from './ai-letter.js'
+import { buildMemoryInputFromReview, sanitizeMemoryEdits } from './memory-space.js'
+import { deriveParticipantsFromAttribution } from './free-review.mjs'
 import { createLocalReviews } from './local-review.js'
 import { SAFE_ID, createStore, resolveDataRoot, revealInFinder } from './store.js'
 import { contextForReview, exportReviewHtml } from './report-actions.js'
@@ -19,8 +23,8 @@ export const name = 'agy-plugin-melete'
 const PLUGIN_DIR = fileURLToPath(new URL('../', import.meta.url))
 const updates = createPluginUpdates(fileURLToPath(new URL('../', import.meta.url)), 'github')
 const VERSION = updates.version
-const RELEASE = '2026.12.21 · Prisma Max'
-const EDITION = 'Antigravity'
+const RELEASE = '2026.12.23 · Mneme Pro'
+const EDITION = 'Mneme Pro'
 const CHANGELOG_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']
 
 export function readChangelogs(rootDir = PLUGIN_DIR) {
@@ -217,7 +221,7 @@ export async function createBridgeServer(options = {}) {
     const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`)
     const path = url.pathname.replace(/^\/melete(?=\/|$)/, '') || '/'
 
-    const actions = ['/review', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/data/reveal', '/export/review']
+    const actions = ['/review', '/review/statue', '/review/letter', '/review/memory', '/review/memory/generate', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/data/reveal', '/export/review']
     if (method === 'POST' && actions.some(action => url.pathname === '/melete' + action)) {
       if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' })
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
@@ -299,6 +303,8 @@ export async function createBridgeServer(options = {}) {
         if (review?.format !== 'json') return sendJson(res, 404, { error: 'review-not-found' }, reflectedOrigin)
         const includeSelf = input?.includeSelf !== false
         const style = typeof input?.style === 'string' ? input.style : ''
+        const rawPng = typeof input?.sculpturePng === 'string' ? input.sculpturePng : ''
+        const sculpturePng = (rawPng.length <= 1600000 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(rawPng)) ? rawPng : ''
         const filename = `Melete-Review-${input.id}.html`
         const saved = await store.saveShareFile({
           filename,
@@ -307,9 +313,61 @@ export async function createBridgeServer(options = {}) {
             showVerifiedSources: input?.showVerifiedSources === true,
             includeSelf,
             style,
+            sculpturePng,
           }),
         })
         return sendJson(res, 200, { ok: true, filename, path: saved, includeSelf }, reflectedOrigin)
+      }
+      if (path === '/review/statue') {
+        const manifestPath = join(PLUGIN_DIR, 'assets', 'sculptures', 'manifest.json')
+        const ids = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')).items.map(item => item.id) : []
+        if (!ids.includes(input?.statueId)) return sendJson(res, 400, { error: 'bad-statue' }, reflectedOrigin)
+        const saved = await store.updateReviewStatue(input.id, input.statueId)
+        return sendJson(res, saved ? 200 : 404, saved ? { ok: true, statueId: input.statueId } : { error: 'not-found' }, reflectedOrigin)
+      }
+      if (path === '/review/memory' && url.pathname !== '/melete/review/memory/generate') {
+        const review = await store.readReview(input?.id)
+        if (!review || review.format === 'markdown') return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+        const cleanEdits = sanitizeMemoryEdits(input?.edits)
+        const ok = await store.updateReviewMemoryEdits(review.meta.id, cleanEdits)
+        return sendJson(res, ok ? 200 : 500, ok ? { ok: true, memoryEdits: cleanEdits } : { error: 'save-failed' }, reflectedOrigin)
+      }
+      if (path === '/review/letter' || path === '/review/memory/generate') {
+        const review = await store.readReview(input?.id)
+        if (!review || review.format === 'markdown' || review.meta?.generation?.stages !== 2) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+        const lang = typeof input?.lang === 'string' ? input.lang : (review.meta?.lang || 'en')
+        try {
+          if (path === '/review/letter') {
+            const scope = input?.scope === 'public' ? 'public' : 'full'
+            const letterInput = buildAiLetterInput(review, { scope })
+            if (!letterInput.text) return sendJson(res, 400, { error: 'no-records' }, reflectedOrigin)
+            const attribMap = {}
+            for (const card of [...(review.ai_side?.mirrors || [])]) {
+              for (const ev of (card?.evidence || [])) {
+                if (ev?.identity?.model || ev?.identity?.agent) attribMap[String(ev.where || 'x')] = ev.identity
+              }
+            }
+            const { letter } = await generateAiLetterForReview({
+              letterInput, lang, participants: deriveParticipantsFromAttribution(attribMap), rangeLabel: review.meta?.range || '',
+              writerIdentity: { displayName: 'Antigravity', host: 'Antigravity', basis: 'platform-only' },
+              complete: prompt => localReviews.complete(prompt), parse: extractJson,
+            })
+            if (!letter) return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
+            await store.updateReviewAiLetter(review.meta.id, letter)
+            return sendJson(res, 200, { ok: true, aiLetter: letter }, reflectedOrigin)
+          }
+          const memoryInput = buildMemoryInputFromReview(review)
+          if (!memoryInput.text) return sendJson(res, 400, { error: 'no-records' }, reflectedOrigin)
+          const { memory } = await generateMemorySpaceForReview({
+            memoryInput, lang, rangeLabel: review.meta?.range || '',
+            complete: prompt => localReviews.complete(prompt), parse: (await import('./review.js')).extractJson,
+          })
+          if (!memory) return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
+          await store.updateReviewMemory(review.meta.id, memory)
+          return sendJson(res, 200, { ok: true, memory }, reflectedOrigin)
+        } catch {
+          return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
+        }
       }
       const { status, error, ticket, runId } = await localReviews.start(input)
       return sendJson(res, status, error ? { error } : { ok: true, ticket, runId }, reflectedOrigin)
@@ -345,6 +403,19 @@ export async function createBridgeServer(options = {}) {
         }, reflectedOrigin)
       }
 
+      if (path === '/sculptures') {
+        const file = join(PLUGIN_DIR, 'assets', 'sculptures', 'manifest.json')
+        if (!existsSync(file)) return sendJson(res, 200, { items: [] }, reflectedOrigin)
+        return sendJson(res, 200, JSON.parse(readFileSync(file, 'utf8')), reflectedOrigin)
+      }
+      if (path.startsWith('/asset/sculptures/') && /^\/asset\/sculptures\/[a-z0-9-]{1,40}\.mesh\.gz$/.test(path)) {
+        const file = join(PLUGIN_DIR, 'assets', path.slice('/asset/'.length))
+        if (!existsSync(file)) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+        const buf = readFileSync(file)
+        setBaseSecurityHeaders(res, reflectedOrigin)
+        res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' })
+        return res.end(buf)
+      }
       if (path === '/job') return sendJson(res, 200, localReviews.job(), reflectedOrigin)
 
       if (path === '/reviews') {
@@ -407,6 +478,7 @@ export async function createBridgeServer(options = {}) {
 
   async function close() {
     await new Promise((resolve, reject) => {
+      server.closeAllConnections?.()
       server.close(err => (err ? reject(err) : resolve()))
     })
   }

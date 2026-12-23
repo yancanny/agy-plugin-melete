@@ -160,6 +160,8 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       const savedSettings = await store.readSettings()
       const enabled = typeof input.highlightsAndMaxims === 'boolean' ? input.highlightsAndMaxims : savedSettings.highlightsAndMaxims !== false
       const freeReviewEnabled = typeof input.freeReview === 'boolean' ? input.freeReview : savedSettings.enableFreeReview !== false
+      const memorySpaceEnabled = typeof input.memorySpace === 'boolean' ? input.memorySpace : savedSettings.enableMemorySpace !== false
+      const aiLetterEnabled = typeof input.aiLetter === 'boolean' ? input.aiLetter : savedSettings.enableAiLetter !== false
       if (!isActive()) return
       const intention = typeof input.intention === 'string' ? input.intention.trim().slice(0, 500) : ''
       const end = day(new Date(range.until))
@@ -206,10 +208,10 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       currentStage = 'writing'
       job.state = 'writing'
       job.reading = null
-      job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', summary: 'queued', ...(freeReviewEnabled ? { free: 'queued' } : {}) }
+      job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', ...(memorySpaceEnabled ? { memory: 'queued' } : {}), summary: 'queued', ...(aiLetterEnabled ? { letter: 'queued' } : {}), ...(freeReviewEnabled ? { free: 'queued' } : {}) }
       let nextTicket = ticket
       const { body, completions, freeReviewSource } = await runReviewStages({
-        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeFreeReview: freeReviewEnabled,
+        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeMemorySpace: memorySpaceEnabled, includeFreeReview: freeReviewEnabled, includeAiLetter: aiLetterEnabled, rangeLabel: range.since ? day(new Date(range.since)) + ' ~ ' + end : '全部记录',
         freeReviewMode: input.freeReviewMode ?? savedSettings.freeReviewMode,
         recentForms: Array.isArray(savedSettings.lastFreeForms) ? savedSettings.lastFreeForms : [],
         writerIdentity: {
@@ -297,6 +299,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
   return {
     status: async () => ({ available: await model.available(), model: model.label, kind: model.kind || 'local' }),
     job: () => ({ ...job }),
+    complete: prompt => model.complete(prompt),
     cancel() {
       if (!['reading', 'writing', 'saving'].includes(job.state)) {
         return { status: 409, error: 'not-running' }
