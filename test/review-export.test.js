@@ -32,7 +32,7 @@ test('HTML includes sealed self-observation by default, excludes it when include
   assert.match(html, /2026-02-09 ~ 2026-02-10/)
   assert.match(html, /&lt;script&gt;example&lt;\/script&gt;/)
   assert.match(html, /Content-Security-Policy/)
-  assert.match(html, /<details class="envelope">/)
+  assert.match(html, /id="domain-I"/)
   assert.match(html, /Private sole observation/)
   assert.match(html, /repeated source phrase/)
   assert.match(html, /popovertarget="ev-pop-/)

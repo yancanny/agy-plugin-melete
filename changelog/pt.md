@@ -1,5 +1,13 @@
 # Histórico de alterações
 
+## [Unreleased]
+
+- Os nove README agora identificam a edição Mneme Pro.
+- Concorrência adaptativa e resiliência por domínio (zero tokens extras): `1` local, até `5` na nuvem (`5→2→1` em `429`); Memória sobe para a onda 1 e uma falha isolada não descarta o restante. Passo 02 destaca o julgamento central, 04 refina etiquetas e recomendação, 05 remove duplicatas e o layout de erro/cadeado foi ajustado.
+- Carta da IA em duas etapas (carta guiada pelo ritmo e depois 3–4 presentes SVG minimalistas saneados sem ícones prontos); coluna direita reúne Notas de margem (frio) e presentes 2×2 (brilho quente); «Do outro lado» fixa um jogo por edição (75% jogo da velha / avião de papel, 25% `<iframe>` isolado, apenas Reiniciar).
+- As revisões seguem Melete 2026.12.23 · Mneme Pro: memória, carta da IA, ateliê, nove imagens para partilhar e uma página offline em cinco passos.
+- Alívio visual e nuvem de pontos de alta precisão: Gesso removido, mantendo `40.000` pontos transparentes (idênticos ao girar ou parar) e curvas; três legendas extras do Autorretrato removidas; microvisualizações em 01–04; passo 05 «Caleidoscópio» com paleta harmonizada e blocos de resumo só em «Tudo»; prédios estáticos ocultos.
+
 ## 0.9.0 — 2026.12.21 · Prisma Max
 
 - Com material suficiente, a reflexão livre costuma ter 6 a 9 cartões no modo equilibrado e 8 a 12 no avançado. As colunas se ajustam à altura real ao expandir, filtrar ou redimensionar.

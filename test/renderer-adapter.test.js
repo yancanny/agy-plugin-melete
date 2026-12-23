@@ -384,7 +384,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     p2.querySelector('[data-melete-action="start-review"]').click()
     await waitFor(() => p2.textContent.includes('新生成的合成复盘'))
     assert.equal(digestInput.kind, 'year')
-    assert.equal(modelPrompts.length, 6)
+    assert.equal(modelPrompts.length, 8)
     assert.match(modelPrompts[0].user, /想学会新东西/)
     assert.match(modelPrompts[0].user, /你的用法/)
     assert.equal(domRead.state.newConvClicks, 0)

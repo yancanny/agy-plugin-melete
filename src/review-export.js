@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { renderMeleteReviewHtml } from './review-html-renderer.mjs'
 import { buildCoverMeta, normalizeFreeReview, normalizeModelIdentity, selectFreeReviewForExport } from './free-review.mjs'
+import { filterMemoryForExport } from './memory-space.js'
+import { sanitizeGiftSvg } from './ai-letter.js'
 
 let cachedMethods = null
 function loadMethods() {
@@ -243,7 +245,7 @@ function sourceExportNote(lang, named) {
   return named ? d.noteNamed : d.noteAnon
 }
 
-export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false, includeSelf = true, style = '' } = {}) {
+export function exportReviewHtml(review, { hideProjects = false, showVerifiedSources = false, includeSelf = true, style = '', sculpturePng = '' } = {}) {
   const meta = review.meta || {}
   const candidates = [
     ...array(review.mirrors), ...array(review.ai_side?.mirrors), ...array(review.society),
@@ -254,9 +256,10 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     ...array(review.self), ...array(review.inner),
     ...candidates.filter(isPrivateObservation),
   ].filter(card => card && typeof card === 'object')
+  const privateTraits = array(review.portraitTraits)
   const privateLetter = typeof review.self_letter === 'string' ? review.self_letter.trim() : ''
   const projs = collectProjects(review, [...allMirrors, ...privateCards])
-  const excerpts = new Set([...allMirrors, ...privateCards].flatMap(card => array(card.evidence).map(item => item.quote))
+  const excerpts = new Set([...allMirrors, ...privateCards, ...privateTraits].flatMap(card => array(card.evidence).map(item => item.quote))
     .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
   if (!includeSelf && privateLetter) {
     for (const part of privateLetter.split(/[\r\n。！？!?]+/).map(s => s.trim()).filter(s => s.length >= 8)) {
@@ -287,6 +290,12 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
       mechanism: cleanText(m.mechanism || ''),
       judgment: cleanText(m.judgment || ''),
       counterHypothesis: cleanText(m.counterHypothesis || ''),
+      polarity: ['critical', 'mixed', 'positive'].includes(m.polarity) ? m.polarity : '',
+      position: cleanText(m.position || ''),
+      gain: cleanText(m.gain || ''),
+      cost: cleanText(m.cost || ''),
+      perspective: cleanText(m.perspective || ''),
+      signals: Array.isArray(m.signals) ? m.signals.map(s => cleanText(s)).filter(Boolean).slice(0, 4) : [],
       source: names.map(name => sanitizeExportText(name, projs, { hideProjects, lang })).filter(Boolean).join(' / '),
       ask: cleanText(m.ask || m.question || ''),
       glossary: array(m.glossary).map(item => ({ term: cleanText(item.term), definition: cleanText(item.definition) })).filter(g => g.term && g.definition),
@@ -348,13 +357,103 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   ].filter(Boolean)
   const selfCards = includeSelf ? privateCards.map(mapCard) : []
   const selfQuestion = includeSelf ? cleanText(review.chapterQuestions?.I || '') : ''
-  const selfDomain = includeSelf && (selfCards.length || selfAdviceParts.length || selfQuestion)
+  const portraitPlacards = includeSelf ? privateTraits.slice(0, 8).map(tr => ({
+    slot: cleanText(tr.slot || ''),
+    badge: cleanText(tr.badge || ''),
+    title: cleanText(tr.title || ''),
+    blurb: cleanText(tr.blurb || ''),
+    altRead: cleanText(tr.altRead || ''),
+    hasHealthCue: Boolean(tr.hasHealthCue),
+    evidence: array(tr.evidence).slice(0, 2).map(e => ({ quote: cleanEvidence(e?.quote || ''), where: cleanEvidence(e?.where || '') })).filter(e => e.quote),
+  })).filter(tr => tr.title && tr.blurb) : []
+  const selfDomain = includeSelf && (selfCards.length || portraitPlacards.length || selfAdviceParts.length || selfQuestion)
     ? {
         cards: selfCards,
+        placards: portraitPlacards,
         adviceText: selfAdviceParts.join('\n\n'),
         question: selfQuestion,
       }
     : null
+  const rawMemory = filterMemoryForExport(review, { includeSelf })
+  const memorySpace = rawMemory ? {
+    source: rawMemory.source,
+    headline: (canUseSummary || rawMemory.source === 'curated') ? cleanText(rawMemory.headline || '') : '',
+    lead: (canUseSummary || rawMemory.source === 'curated') ? cleanText(rawMemory.lead || '') : '',
+    threads: array(rawMemory.threads).map(th => ({
+      title: cleanText(th.title || ''),
+      span: cleanText(th.span || ''),
+      status: cleanText(th.status || ''),
+      summary: cleanText(th.summary || ''),
+      pinned: Boolean(th.pinned),
+      userNote: includeSelf ? cleanText(th.userNote || '') : '',
+      beats: array(th.beats).map(b => ({
+        date: cleanText(b.date || ''),
+        label: cleanText(b.label || ''),
+        note: cleanText(b.note || ''),
+        evidence: array(b.evidence).slice(0, 1).map(e => ({ quote: cleanEvidence(e?.quote || ''), where: cleanEvidence(e?.where || '') })).filter(e => e.quote),
+      })),
+    })).filter(th => th.title),
+    drawers: array(rawMemory.drawers).map(dr => ({
+      title: cleanText(dr.title || ''),
+      span: cleanText(dr.span || ''),
+      status: cleanText(dr.status || ''),
+      summary: cleanText(dr.summary || ''),
+      outcome: cleanText(dr.outcome || ''),
+      pinned: Boolean(dr.pinned),
+      userNote: includeSelf ? cleanText(dr.userNote || '') : '',
+      evidence: array(dr.evidence).slice(0, 1).map(e => ({ quote: cleanEvidence(e?.quote || ''), where: cleanEvidence(e?.where || '') })).filter(e => e.quote),
+    })).filter(dr => dr.title),
+    scraps: array(rawMemory.scraps).map(sc => ({
+      title: cleanText(sc.title || ''),
+      note: cleanText(sc.note || ''),
+      kind: cleanText(sc.kind || ''),
+      date: cleanText(sc.date || ''),
+      userNote: includeSelf ? cleanText(sc.userNote || '') : '',
+      evidence: array(sc.evidence).slice(0, 1).map(e => ({ quote: cleanEvidence(e?.quote || ''), where: cleanEvidence(e?.where || '') })).filter(e => e.quote),
+    })).filter(sc => sc.title || sc.note),
+    openEnds: array(rawMemory.openEnds).map(oe => ({
+      title: cleanText(oe.title || ''),
+      where: cleanText(oe.where || ''),
+      note: cleanText(oe.note || ''),
+      userNote: includeSelf ? cleanText(oe.userNote || '') : '',
+    })).filter(oe => oe.title),
+  } : null
+  const rawLetter = review.aiLetter && typeof review.aiLetter === 'object' ? review.aiLetter : null
+  const canIncludeLetter = Boolean(rawLetter && (includeSelf || rawLetter.scope === 'public'))
+  const aiLetter = canIncludeLetter ? {
+    scope: rawLetter.scope === 'public' ? 'public' : 'full',
+    title: cleanText(rawLetter.title || ''),
+    dateLine: cleanText(rawLetter.dateLine || ''),
+    toneTag: cleanText(rawLetter.toneTag || ''),
+    salutation: cleanText(rawLetter.salutation || ''),
+    blocks: array(rawLetter.blocks).map(b => {
+      if (!b || typeof b !== 'object') return null
+      if (b.kind === 'divider') return { kind: 'divider' }
+      if (b.kind === 'list') return { kind: 'list', items: array(b.items).map(x => cleanEvidence(x)).filter(Boolean) }
+      return { kind: b.kind || 'p', text: cleanEvidence(b.text || ''), ...(b.note ? { note: cleanEvidence(b.note) } : {}) }
+    }).filter(Boolean),
+    closingQuestion: cleanEvidence(rawLetter.closingQuestion || ''),
+    signoff: cleanEvidence(rawLetter.signoff || ''),
+    ps: cleanEvidence(rawLetter.ps || ''),
+    highlights: array(rawLetter.highlights).map(hl => ({
+      phrase: cleanText(hl.phrase || ''),
+      quote: cleanEvidence(hl.quote || ''),
+      where: cleanEvidence(hl.where || ''),
+      alt: cleanText(hl.alt || ''),
+    })).filter(hl => hl.phrase && hl.quote),
+    gifts: array(rawLetter.gifts).map(g => {
+      const svg = sanitizeGiftSvg(g?.svg || '')
+      const name = cleanText(g?.name || '')
+      const why = cleanText(g?.why || '')
+      const quotePhrase = cleanText(g?.quotePhrase || '')
+      return (name && why && svg) ? { name, why, ...(quotePhrase ? { quotePhrase } : {}), svg } : null
+    }).filter(Boolean).slice(0, 4),
+    colophon: rawLetter.colophon && showVerifiedSources
+      ? normalizeModelIdentity(rawLetter.colophon, s => sanitizeExportText(s, projs, { hideProjects, lang }))
+      : null,
+  } : null
+  const validSculpturePng = (includeSelf && typeof sculpturePng === 'string' && sculpturePng.length <= 1600000 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(sculpturePng))
+    ? sculpturePng : ''
   const methodIdeas = array(review.methodIdeas).map(idea => ({
     name: cleanText(idea.name || ''),
     why: cleanText(idea.why || ''),
@@ -392,7 +491,10 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     monthlyPulse,
     anchorTime,
     domains,
+    memorySpace,
+    aiLetter,
     selfDomain,
+    sculpturePng: validSculpturePng,
     freeReview,
     showVerifiedSources,
     experiments,

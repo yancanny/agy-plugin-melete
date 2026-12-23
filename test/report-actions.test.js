@@ -53,7 +53,7 @@ test('report export includes sealed self reflections by default and excludes the
   }
   const html = exportReviewHtml(review)
   assert.match(html, /&lt;script&gt;example&lt;\/script&gt;/)
-  assert.match(html, /<details class="envelope">/)
+  assert.match(html, /id="domain-I"/)
   assert.match(html, /self reflection/)
   assert.match(html, /quoted words/)
   assert.doesNotMatch(html, /<script>|example.test|1234abcd|#2\b|Unknown Project/)

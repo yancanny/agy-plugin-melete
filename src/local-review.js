@@ -160,6 +160,8 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       const savedSettings = await store.readSettings()
       const enabled = typeof input.highlightsAndMaxims === 'boolean' ? input.highlightsAndMaxims : savedSettings.highlightsAndMaxims !== false
       const freeReviewEnabled = typeof input.freeReview === 'boolean' ? input.freeReview : savedSettings.enableFreeReview !== false
+      const memorySpaceEnabled = typeof input.memorySpace === 'boolean' ? input.memorySpace : savedSettings.enableMemorySpace !== false
+      const aiLetterEnabled = typeof input.aiLetter === 'boolean' ? input.aiLetter : savedSettings.enableAiLetter !== false
       if (!isActive()) return
       const intention = typeof input.intention === 'string' ? input.intention.trim().slice(0, 500) : ''
       const end = day(new Date(range.until))
@@ -206,10 +208,12 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       currentStage = 'writing'
       job.state = 'writing'
       job.reading = null
-      job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', summary: 'queued', ...(freeReviewEnabled ? { free: 'queued' } : {}) }
+      job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', ...(memorySpaceEnabled ? { memory: 'queued' } : {}), summary: 'queued', ...(aiLetterEnabled ? { letter: 'queued' } : {}), ...(freeReviewEnabled ? { free: 'queued' } : {}) }
       let nextTicket = ticket
+      const now = new Date()
+      const id = now.toISOString().replace(/[:.]/g, '-') + '-' + randomBytes(3).toString('hex')
       const { body, completions, freeReviewSource } = await runReviewStages({
-        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeFreeReview: freeReviewEnabled,
+        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeMemorySpace: memorySpaceEnabled, includeFreeReview: freeReviewEnabled, includeAiLetter: aiLetterEnabled, freeReviewSeed: id, rangeLabel: range.since ? day(new Date(range.since)) + ' ~ ' + end : '全部记录',
         freeReviewMode: input.freeReviewMode ?? savedSettings.freeReviewMode,
         recentForms: Array.isArray(savedSettings.lastFreeForms) ? savedSettings.lastFreeForms : [],
         writerIdentity: {
@@ -247,9 +251,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         calls: measured.length,
         totalCalls: completions.length,
       } : null
-      const now = new Date()
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' } })()
-      const id = now.toISOString().replace(/[:.]/g, '-') + '-' + randomBytes(3).toString('hex')
       const rangeStr = (range.since ? day(new Date(range.since)) : data.stats.earliest || end) + ' ~ ' + end
       const createdDateLocal = formatDateInTimeZone(now, tz)
       const createdYearLocal = yearInTimeZone(now, tz)
@@ -297,6 +299,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
   return {
     status: async () => ({ available: await model.available(), model: model.label, kind: model.kind || 'local' }),
     job: () => ({ ...job }),
+    complete: prompt => model.complete(prompt),
     cancel() {
       if (!['reading', 'writing', 'saving'].includes(job.state)) {
         return { status: 409, error: 'not-running' }

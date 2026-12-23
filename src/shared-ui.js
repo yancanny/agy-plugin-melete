@@ -23,6 +23,7 @@ export function adaptDshClient(source) {
   source = source.replaceAll('dsh-plugin-melete"]', 'agy-melete-shared"]')
   replace("tag.dataset.pluginCss = 'dsh-plugin-melete'", "tag.dataset.pluginCss = 'agy-melete-shared'")
   replace("const REPO_URL = 'https://github.com/yancanny/dsh-plugin-melete'", "const REPO_URL = 'https://github.com/yancanny/agy-plugin-melete'")
+  replace("const canDragWindow = Boolean(state) && state.edition !== 'Antigravity' && state.edition !== 'Magpie'", "const canDragWindow = false")
   source = source.replaceAll('var(--dsh-frame-top-clearance, 48px)', 'var(--dsh-frame-top-clearance, 8px)')
   replace('position: fixed; inset: 0; z-index: 10000; display: grid;', 'position: absolute; inset: 0; z-index: 10000; display: grid;')
   source = source.replaceAll('@media (max-width: 860px) {', '@media (max-width: 1120px) {')
@@ -30,8 +31,8 @@ export function adaptDshClient(source) {
   replace("const initialRange = s => s.edition === 'Magpie' && s.settings.defaultDays == null",
     "const initialRange = s => s.settings.defaultDays == null")
   replace("if (s.edition === 'Magpie') setRange(initialRange(s))", "setRange(initialRange(s))")
-  replace("h('span', null, t('privacyNote', { model: model || '—' }))",
-    "h('span', null, hostText(lang, (state && state.localModel && state.localModel.kind) === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
+  replace("h('span', { style: { minWidth: 0 } }, t('privacyNote', { model: model || '—' }))",
+    "h('span', { style: { minWidth: 0 } }, hostText(lang, (state && state.localModel && state.localModel.kind) === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("h('p', { className: 'mel-sub', style: { margin: 0 } }, t('privacyText'))",
     "h('p', { className: 'mel-sub', style: { margin: 0 } }, hostText(lang, state.localModel?.kind === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("className: 'mel-btn-start-hero',", "className: 'mel-btn-start-hero', 'data-melete-action': 'start-review',")

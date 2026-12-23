@@ -91,7 +91,7 @@ test('the native job exposes one usable ticket at a time for four domains and th
   let saved
   const task = createLocalReviews({
     model, digest: () => digest,
-    store: { readSettings: async () => ({ highlightsAndMaxims: false }), saveReview: async value => { saved = value } },
+    store: { readSettings: async () => ({ highlightsAndMaxims: false, enableMemorySpace: false, enableAiLetter: false, enableFreeReview: true }), saveReview: async value => { saved = value } },
   })
   const start = await task.start({ range: { kind: 'all' }, lang: 'en' })
   assert.equal(start.status, 202)

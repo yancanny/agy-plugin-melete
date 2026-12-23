@@ -51,11 +51,10 @@ function render(count, modern = true) {
   }))
 }
 
-test('layout gives the final card both columns when the cards after the lead are odd', () => {
-  const withTail = render(4).filter(node => node.type === Mirror)
-  assert.deepEqual(withTail.map(node => node.props.position), ['lead', 'regular', 'regular', 'tail'])
-  assert.deepEqual(render(5).filter(node => node.type === Mirror).map(node => node.props.position), ['lead', 'regular', 'regular', 'tail'])
-  assert.equal(render(1).filter(node => node.type === Mirror)[0].props.position, 'lead')
+test('collaboration cards stay in one grid instead of a lead-and-tail span', () => {
+  const cards = render(4).filter(node => node.props?.className?.includes('mel-cv-card'))
+  assert.equal(cards.length, 4)
+  assert.ok(cards.every(node => !String(node.props.className).includes('span')))
 })
 
 test('legacy report shows safe Prisma Max notice without crashing and keeps delete action', () => {
