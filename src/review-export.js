@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { renderMeleteReviewHtml } from './review-html-renderer.mjs'
 import { buildCoverMeta, normalizeFreeReview, normalizeModelIdentity, selectFreeReviewForExport } from './free-review.mjs'
 import { filterMemoryForExport } from './memory-space.js'
+import { sanitizeGiftSvg } from './ai-letter.js'
 
 let cachedMethods = null
 function loadMethods() {
@@ -440,6 +441,13 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
       where: cleanEvidence(hl.where || ''),
       alt: cleanText(hl.alt || ''),
     })).filter(hl => hl.phrase && hl.quote),
+    gifts: array(rawLetter.gifts).map(g => {
+      const svg = sanitizeGiftSvg(g?.svg || '')
+      const name = cleanText(g?.name || '')
+      const why = cleanText(g?.why || '')
+      const quotePhrase = cleanText(g?.quotePhrase || '')
+      return (name && why && svg) ? { name, why, ...(quotePhrase ? { quotePhrase } : {}), svg } : null
+    }).filter(Boolean).slice(0, 4),
     colophon: rawLetter.colophon && showVerifiedSources
       ? normalizeModelIdentity(rawLetter.colophon, s => sanitizeExportText(s, projs, { hideProjects, lang }))
       : null,

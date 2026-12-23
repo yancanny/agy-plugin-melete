@@ -339,7 +339,8 @@ export async function createBridgeServer(options = {}) {
         try {
           if (path === '/review/letter') {
             const scope = input?.scope === 'public' ? 'public' : 'full'
-            const letterInput = buildAiLetterInput(review, { scope })
+            const rhythmStats = review.meta?.stats || review.meta?.shareStats || null
+            const letterInput = buildAiLetterInput(review, { scope, rhythmStats })
             if (!letterInput.text) return sendJson(res, 400, { error: 'no-records' }, reflectedOrigin)
             const attribMap = {}
             for (const card of [...(review.ai_side?.mirrors || [])]) {
@@ -347,8 +348,15 @@ export async function createBridgeServer(options = {}) {
                 if (ev?.identity?.model || ev?.identity?.agent) attribMap[String(ev.where || 'x')] = ev.identity
               }
             }
+            const moodHint = scope === 'full'
+              ? [
+                ...(Array.isArray(review.self) ? review.self : []).filter(c => /^I[1-2]/i.test(String(c?.dimension || ''))).slice(0, 2).map(c => c.title || c.eventTitle || ''),
+                ...(Array.isArray(review.portraitTraits) ? review.portraitTraits : []).slice(0, 2).map(t => t?.title || ''),
+              ].filter(Boolean).join('；')
+              : ''
             const { letter } = await generateAiLetterForReview({
               letterInput, lang, participants: deriveParticipantsFromAttribution(attribMap), rangeLabel: review.meta?.range || '',
+              seed: review.meta.id, intention: review.meta?.intention || '', moodHint,
               writerIdentity: { displayName: 'Antigravity', host: 'Antigravity', basis: 'platform-only' },
               complete: prompt => localReviews.complete(prompt), parse: extractJson,
             })

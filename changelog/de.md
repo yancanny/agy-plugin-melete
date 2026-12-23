@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Brief der KI jetzt zweistufig (persönlicher Brief aus Rhythmus, dann 3–4 bereinigte Linien-SVG-Geschenke ohne Vorgabe-Icons); rechte Spalte kombiniert Randnotizen (kühl) und 2×2-Geschenke (warmes Hervorheben); „Hinter dem Glas“ wählt ein festes Spiel (75% Tic-Tac-Toe / Papierflieger, 25% isoliertes `<iframe>`-Minispiel, nur Zurücksetzen).
 - Die Nachlesen folgen Melete 2026.12.23 · Mneme Pro: Erinnerungsraum, Brief der KI, Zeichentisch, neun Teilen-Bilder und eine Offline-Seite in fünf Schritten.
 - Visuelle Entlastung und präzise Punktwolke: Gips entfernt, transparente `40.000` Punkte (beim Drehen und im Stillstand identisch) und Höhenlinien behalten; drei Zusatztexte im Selbstbild entfernt; Mikrovisualisierungen in 01–04; Schritt 05 „Kaleidoskop“ mit harmonisierter Palette und Zusammenfassungen nur unter „Alle“; statische Hintergrundgebäude ausgeblendet.
 

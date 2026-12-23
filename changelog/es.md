@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Carta de la IA ahora en dos fases (carta cercana guiada por ritmo primero, luego 3–4 regalos SVG minimalistas saneados sin iconos fijos); columna derecha combina Notas al margen (frío) y rejilla 2×2 de regalos (brillo cálido); «Al otro lado» fija un juego por edición (75% tres en raya / avión de papel, 25% `<iframe>` aislado, solo Reiniciar).
 - Los informes siguen Melete 2026.12.23 · Mneme Pro: memoria, carta de la IA, taller de escultura, nueve imágenes para compartir y una página sin conexión de cinco pasos.
 - Alivio visual y nube de puntos de alta precisión: se eliminó Yeso y quedan `40.000` puntos transparentes (idénticos al girar y en reposo) más curvas; se quitaron tres textos auxiliares del Autorretrato; microvisualizaciones en los pasos 01–04; paso 05 «Caleidoscopio» con paleta armonizada y bloques de resumen solo en «Todo»; edificios estáticos ocultos en el historial.
 

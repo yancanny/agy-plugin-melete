@@ -210,8 +210,10 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
       job.reading = null
       job.stages = { H: 'queued', A: 'queued', S: 'queued', I: 'queued', ...(memorySpaceEnabled ? { memory: 'queued' } : {}), summary: 'queued', ...(aiLetterEnabled ? { letter: 'queued' } : {}), ...(freeReviewEnabled ? { free: 'queued' } : {}) }
       let nextTicket = ticket
+      const now = new Date()
+      const id = now.toISOString().replace(/[:.]/g, '-') + '-' + randomBytes(3).toString('hex')
       const { body, completions, freeReviewSource } = await runReviewStages({
-        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeMemorySpace: memorySpaceEnabled, includeFreeReview: freeReviewEnabled, includeAiLetter: aiLetterEnabled, rangeLabel: range.since ? day(new Date(range.since)) + ' ~ ' + end : '全部记录',
+        lens: lens.text, digest: data, intention: ticket ? redact(intention) : intention, lang, enabled, includeMemorySpace: memorySpaceEnabled, includeFreeReview: freeReviewEnabled, includeAiLetter: aiLetterEnabled, freeReviewSeed: id, rangeLabel: range.since ? day(new Date(range.since)) + ' ~ ' + end : '全部记录',
         freeReviewMode: input.freeReviewMode ?? savedSettings.freeReviewMode,
         recentForms: Array.isArray(savedSettings.lastFreeForms) ? savedSettings.lastFreeForms : [],
         writerIdentity: {
@@ -249,9 +251,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
         calls: measured.length,
         totalCalls: completions.length,
       } : null
-      const now = new Date()
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || '' } catch { return '' } })()
-      const id = now.toISOString().replace(/[:.]/g, '-') + '-' + randomBytes(3).toString('hex')
       const rangeStr = (range.since ? day(new Date(range.since)) : data.stats.earliest || end) + ' ~ ' + end
       const createdDateLocal = formatDateInTimeZone(now, tz)
       const createdYearLocal = yearInTimeZone(now, tz)

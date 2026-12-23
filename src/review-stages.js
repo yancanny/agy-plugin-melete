@@ -2,7 +2,7 @@
 // Model-independent orchestration. The platform supplies its own model and excerpt reader.
 import { CARD_BODY_RULE, EVENT_TITLE_RULE, JUDGMENT_TITLE_RULE, titleIssue, composeCardBody, bodyMatchesEventTitle } from './card-contract.js'
 import { COVER_KINDS, deriveParticipantsFromAttribution, drawSelfPortraitDirections, normalizeFreeReview, normalizeModelIdentity, pickFreeLayout, resolveWriterRole, selfPortraitFormLabel } from './free-review.mjs'
-import { aiLetterPrompt, buildAiLetterInput, normalizeAiLetter } from './ai-letter.js'
+import { aiLetterExtrasPrompt, aiLetterPlainText, aiLetterPrompt, buildAiLetterInput, normalizeAiLetter, normalizeLetterGifts, pickDeskGameAssignment, sanitizeDeskGame } from './ai-letter.js'
 import { PORTRAIT_TRAIT_PROMPT, normalizePortraitTraits } from './portrait-traits.js'
 import { buildMemoryInputFromReview, memoryPrompt, normalizeMemorySpace } from './memory-space.js'
 
@@ -481,9 +481,9 @@ export function freeReviewPrompt({ digest, intention, lang, menuSeed = '', freeR
   }
 }
 
-export async function generateAiLetterForReview({ letterInput, publicInput, lang = 'zh', writerIdentity = null, participants = [], rangeLabel = '', countHint = '', complete, parse, signal = null }) {
+export async function generateAiLetterForReview({ letterInput, publicInput, lang = 'zh', writerIdentity = null, participants = [], rangeLabel = '', countHint = '', seed = '', intention = '', moodHint = '', includeExtras = true, complete, parse, signal = null }) {
   const input = letterInput || publicInput
-  if (!input?.text) return { letter: null, reply: null }
+  if (!input?.text) return { letter: null, reply: null, extrasReply: null }
   const scope = input.scope === 'public' ? 'public' : 'full'
   const writerRole = resolveWriterRole(writerIdentity, participants)
   const prompt = aiLetterPrompt({
@@ -523,7 +523,42 @@ export async function generateAiLetterForReview({ letterInput, publicInput, lang
     colophon,
     scope,
   })
-  return { letter, reply }
+  if (!letter || !includeExtras) return { letter, reply, extrasReply: null }
+
+  // Stage 2: lightweight post-pass reading the finalized letter + mood/intention to draw 3-4 bespoke SVG gifts
+  // and (in the deterministic 25% bucket) optionally craft 1 sandboxed desk micro-game.
+  let extrasReply = null
+  try {
+    const assignment = pickDeskGameAssignment(seed || letter.title || '')
+    const letterText = aiLetterPlainText(letter)
+    const bodyBlob = [
+      ...(letter.blocks || []).map(b => b.kind === 'list' ? (b.items || []).join('\n') : [b.text, b.note].filter(Boolean).join('\n')),
+      letter.ps || '',
+      letter.closingQuestion || '',
+    ].filter(Boolean).join('\n')
+    const extrasPrompt = aiLetterExtrasPrompt({
+      letterText,
+      moodHint: scope === 'full' ? moodHint : '',
+      intention,
+      includeGame: assignment.source === 'ai',
+      lang,
+    })
+    extrasReply = await complete(extrasPrompt, 'letterExtras')
+    if (signal?.aborted) throw makeAbortError()
+    const extrasParsed = parse(typeof extrasReply === 'string' ? extrasReply : extrasReply?.text)
+    const gifts = normalizeLetterGifts(extrasParsed?.gifts, bodyBlob)
+    const deskGame = assignment.source === 'ai' ? sanitizeDeskGame(extrasParsed?.deskGame) : null
+    if (gifts.length) letter.gifts = gifts
+    else delete letter.gifts
+    if (deskGame) letter.deskGame = deskGame
+    else delete letter.deskGame
+  } catch (err) {
+    if (signal?.aborted || err?.name === 'AbortError') throw err
+    // Never fall back to preset fake icons or break the finished letter on Stage 2 errors.
+    delete letter.gifts
+    delete letter.deskGame
+  }
+  return { letter, reply, extrasReply }
 }
 
 export async function generateMemorySpaceForReview({ memoryInput, lang = 'zh', rangeLabel = '', complete, parse, signal = null }) {
@@ -822,7 +857,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     try {
       const letterScope = aiLetterScope === 'public' ? 'public' : 'full'
       const letterInput = buildAiLetterInput({
-        meta: { intention: intention || '' },
+        meta: { intention: intention || '', stats: digest?.stats || null },
         mirrors: groups.H.cards,
         ai_side: { mirrors: groups.A.cards, note_to_ai: groups.A.note },
         society: groups.S.cards,
@@ -830,19 +865,30 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
         portraitTraits: groups.I.portraitTraits || [],
         chapterQuestions: Object.fromEntries(entries.filter(([, group]) => group.question).map(([domain, group]) => [domain, group.question])),
         experiments: intention ? groups.H.experiments : [],
-      }, { scope: letterScope })
+      }, { scope: letterScope, rhythmStats: digest?.stats || null })
+      const moodHint = letterScope === 'full'
+        ? [
+          ...groups.I.cards.filter(c => /^I[1-2]/i.test(String(c?.dimension || ''))).slice(0, 2).map(c => plain(c.title || c.eventTitle)),
+          ...(groups.I.portraitTraits || []).slice(0, 2).map(t => plain(t?.title)),
+        ].filter(Boolean).join('；')
+        : ''
       if (letterInput.text) {
-        const { letter, reply } = await generateAiLetterForReview({
+        const { letter, reply, extrasReply } = await generateAiLetterForReview({
           letterInput,
           lang,
           writerIdentity,
           participants,
+          rangeLabel,
+          seed: freeReviewSeed || '',
+          intention: intention || '',
+          moodHint,
           countHint: `${publicMeatInput.length + (letterScope === 'full' ? groups.I.cards.length : 0)} observations`,
           complete,
           parse,
           signal,
         })
         if (reply) completions.push(reply)
+        if (extrasReply) completions.push(extrasReply)
         if (letter) aiLetter = letter
       }
     } catch (err) {
