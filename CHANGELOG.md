@@ -4,6 +4,7 @@
 
 ### 中文
 
+- 修复「AI 的信」客户端 SVG 消毒误拦标准 `xmlns="http://www.w3.org/2000/svg"` 导致真实生成的 AI 小礼物全部不显示的问题；补齐 `.mel-lt-gift svg` 默认线稿描边样式；补齐九语 `emptyI` 文案并针对被跳过的 `I` 域给出明确人话说明。
 - 自适应并发与单域容错（零额外 token）：本地/单通道固定并发 `1`，云端默认 `5`、遇 `429` 自动降档 `5→2→1`；「01 记忆空间」前移第 1 波并发；单域（如 `S`）两次解析仍失败时跳过该域并保留其余已完成卡片；`02 协作复盘` 正面优先显示核心判断、`04 自画像` 展签更像签语且下方明确给出判断/机制/建议/边界、`05 自由复盘` 去重并统一口吻；修复报错原因与重试按钮、底部隐私锁图标排版。
 - 「AI 的信」升级为更像写给人的两阶段生成：第 1 步按节律轮廓与精选锚点自由落笔（不列审计清单、结尾问题与附言可留空，不提礼物或小游戏）；第 2 步单独绘制 3–4 件极简线条 SVG 礼物（无预置图库，严格消毒兼容深浅色，失败静默省略）。
 - 右栏并列「原话旁注」（冷色虚线）与安静的 2×2 AI 礼物陈列（悬停或点击浮现理由并暖光点亮左栏句子），去掉多余眉标；「隔屏同桌」每期按确定性哈希固定一个（75% 在井字棋/纸飞机中二选一，25% 尝试 AI 自创并隔离在严格沙箱 `<iframe>` 中运行，仅留「重置」），修正井字棋开局光标位置。
@@ -13,6 +14,7 @@
 
 ### English
 
+- Fixed `sanitizeGiftSvgClient` mistakenly rejecting standard `xmlns="http://www.w3.org/2000/svg"` (which hid every real AI-drawn gift SVG), added default line-art stroke styling for `.mel-lt-gift svg`, added missing 9-language `emptyI` copy, and clarified when domain `I` was skipped on a run.
 - Adaptive concurrency & single-domain resilience (zero extra tokens): `1` for local/sequential hosts, up to `5` for parallel cloud calls stepping down `5→2→1` on `429`; moved Memory Space into Wave 1; skips a single failed domain (e.g. `S`) while keeping completed cards. Step 02 leads with core judgments, Step 04 upper placards feel more like fortune slips while the lower dossier gives judgment/mechanism/suggestion/boundary, Step 05 deduplicates angles, and error/privacy-note layouts are tidied up.
 - Upgraded Letter from AI to a human-paced two-stage flow: Stage 1 writes freely from rhythm cues and curated anchors (no audit wall, optional closing/P.S., zero mention of gifts or games); Stage 2 draws 3–4 sanitized minimalist SVG gifts with zero preset fallback icons.
 - Right rail now pairs cool-dashed Margin Notes with a quiet 2×2 AI Gifts shelf (hover/click reveals the note and warms the matching sentence) with no extra eyebrows. Across the glass locks one game per review via deterministic hash (75% Tic-tac-toe or Paper Plane; 25% AI-crafted sandboxed `<iframe>` micro-game, Reset only) and parks the initial Tic-tac-toe cursor outside the top-right corner.
