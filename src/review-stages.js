@@ -469,10 +469,11 @@ export function freeReviewPrompt({ digest, intention, lang, menuSeed = '', freeR
       '· 可选字段：nickname（给自己取个贴合当期气质的短昵称）、title、body（建议 80–280 字，材料极少时写短也完全可以）、evidence（0–3 条极短公开原话）、svg（可选自绘纯静态小像，viewBox 建议 "0 0 240 240"，用 currentColor 和 var(--ac)，无脚本/外链/极端纯黑纯白）、signoff、messageForNext（可选 {"audience":"user|next-ai|both","text":"..."}，仅作为当期作品保存，由用户决定是否转交）。',
       '· 模型落款 modelIdentity 由宿主在生成后按实测信息写入，请你不要自行填写或猜测自己的模型 ID、版本或厂商。',
       customRatioHint,
-      '再在 cards 数组中精选 ' + (mode === 'flagship' ? '8–12' : '6–9') + ' 张最贴合当期材料的卡片（材料少时可少出，每张呈现独立的观察；本期为你抽到的候选器物如下，不必全部打卡用完，挑最贴合材料的用，可穿插 note 短评或 stamp 原话，每张标 priority：1=必留，2=重要，3=可选）：',
+      '再在 cards 数组中精选最多 15 张最贴合当期材料的卡片（上限是天花板而非任务指标：有真实亮点才生成，材料不足时停在 4–9 张即可，不凑数；尽量混排不同器物形态，相邻不重复，每张须挂真实依据；本期为你抽到的候选器物如下，不必全部打卡用完，可穿插 note 短评或 stamp 原话，每张标 priority：1=必留，2=重要，3=可选）：',
       ...chosen.map(k => FREE_CARD_SPECS[k]).filter(Boolean),
+      '【独立席位 · extraStats 延伸统计（可选 3–5 项，不占 cards 配额）】从以下题库中挑选本期最有故事的 3–5 项（没有依据的直接跳过，标注 source 为 "local" 或 "ai-estimate"；AI 估算必须诚实给区间，避免夸大）：年度最贵的一句话、年度最长战线、你的 AI 劳模、年度最难伺候时刻、高频指令习惯、2022 年的你开得起多大一家公司？、年度蝴蝶效应、你的跨界指数、人工判断节点、待复测问题。每项含：{"id":"","title":"","source":"local|ai-estimate","metric":"短数字/区间","summary":"一句平实说明","definition":"统计口径（仅插件悬停提示显示）","visual":""}。',
       '【独立席位 · memo 便笺（可选 0–1 张，不占 cards 配额）】若本期确实有一个让人愿意单独拿出来说几句的具体瞬间，请夹一张轻松真诚的短便笺（50–120 字，更短也可；材料太薄或没有合适瞬间就省略 memo）：只聊一件和普通 note 不重复的具体小事，可附 moment（{"when":"","quote":"","source":""}）与 sign（落款短称呼），priority 默认 1。',
-      '只返回 JSON：{"title":"","coverKind":"book","voice":"candid-partner","tasteProfile":{"heading":"","items":[{"label":"","text":"","evidence":""}]},"selfPortrait":{"form":"","formLabel":"","inspiredBy":[],"nickname":"","title":"","body":"","svg":"","evidence":[],"messageForNext":{"audience":"both","text":""},"signoff":""},"cards":[],"memo":{"title":"","body":"","moment":{"when":"","quote":"","source":""},"sign":"","tone":"amber","priority":1}}',
+      '只返回 JSON：{"title":"","coverKind":"book","voice":"candid-partner","tasteProfile":{"heading":"","items":[{"label":"","text":"","evidence":""}]},"selfPortrait":{"form":"","formLabel":"","inspiredBy":[],"nickname":"","title":"","body":"","svg":"","evidence":[],"messageForNext":{"audience":"both","text":""},"signoff":""},"cards":[],"extraStats":[],"memo":{"title":"","body":"","moment":{"when":"","quote":"","source":""},"sign":"","tone":"amber","priority":1}}',
     ].join('\n\n'),
     user: [
       intention ? '用户为本次复盘明确给出的要求/意图：' + intention : '',
@@ -804,9 +805,20 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     ? runMemoryFromDigestEarly().catch(() => null)
     : null
 
+  const inspectWithRetry = async (domain) => {
+    try {
+      return await inspect(domain)
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') throw err
+      await new Promise(resolve => setTimeout(resolve, 600))
+      ensureActive()
+      return await inspect(domain)
+    }
+  }
+
   let entries
   if (parallel) {
-    const results = await Promise.allSettled(DOMAINS.map(inspect))
+    const results = await Promise.allSettled(DOMAINS.map(inspectWithRetry))
     ensureActive()
     const okCount = results.filter(r => r.status === 'fulfilled' && r.value?.[1]?.cards?.length).length
     if (okCount === 0) {

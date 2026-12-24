@@ -451,9 +451,9 @@ test('audit regression: real dist/client.js respects includeSelf, shareBlocks, p
 
 test('free review mode sets target and distinct menu size without changing domain counts', async () => {
   const { freeReviewPrompt } = await import('../src/review-stages.js')
-  for (const [freeReviewMode, target, count] of [['balanced', '6–9', 12], ['flagship', '8–12', 16]]) {
+  for (const [freeReviewMode, count] of [['balanced', 12], ['flagship', 16]]) {
     const { system } = freeReviewPrompt({ digest: 'sample', lang: 'zh', menuSeed: 'fixed', freeReviewMode })
-    assert.ok(system.includes(target + ' 张'))
+    assert.ok(system.includes('最多 15 张'))
     assert.equal(new Set([...system.matchAll(/^- (\w+)/gm)].map(m => m[1])).size, count)
   }
 })
