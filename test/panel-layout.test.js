@@ -6,13 +6,21 @@ import { loadSharedUiSource } from '../src/shared-ui.js'
 
 const source = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8')
 let module
+let hookState = null
+let hookIndex = 0
 const React = {
   Component: class {},
 
   createElement: (type, props, ...children) => ({ type, props, children }),
   useEffect() {},
   useRef: value => ({ current: value }),
-  useState: value => [typeof value === 'function' ? value() : value, () => {}],
+  useState(value) {
+    const initial = () => typeof value === 'function' ? value() : value
+    if (!hookState) return [initial(), () => {}]
+    const i = hookIndex++
+    if (!(i in hookState)) hookState[i] = initial()
+    return [hookState[i], next => { hookState[i] = typeof next === 'function' ? next(hookState[i]) : next }]
+  },
 }
 const window = { __ModuleLoader__: { load: definition => { module = definition } } }
 const marker = '    // ---------- 主面板 ----------'
@@ -45,10 +53,19 @@ function render(count, modern = true) {
     judgment: 'Synthetic basis.', counterHypothesis: 'Synthetic alternative.',
     evidence: [{ quote: 'Synthetic citation', where: 'abcdef12 #1' }],
   }))
-  return nodes(ReviewCards({
+  const props = {
     review: { meta: { id: 'synthetic', generation: modern ? { stages: 2 } : undefined }, mirrors },
     t: key => key, style: 'greek', lang: 'en',
-  }))
+  }
+  hookState = []
+  try {
+    hookIndex = 0
+    const tree = nodes(ReviewCards(props))
+    const collabTab = tree.find(n => n.props?.id === 'mel-step-collab')
+    if (collabTab?.props?.onClick) collabTab.props.onClick()
+    hookIndex = 0
+    return nodes(ReviewCards(props))
+  } finally { hookState = null; hookIndex = 0 }
 }
 
 test('collaboration cards stay in one grid instead of a lead-and-tail span', () => {
