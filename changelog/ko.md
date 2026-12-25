@@ -1,5 +1,9 @@
 # 업데이트 기록
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - 공유 카드 06(AI의 편지)에 전문, P.S.와 세로 커서, 선물 제목·포인터·번호 선물 카드를 모두 포함했습니다.

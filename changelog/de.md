@@ -1,5 +1,9 @@
 # Änderungsprotokoll
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - Teilen-Karte 06 (KI-Brief) zeigt nun den vollständigen Text, P.S. mit vertikalem Cursor, Geschenk-Überschrift, Zeigersymbol und nummerierte Geschenkkarten.

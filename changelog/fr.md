@@ -1,5 +1,9 @@
 # Notes de version
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - La carte 06 (Lettre de l’IA) affiche désormais le texte complet, le P.S. avec curseur vertical, le titre des cadeaux, le pointeur arrondi et les cartes numérotées.

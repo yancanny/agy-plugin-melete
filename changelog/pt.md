@@ -1,5 +1,9 @@
 # Histórico de alterações
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - O cartão 06 (Carta da IA) agora exibe o texto completo, P.S. com cursor vertical, cabeçalho de presentes, ponteiro arredondado e cartões numerados.

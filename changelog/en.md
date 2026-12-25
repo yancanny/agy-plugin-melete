@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - Share card 06 (AI Letter) now renders the full letter body, P.S. with the breathing vertical caret, the "Gifts from AI with this letter" heading, rounded pointer icon, and numbered gift cards.

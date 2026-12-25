@@ -1,5 +1,9 @@
 # Список изменений
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - Карточка 06 (Письмо ИИ) теперь показывает полный текст, P.S. с вертикальным курсором, заголовок подарков, указатель и нумерованные карточки подарков.

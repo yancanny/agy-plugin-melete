@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.16 — 2026.12.25
+
+### 中文
+
+- 修复跨端对齐漏洞：`src/free-review.mjs` 补上 `normalizeExtraStats`，防止保存复盘时静默丢弃「延伸统计」（`extraStats`）。
+
+### English
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 ### 中文

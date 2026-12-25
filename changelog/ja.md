@@ -1,5 +1,9 @@
 # 更新履歴
 
+## 0.9.16 — 2026.12.25
+
+- Fixed parity bug: added `normalizeExtraStats` to `src/free-review.mjs` so `extraStats` are no longer dropped when saving reviews.
+
 ## 0.9.15 — 2026.12.25
 
 - 共有カード 06（AI からの手紙）に本文全文、P.S. と縦カーソル、ギフト見出し・ポインタ・番号付きギフトカードを反映しました。
