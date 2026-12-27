@@ -354,7 +354,7 @@ test('synthetic cloud review records the actual switched model confirmed by nati
     model,
     digest: () => digest,
     store: {
-      readSettings: async () => ({ highlightsAndMaxims: false }),
+      readSettings: async () => ({ highlightsAndMaxims: false, enableMemorySpace: false, enableAiLetter: false, enableFreeReview: false }),
       saveReview: async value => { saved = value },
     },
   })

@@ -473,11 +473,12 @@ export function freeReviewPrompt({ digest, intention, lang, menuSeed = '', freeR
       ...chosen.map(k => FREE_CARD_SPECS[k]).filter(Boolean),
       '【独立席位 · extraStats 延伸统计（可选 3–5 项，不占 cards 配额）】从以下题库中挑选本期最有故事的 3–5 项（没有依据的直接跳过，标注 source 为 "local" 或 "ai-estimate"；AI 估算必须诚实给区间，避免夸大）：年度最贵的一句话、年度最长战线、你的 AI 劳模、年度最难伺候时刻、高频指令习惯、2022 年的你开得起多大一家公司？、年度蝴蝶效应、你的跨界指数、人工判断节点、待复测问题。每项含：{"id":"","title":"","source":"local|ai-estimate","metric":"短数字/区间","summary":"一句平实说明","definition":"统计口径（仅插件悬停提示显示）","visual":""}。',
       '【独立席位 · memo 便笺（可选 0–1 张，不占 cards 配额）】若本期确实有一个让人愿意单独拿出来说几句的具体瞬间，请夹一张轻松真诚的短便笺（50–120 字，更短也可；材料太薄或没有合适瞬间就省略 memo）：只聊一件和普通 note 不重复的具体小事，可附 moment（{"when":"","quote":"","source":""}）与 sign（落款短称呼），priority 默认 1。',
+      '【状态、情绪与健康线索】可以自然写出基于记录对状态、情绪或健康的猜测（每条标明是猜测并附原话依据）；凡涉及健康或身体状况，结尾附上「AI 的判断并不准确，请以医生的诊断为准。」。',
       '只返回 JSON：{"title":"","coverKind":"book","voice":"candid-partner","tasteProfile":{"heading":"","items":[{"label":"","text":"","evidence":""}]},"selfPortrait":{"form":"","formLabel":"","inspiredBy":[],"nickname":"","title":"","body":"","svg":"","evidence":[],"messageForNext":{"audience":"both","text":""},"signoff":""},"cards":[],"extraStats":[],"memo":{"title":"","body":"","moment":{"when":"","quote":"","source":""},"sign":"","tone":"amber","priority":1}}',
     ].join('\n\n'),
     user: [
       intention ? '用户为本次复盘明确给出的要求/意图：' + intention : '',
-      '【公共三域精选材料（事件 + 脱敏短原话 + 现场切片，不含自我观察）】',
+      '【本期脱敏记录材料（供自由复盘独立提炼）】',
       String(digest || ''),
     ].filter(Boolean).join('\n\n'),
   }
@@ -603,14 +604,27 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   const ensureActive = () => {
     if (signal?.aborted) throw makeAbortError()
   }
-  const isRateLimitErr = err => err?.httpStatus === 429 || /429|rate.limit|concurren|too many/i.test(String(err?.diagCode || err?.message || ''))
-  let effectiveLimit = parallel ? Math.max(1, Math.min(5, Number(maxConcurrency) || 5)) : 1
+  const isRateLimitErr = err => err?.httpStatus === 429 || err?.httpStatus === 503 || /429|503|rate.?limit|resource.?exhausted|overload|quota|concurren|too many/i.test(String(err?.diagCode || err?.message || ''))
+  const maxLimit = parallel ? Math.max(1, Math.min(5, Number(maxConcurrency) || 5)) : 1
+  let effectiveLimit = maxLimit
   let activeCalls = 0
+  let consecutiveOk = 0
+  let cooldownUntil = 0
+  let launchSeq = 0
   const waiters = []
   const acquireSlot = async () => {
+    const myStagger = parallel ? (launchSeq++ * 160) : 0
+    if (myStagger > 0 && myStagger <= 900) {
+      await new Promise(resolve => setTimeout(resolve, myStagger))
+    }
     while (activeCalls >= effectiveLimit) {
       ensureActive()
       await new Promise(resolve => waiters.push(resolve))
+    }
+    const waitMs = cooldownUntil - Date.now()
+    if (waitMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(waitMs, 5500)))
+      ensureActive()
     }
     activeCalls += 1
   }
@@ -621,25 +635,44 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       next()
     }
   }
-  const stepDownConcurrency = () => {
-    if (effectiveLimit > 2) effectiveLimit = 2
-    else if (effectiveLimit > 1) effectiveLimit = 1
+  const stepDownConcurrency = (attempt = 0) => {
+    effectiveLimit = Math.max(1, Math.floor(effectiveLimit / 2))
+    consecutiveOk = 0
+    const jitter = Math.floor(Math.random() * 250)
+    const backoff = Math.min(5000, Math.round(1200 * (2 ** attempt)) + jitter)
+    cooldownUntil = Math.max(cooldownUntil, Date.now() + backoff)
+    return backoff
+  }
+  const stepUpConcurrency = () => {
+    if (effectiveLimit >= maxLimit) return
+    consecutiveOk += 1
+    if (consecutiveOk >= 2) {
+      effectiveLimit = Math.min(maxLimit, effectiveLimit + 1)
+      consecutiveOk = 0
+    }
   }
   const callWithGate = async (request, stage) => {
-    let rateRetried = false
+    let rateAttempts = 0
     while (true) {
       await acquireSlot()
       try {
         ensureActive()
         const reply = await complete(request, stage)
         ensureActive()
+        stepUpConcurrency()
         return reply
       } catch (err) {
         if (signal?.aborted || err?.name === 'AbortError') throw err
-        if (isRateLimitErr(err) && !rateRetried) {
-          rateRetried = true
-          stepDownConcurrency()
-          await new Promise(resolve => setTimeout(resolve, 400))
+        if (isRateLimitErr(err) && rateAttempts < (err?.httpStatus === 503 && !parallel ? 0 : 2)) {
+          const retryAfterRaw = Number(err?.retryAfter || err?.headers?.get?.('retry-after') || 0)
+          const delay = retryAfterRaw > 0 ? Math.min(4000, retryAfterRaw * 1000) : stepDownConcurrency(rateAttempts)
+          if (retryAfterRaw > 0) {
+            effectiveLimit = Math.max(1, Math.floor(effectiveLimit / 2))
+            consecutiveOk = 0
+            cooldownUntil = Math.max(cooldownUntil, Date.now() + delay)
+          }
+          rateAttempts += 1
+          await new Promise(resolve => setTimeout(resolve, delay))
           continue
         }
         if (err && typeof err === 'object' && !err.stage) err.stage = stage
@@ -805,6 +838,89 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     ? runMemoryFromDigestEarly().catch(() => null)
     : null
 
+  // Option B: launch Free Review in Batch 1 alongside H/A/S/I & Memory Space using redacted digest.text,
+  // routed through the shared AIMD callWithGate so rate limits automatically step down concurrency.
+  let freeReview = null
+  let freeReviewSource = null
+  const participantsEarly = deriveParticipantsFromAttribution(digest.attribution)
+  const runFreeFromInput = async (digestBody, sourceTag) => {
+    ensureActive()
+    onStage('free', 'running')
+    try {
+      const seed = String(freeReviewSeed || `${String(digestBody || '').length}-${Date.now()}`)
+      const drawnDirs = drawSelfPortraitDirections(seed, recentForms)
+      const drawnLabels = drawnDirs.map(d => d.labels[String(lang || 'zh').slice(0, 2).toLowerCase()] || d.labels.en)
+      const baseWriterRole = resolveWriterRole(writerIdentity, participantsEarly)
+      const freeReply = await callWithGate(freeReviewPrompt({
+        digest: digestBody,
+        intention: '',
+        lang,
+        menuSeed: seed,
+        freeReviewMode,
+        recentForms,
+        writerIdentity,
+        participants: participantsEarly,
+        writerRole: baseWriterRole,
+      }), 'free')
+      ensureActive()
+      completions.push(freeReply)
+      const parsedFree = parse(typeof freeReply === 'string' ? freeReply : freeReply.text)
+      const normalizedFree = normalizeFreeReview(parsedFree, value => plain(value))
+      if (normalizedFree) {
+        if (normalizedFree.mode === 'kaleidoscope') {
+          normalizedFree.layout = pickFreeLayout(`${seed}-${normalizedFree.title || ''}-${String(digestBody || '').length}`)
+        }
+        normalizedFree.seed = seed
+        normalizedFree.directionPrompts = drawnLabels
+        if (normalizedFree.selfPortrait) {
+          const replyObj = freeReply && typeof freeReply === 'object' ? freeReply : {}
+          const displayName = string(replyObj.displayName || writerIdentity?.displayName || replyObj.model || writerIdentity?.modelId || '')
+          const modelId = string(replyObj.modelId || replyObj.model || writerIdentity?.modelId || '')
+          const version = string(replyObj.version || writerIdentity?.version || '')
+          const provider = string(replyObj.provider || writerIdentity?.provider || '')
+          const host = string(replyObj.host || writerIdentity?.host || '')
+          const basis = string(replyObj.modelBasis || writerIdentity?.basis || (modelId ? 'host-selected' : (host ? 'platform-only' : 'unknown')))
+          const finalRole = resolveWriterRole({ displayName, modelId }, participantsEarly)
+          const verifiedIdentity = normalizeModelIdentity({
+            displayName,
+            modelId,
+            version,
+            provider,
+            host,
+            generatedAt: new Date().toISOString().slice(0, 10),
+            basis,
+            writerRole: finalRole,
+            participants: participantsEarly,
+          })
+          if (verifiedIdentity) normalizedFree.selfPortrait.modelIdentity = verifiedIdentity
+          else delete normalizedFree.selfPortrait.modelIdentity
+          if (!normalizedFree.selfPortrait.inspiredBy?.length) {
+            normalizedFree.selfPortrait.inspiredBy = drawnLabels
+          }
+          if (!normalizedFree.selfPortrait.formLabel && normalizedFree.selfPortrait.form) {
+            const autoLabel = selfPortraitFormLabel(normalizedFree.selfPortrait.form, lang)
+            if (autoLabel) normalizedFree.selfPortrait.formLabel = autoLabel
+          }
+          const usedForm = normalizedFree.selfPortrait.form
+          if (usedForm && /^[a-z0-9_-]{1,32}$/i.test(usedForm)) {
+            const nextRecent = [usedForm, ...(Array.isArray(recentForms) ? recentForms : []).filter(f => f !== usedForm && typeof f === 'string' && /^[a-z0-9_-]{1,32}$/i.test(f))].slice(0, 4)
+            try { onFreeForms(nextRecent) } catch {}
+          }
+        }
+        freeReview = normalizedFree
+        freeReviewSource = sourceTag
+      }
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') throw err
+      freeReview = null
+      freeReviewSource = null
+    }
+    onStage('free', 'done')
+  }
+  const earlyFreePromise = Boolean(includeFreeReview && parallel && String(digest?.text || '').trim().length >= 20)
+    ? runFreeFromInput(String(digest.text).slice(0, 18000), 'redacted-digest').catch(() => null)
+    : null
+
   const inspectWithRetry = async (domain) => {
     try {
       return await inspect(domain)
@@ -854,6 +970,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     }
   }
   if (earlyMemoryPromise) await earlyMemoryPromise
+  if (earlyFreePromise) await earlyFreePromise
   ensureActive()
   const groups = Object.fromEntries(entries)
   if (!entries.some(([, group]) => group.cards.length)) throw new Error('empty-review')
@@ -893,10 +1010,8 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   let postDone = 5
   progress(postDone, totalSteps)
   onStage('summary', 'done')
-  let freeReview = null
-  let freeReviewSource = null
   let aiLetter = null
-  const participants = deriveParticipantsFromAttribution(digest.attribution)
+  const participants = participantsEarly
   const publicMeatInput = [...cards].map(([id, card]) => {
     const shortQuotes = list(card.evidence)
       .map(e => string(e?.quote).slice(0, 120))
@@ -913,83 +1028,18 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   })
 
   const runFreeTask = async () => {
-    ensureActive()
-    onStage('free', 'running')
-    try {
-      // 去肥留肉：只喂公共三域（H/A/S）已通过校验的事件标题 + 精选脱敏短原话 + 现场微切片，砍掉冗长二手分析，严禁接触 I 域
-      if (publicMeatInput.length) {
-        const seed = String(freeReviewSeed || `${publicMeatInput.length}-${Date.now()}`)
-        const drawnDirs = drawSelfPortraitDirections(seed, recentForms)
-        const drawnLabels = drawnDirs.map(d => d.labels[String(lang || 'zh').slice(0, 2).toLowerCase()] || d.labels.en)
-        const baseWriterRole = resolveWriterRole(writerIdentity, participants)
-        const freeReply = await complete(freeReviewPrompt({
-          digest: JSON.stringify({ cards: publicMeatInput }),
-          intention: '',
-          lang,
-          menuSeed: seed,
-          freeReviewMode,
-          recentForms,
-          writerIdentity,
-          participants,
-          writerRole: baseWriterRole,
-        }), 'free')
-        ensureActive()
-        completions.push(freeReply)
-        const parsedFree = parse(typeof freeReply === 'string' ? freeReply : freeReply.text)
-        const normalizedFree = normalizeFreeReview(parsedFree, value => plain(value))
-        if (normalizedFree) {
-          // 盲盒布局：若模型未给或需要随机惊喜，按本次 seed/标题/卡片数确定落盘布局
-          if (normalizedFree.mode === 'kaleidoscope') {
-            normalizedFree.layout = pickFreeLayout(`${seed}-${normalizedFree.title || ''}-${publicMeatInput.length}`)
-          }
-          normalizedFree.seed = seed
-          normalizedFree.directionPrompts = drawnLabels
-          if (normalizedFree.selfPortrait) {
-            const replyObj = freeReply && typeof freeReply === 'object' ? freeReply : {}
-            const displayName = string(replyObj.displayName || writerIdentity?.displayName || replyObj.model || writerIdentity?.modelId || '')
-            const modelId = string(replyObj.modelId || replyObj.model || writerIdentity?.modelId || '')
-            const version = string(replyObj.version || writerIdentity?.version || '')
-            const provider = string(replyObj.provider || writerIdentity?.provider || '')
-            const host = string(replyObj.host || writerIdentity?.host || '')
-            const basis = string(replyObj.modelBasis || writerIdentity?.basis || (modelId ? 'host-selected' : (host ? 'platform-only' : 'unknown')))
-            const finalRole = resolveWriterRole({ displayName, modelId }, participants)
-            const verifiedIdentity = normalizeModelIdentity({
-              displayName,
-              modelId,
-              version,
-              provider,
-              host,
-              generatedAt: new Date().toISOString().slice(0, 10),
-              basis,
-              writerRole: finalRole,
-              participants,
-            })
-            if (verifiedIdentity) normalizedFree.selfPortrait.modelIdentity = verifiedIdentity
-            else delete normalizedFree.selfPortrait.modelIdentity
-            if (!normalizedFree.selfPortrait.inspiredBy?.length) {
-              normalizedFree.selfPortrait.inspiredBy = drawnLabels
-            }
-            if (!normalizedFree.selfPortrait.formLabel && normalizedFree.selfPortrait.form) {
-              const autoLabel = selfPortraitFormLabel(normalizedFree.selfPortrait.form, lang)
-              if (autoLabel) normalizedFree.selfPortrait.formLabel = autoLabel
-            }
-            const usedForm = normalizedFree.selfPortrait.form
-            if (usedForm && /^[a-z0-9_-]{1,32}$/i.test(usedForm)) {
-              const nextRecent = [usedForm, ...(Array.isArray(recentForms) ? recentForms : []).filter(f => f !== usedForm && typeof f === 'string' && /^[a-z0-9_-]{1,32}$/i.test(f))].slice(0, 4)
-              try { onFreeForms(nextRecent) } catch {}
-            }
-          }
-          freeReview = normalizedFree
-          freeReviewSource = 'public-quotes'
-        }
-      }
-    } catch (err) {
-      if (signal?.aborted || err?.name === 'AbortError') throw err
-      freeReview = null
-      freeReviewSource = null
+    if (earlyFreePromise) {
+      progress(++postDone, totalSteps)
+      return
+    }
+    if (publicMeatInput.length) {
+      await runFreeFromInput(JSON.stringify({ cards: publicMeatInput }), 'public-quotes')
+    } else if (String(digest?.text || '').trim().length >= 20) {
+      await runFreeFromInput(String(digest.text).slice(0, 18000), 'redacted-digest')
+    } else {
+      onStage('free', 'done')
     }
     progress(++postDone, totalSteps)
-    onStage('free', 'done')
   }
 
   const runLetterTask = async () => {
@@ -1024,7 +1074,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
           intention: intention || '',
           moodHint,
           countHint: `${publicMeatInput.length + (letterScope === 'full' ? groups.I.cards.length : 0)} observations`,
-          complete,
+          complete: (req, st) => callWithGate(req, st),
           parse,
           signal,
         })
@@ -1079,10 +1129,13 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   }
 
   const postTasks = []
-  if (includeMemorySpace) postTasks.push(runMemoryTask())
-  if (includeAiLetter) postTasks.push(runLetterTask())
-  if (includeFreeReview) postTasks.push(runFreeTask())
-  if (postTasks.length) await Promise.all(postTasks)
+  if (includeMemorySpace) postTasks.push(runMemoryTask)
+  if (includeAiLetter) postTasks.push(runLetterTask)
+  if (includeFreeReview) postTasks.push(runFreeTask)
+  if (postTasks.length) {
+    if (parallel) await Promise.all(postTasks.map(fn => fn()))
+    else for (const fn of postTasks) await fn()
+  }
   if (enabled) {
     const maxims = new Map(maximBank.map(quote => [quote.id, quote]))
     for (const item of list(summary.annotations)) {
