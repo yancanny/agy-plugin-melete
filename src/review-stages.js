@@ -1,4 +1,4 @@
-// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (3d9100a / 7d23309) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
+// License notice: Author-owned code from v0.4.0 is MITNC-1.1 (see LICENSE); prior contributions co-authored by Clever530 (3d9100a / 7d23309) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 // Model-independent orchestration. The platform supplies its own model and excerpt reader.
 import { CARD_BODY_RULE, EVENT_TITLE_RULE, JUDGMENT_TITLE_RULE, titleIssue, composeCardBody, bodyMatchesEventTitle } from './card-contract.js'
 import { COVER_KINDS, deriveParticipantsFromAttribution, drawSelfPortraitDirections, normalizeFreeReview, normalizeModelIdentity, pickFreeLayout, resolveWriterRole, selfPortraitFormLabel } from './free-review.mjs'

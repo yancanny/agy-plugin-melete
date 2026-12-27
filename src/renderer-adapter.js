@@ -1,4 +1,4 @@
-// License notice: Author-owned code from v0.4.0 is MITNC-1.0 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
+// License notice: Author-owned code from v0.4.0 is MITNC-1.1 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 // Antigravity 桌面端薄渲染器适配层（零外部依赖，可独立注入浏览器渲染器，也可在合成 DOM 中直接测试）。
 // 职责：
 // 1. 在 Antigravity 的原生侧栏挂载复盘入口。
@@ -227,9 +227,30 @@ export function installMeleteAdapter(win, doc, config = {}) {
       if (TERMS[ptCode]) return ptCode
     }
     if (documentCode !== 'en' && TERMS[documentCode]) return documentCode
-    const label = getInteractiveLabel(anchor?.adjacentTo)
-    if (['自定义', '自訂', '客製化', '技能与自定义', '自动化', '插件'].some(term => label.includes(term))) return 'zh'
-    const code = (documentLanguage || normText(win.navigator?.language)).split(/[-_]/)[0]
+
+    // Scan native sidebar labels (AGY now supports native Chinese & multi-language UI)
+    const navTexts = [
+      getInteractiveLabel(anchor?.adjacentTo),
+      normText(targetDoc.querySelector?.(SIDEBAR_NAV)?.textContent || ''),
+      normText(anchor?.adjacentTo?.closest?.('nav, aside, [data-testid*="sidebar"]')?.textContent || ''),
+    ].filter(Boolean).join(' ')
+
+    const SIDEBAR_LOCALE_HINTS = [
+      ['zh', ['新建对话', '新对话', '自动化', '插件', '自定义', '自訂', '客製化', '技能与自定义', '项目', '设置', '設定']],
+      ['ja', ['新しい会話', '自動化', 'プラグイン', 'プロジェクト']],
+      ['ko', ['새 대화', '자동화', '플러그인', '프로젝트', '설정']],
+      ['de', ['neue unterhaltung', 'automatisierungen', 'einstellungen']],
+      ['fr', ['nouvelle conversation', 'automatisations', 'paramètres']],
+      ['es', ['nueva conversación', 'automatizaciones', 'ajustes']],
+      ['ru', ['новый чат', 'автоматизации', 'настройки']],
+      ['pt', ['nova conversa', 'automações', 'configurações']],
+    ]
+    for (const [lang, hints] of SIDEBAR_LOCALE_HINTS) {
+      if (TERMS[lang] && hints.some(term => navTexts.includes(term))) return lang
+    }
+
+    const navLang = normText(win.navigator?.language || (Array.isArray(win.navigator?.languages) ? win.navigator.languages[0] : ''))
+    const code = (documentLanguage || navLang).split(/[-_]/)[0]
     return TERMS[code] ? code : 'en'
   }
 
@@ -719,30 +740,18 @@ export function installMeleteAdapter(win, doc, config = {}) {
 
   function createMirrorSvg() {
     const svg = doc.createElementNS(SVG_NS, 'svg')
-    svg.setAttribute('width', '14')
-    svg.setAttribute('height', '14')
-    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.setAttribute('width', '16')
+    svg.setAttribute('height', '16')
+    svg.setAttribute('viewBox', '104 158 1000 1000')
     svg.setAttribute('fill', 'none')
-    svg.setAttribute('stroke', 'currentColor')
-    svg.setAttribute('stroke-width', '1.8')
-    svg.setAttribute('stroke-linecap', 'round')
-    svg.setAttribute('stroke-linejoin', 'round')
     svg.setAttribute('aria-hidden', 'true')
 
-    const circle = doc.createElementNS(SVG_NS, 'circle')
-    circle.setAttribute('cx', '12')
-    circle.setAttribute('cy', '10')
-    circle.setAttribute('r', '6.5')
+    const path = doc.createElementNS(SVG_NS, 'path')
+    path.setAttribute('fill', 'currentColor')
+    path.setAttribute('fill-rule', 'evenodd')
+    path.setAttribute('d', 'M 535 225 C 595 225 653 267 674 325 C 731 337 777 381 765 433 C 815 455 851 495 851 535 C 851 551 847 564 839 577 C 840 608 832 633 817 657 C 807 674 807 703 810 728 C 812 742 805 749 795 749 L 786 749 C 782 749 781 755 781 761 C 781 772 773 777 766 777 C 765 785 762 790 753 793 C 744 796 740 807 736 816 C 727 834 711 834 692 827 C 679 822 668 814 658 809 C 651 805 645 811 641 821 C 626 850 622 885 631 912 C 637 934 651 944 676 958 C 727 986 780 1010 817 1052 C 673 1114 496 1106 358 1007 C 373 972 401 936 438 901 C 475 864 497 809 508 743 C 459 725 431 680 432 622 C 433 582 452 542 482 509 C 457 487 450 459 461 421 C 423 399 407 368 407 334 C 407 275 467 225 535 225 Z M 470 408 C 489 357 541 320 616 325 C 554 335 509 361 470 408 Z M 756 640 C 772 650 785 656 801 663 C 784 665 768 655 756 640 Z')
 
-    const arc = doc.createElementNS(SVG_NS, 'path')
-    arc.setAttribute('d', 'M9.5 8.5a3.5 3.5 0 0 1 3-1.5')
-
-    const stand = doc.createElementNS(SVG_NS, 'path')
-    stand.setAttribute('d', 'M12 16.5V21M8.5 21h7')
-
-    svg.appendChild(circle)
-    svg.appendChild(arc)
-    svg.appendChild(stand)
+    svg.appendChild(path)
     return svg
   }
 

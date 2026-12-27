@@ -5,10 +5,10 @@ This product includes software developed as part of the Melete project.
 
 Licensing:
 - Starting from v0.6.0, code (scripts/, assets/) switched from Apache-2.0 to
-  the MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0), a custom
+  the MIT + No Capture License (MITNC-1.1, SPDX: LicenseRef-MITNC-1.1), a custom
   source-available license (see LICENSE).
   Upstream license text: https://github.com/the-shop/mitnc/blob/main/LICENSE
-  Upstream commit: c60939f0d38bcd3368c16680de33d2cf96adb87a
+  Upstream commit: 8dea197056e82416279401cd7223d6ff8ad0f198
 - Prior releases and copies distributed under Apache-2.0 retain their original
   Apache-2.0 authorization.
 - The Melete Lens and written specification (SKILL.md, references/) remain
@@ -20,7 +20,7 @@ Name:
   source (Melete Skill) and must not use the name for any feature that views
   other people's data.
 
-本项目代码自 v0.6.0 起许可证从 Apache-2.0 切换为 MITNC-1.0（自定义源码可用许可，见 LICENSE）；
+本项目代码自 v0.6.0 起许可证从 Apache-2.0 切换为 MITNC-1.1（自定义源码可用许可，见 LICENSE）；
 照见图谱与文字规范保持 CC BY 4.0。此前按 Apache-2.0 发布的旧版与副本仍保留原授权。
 使用、改编或再发布时请注明来源：Melete Skill。
 "Melete"名称由作者保留，不得用于查看他人数据的功能。

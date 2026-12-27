@@ -74,7 +74,7 @@ scripts/                通用多宿主只读摘要与统计（melete-digest.mjs
 
 ## 许可
 
-- 代码（`scripts/`、`assets/`）：自 v0.6.0 起许可证从 Apache-2.0 切换为 **MITNC-1.0**（自定义源码可用许可，SPDX：`LicenseRef-MITNC-1.0`，见 `LICENSE`）；此前按 Apache-2.0 发布的旧版与副本仍保留原授权。
+- 代码（`scripts/`、`assets/`）：自 v0.6.0 起许可证从 Apache-2.0 切换为 **MITNC-1.1**（自定义源码可用许可，SPDX：`LicenseRef-MITNC-1.1`，见 `LICENSE`）；此前按 Apache-2.0 发布的旧版与副本仍保留原授权。
 - 照见图谱与文字规范（`references/`、`SKILL.md`）：CC BY 4.0。
 - “Melete”名称由作者保留：使用名称须注明来源，且不得用于查看他人数据的功能。详见 `NOTICE`。
 
@@ -88,7 +88,7 @@ Say “复盘” (debrief) to your AI, and Melete reads your past conversations 
 
 When you want to share, a second pass works strictly from the public three domains (never raw chat logs or Self-observation) to add optional highlights and render a local long image or self-contained HTML.
 
-Starting from v0.6.0, code license switched from Apache-2.0 to **MITNC-1.0** (custom source-available license, `LicenseRef-MITNC-1.0`; prior Apache-2.0 releases keep their original authorization). The Lens (`0.5.3`) and written spec remain under CC BY 4.0.
+Starting from v0.6.0, code license switched from Apache-2.0 to **MITNC-1.1** (custom source-available license, `LicenseRef-MITNC-1.1`; prior Apache-2.0 releases keep their original authorization). The Lens (`0.5.3`) and written spec remain under CC BY 4.0.
 
 ## Compare Melete versions
 
