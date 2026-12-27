@@ -1600,7 +1600,9 @@ export function installMeleteAdapter(win, doc, config = {}) {
   }
 
   function syncPanelLanguage() {
-    state.locale = state.language === 'auto' ? (state.hostLocale === 'zh' ? 'zh' : 'en') : state.language
+    state.locale = state.language === 'auto'
+      ? (TERMS[state.hostLocale] ? state.hostLocale : 'en')
+      : (TERMS[state.language] ? state.language : 'en')
   }
 
   function renderSettings() {
@@ -1953,7 +1955,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
     renderPanel()
     try {
       const data = await apiGet('/melete/state')
-      state.language = ['en', 'zh'].includes(data.settings?.language) ? data.settings.language : 'auto'
+      state.language = Object.prototype.hasOwnProperty.call(TERMS, data.settings?.language) ? data.settings.language : 'auto'
       syncPanelLanguage()
       state.localModel = data.localModel
       state.job = data.job || { state: 'idle' }
