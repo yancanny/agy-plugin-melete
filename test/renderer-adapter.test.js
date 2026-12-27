@@ -520,6 +520,11 @@ test('detects Powertools language and marks Melete UI with translate="no"', asyn
     await waitFor(() => entry.textContent === 'Review')
     assert.equal(entry.textContent, 'Review')
     assert.equal(entry.getAttribute('translate'), 'no')
+
+    // Native Chinese sidebar wins even when Powertools reports stale 'en'
+    dom.customBtn.textContent = '插件'
+    await waitFor(() => entry.textContent === '复盘')
+    assert.equal(entry.textContent, '复盘')
   } finally {
     adapter.teardown()
   }

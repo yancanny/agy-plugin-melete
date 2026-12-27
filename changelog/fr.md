@@ -2,6 +2,11 @@
 
 
 
+
+## 0.9.20 — 2026.12.28
+
+- Correction de la détection de la langue de la barre latérale lorsqu’une valeur `en` obsolète persiste dans `agy-powertools-language`, en priorisant les libellés natifs (hors Melete).
+
 ## 0.9.19 — 2026.12.28
 
 - Correction des arrière-plans tronqués et du positionnement des modales Espace mémoire et du tiroir Nouveau monde via des portails body (avec panneau Partage), verrouillage du défilement, fermeture Échap et restauration du focus.

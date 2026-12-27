@@ -222,17 +222,26 @@ export function installMeleteAdapter(win, doc, config = {}) {
     if (!powertoolsLang) {
       try { powertoolsLang = normText(win.localStorage?.getItem?.('agy-powertools-language') || '') } catch {}
     }
-    if (powertoolsLang) {
-      const ptCode = powertoolsLang.split(/[-_]/)[0]
-      if (TERMS[ptCode]) return ptCode
-    }
+    const ptCode = powertoolsLang ? powertoolsLang.split(/[-_]/)[0] : ''
+    if (ptCode && ptCode !== 'en' && TERMS[ptCode]) return ptCode
     if (documentCode !== 'en' && TERMS[documentCode]) return documentCode
 
-    // Scan native sidebar labels (AGY now supports native Chinese & multi-language UI)
+    // Scan native sidebar labels (AGY now supports native Chinese & multi-language UI).
+    // Collect sibling text excluding Melete itself so our own label never causes a feedback loop.
+    const collectWithoutMelete = root => {
+      if (!root) return ''
+      const nodes = typeof root.querySelectorAll === 'function'
+        ? [...root.querySelectorAll('a, button, [role="button"], [role="link"]')]
+        : []
+      if (nodes.length) {
+        return nodes.filter(el => !isInsideMelete(el)).map(getInteractiveLabel).filter(Boolean).join(' ')
+      }
+      return isInsideMelete(root) ? '' : normText(root.textContent || '')
+    }
     const navTexts = [
-      getInteractiveLabel(anchor?.adjacentTo),
-      normText(targetDoc.querySelector?.(SIDEBAR_NAV)?.textContent || ''),
-      normText(anchor?.adjacentTo?.closest?.('nav, aside, [data-testid*="sidebar"]')?.textContent || ''),
+      !isInsideMelete(anchor?.adjacentTo) ? getInteractiveLabel(anchor?.adjacentTo) : '',
+      collectWithoutMelete(targetDoc.querySelector?.(SIDEBAR_NAV)),
+      collectWithoutMelete(anchor?.adjacentTo?.closest?.('nav, aside, [data-testid*="sidebar"]')),
     ].filter(Boolean).join(' ')
 
     const SIDEBAR_LOCALE_HINTS = [
@@ -249,6 +258,7 @@ export function installMeleteAdapter(win, doc, config = {}) {
       if (TERMS[lang] && hints.some(term => navTexts.includes(term))) return lang
     }
 
+    if (ptCode && TERMS[ptCode]) return ptCode
     const navLang = normText(win.navigator?.language || (Array.isArray(win.navigator?.languages) ? win.navigator.languages[0] : ''))
     const code = (documentLanguage || navLang).split(/[-_]/)[0]
     return TERMS[code] ? code : 'en'

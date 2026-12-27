@@ -2,6 +2,11 @@
 
 
 
+
+## 0.9.20 — 2026.12.28
+
+- Die Spracherkennung der Seitenleiste ignoriert nun ein veraltetes `en` in `agy-powertools-language`, wenn native Seitenleistenbeschriftungen eine andere Sprache zeigen (ohne Melete selbst).
+
 ## 0.9.19 — 2026.12.28
 
 - Abgeschnittene Overlays und Scroll-Versatz bei Speicherraum-Modals und Detail-Drawer (sowie Teilen-Panel) durch Body-Portals mit Scroll-Sperre, Escape-Schließen und Fokus-Rückgabe behoben.

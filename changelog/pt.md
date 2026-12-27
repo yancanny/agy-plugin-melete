@@ -2,6 +2,11 @@
 
 
 
+
+## 0.9.20 — 2026.12.28
+
+- Corrigida a detecção de idioma da barra lateral quando `agy-powertools-language` mantém `en` antigo, priorizando os rótulos nativos (excluindo o próprio Melete).
+
 ## 0.9.19 — 2026.12.28
 
 - Corrigidos fundos cortados e deslocamento nos modais do Espaço de Memória e na gaveta de detalhes (e no painel Compartilhar) usando portais no body, bloqueio de rolagem, fechamento por Esc e restauração de foco.

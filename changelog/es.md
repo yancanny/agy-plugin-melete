@@ -2,6 +2,11 @@
 
 
 
+
+## 0.9.20 — 2026.12.28
+
+- Se corrigió la detección de idioma de la barra lateral cuando `agy-powertools-language` conserva un valor `en` antiguo, priorizando las etiquetas nativas (excluyendo Melete).
+
 ## 0.9.19 — 2026.12.28
 
 - Se corrigieron los fondos recortados y el desplazamiento en los modales de Espacio de Memoria y el panel de detalles de Tu nuevo mundo montándolos en portal (junto con Compartir), con bloqueo de scroll, cierre con Escape y restauración de foco.

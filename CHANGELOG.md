@@ -2,6 +2,17 @@
 
 
 
+
+## 0.9.20 — 2026.12.28
+
+### 中文
+
+- 修复当 `agy-powertools-language` / `__agyLocalization.language` 残留为 `en` 时，侧栏语言识别提前返回英文、忽略 Antigravity 原生中文（及多语言）侧栏文字的问题；扫描导航文字时同步排除 Melete 自身条目，确保中文界面稳定显示「复盘」。
+
+### English
+
+- Fixed sidebar locale detection returning English early when `agy-powertools-language` / `__agyLocalization.language` holds a stale `en` value, ignoring native Antigravity sidebar labels; sibling scanning now excludes Melete itself so localized labels render reliably.
+
 ## 0.9.19 — 2026.12.28
 
 ### 中文

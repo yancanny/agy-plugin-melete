@@ -2,6 +2,11 @@
 
 
 
+
+## 0.9.20 — 2026.12.28
+
+- Fixed sidebar locale detection returning English early when `agy-powertools-language` / `__agyLocalization.language` holds a stale `en` value, ignoring native Antigravity sidebar labels; sibling scanning now excludes Melete itself so localized labels render reliably.
+
 ## 0.9.19 — 2026.12.28
 
 - Fixed incomplete backdrops and off-screen scroll positioning on Memory Space detail modals and Your New World detail drawers by mounting them (and the Share drawer) via body portals with full light/dark CSS variables, scroll lock, Escape closing, and focus restore.
