@@ -398,6 +398,7 @@ export async function createBridgeServer(options = {}) {
           updateChannel: updates.channel,
           updateKey: updates.key,
           edition: EDITION,
+          host: 'Antigravity',
           isolated: true,
           localModel: await localReviews.status(),
           job: localReviews.job(),

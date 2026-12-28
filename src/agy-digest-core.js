@@ -534,10 +534,31 @@ function buildDigestFromSessions({ sessions, since, until, label, maxChars, clou
 
   const hours_24 = new Array(24).fill(0)
   const monthly_intensity = new Array(12).fill(0)
+  const daily_counts = Object.create(null)
+  const dailyHourlyRaw = new Map()
+  const dayEventsRaw = []
+  const projectMap = new Map()
   const activeDatesSet = new Set()
   const projectsSet = new Set()
   const caps = {}
   const toolErrors = Object.create(null)
+  let userChars = 0
+  let aiChars = 0
+  let firstUserQuote = null
+  let lastUserQuote = null
+  let firstUserTs = Infinity
+  let lastUserTs = -1
+  let lateAnchorAny = null
+  let maxTurnAnchorAny = null
+  const NOISE_RE = /(?:model-selection probe passed|isolated workdir passed|\bprobe passed\b|\bsmoke[- ]?test\b|\bhealth[- ]?check\b|\bcanary[- ]?test\b|\bmock\s*dns\b|198\.18\.\d|\bR\d{1,2}\s*(?:修订验证|验证第一轮|两轮都守着)|\bH\d+\s+isolated\b|\bJ\d+\s+首次交付|首次交付正常|本轮.*验证第一轮)/i
+  const NOISE_SHORT = /^(?:ok|okay|ping|pong|test|pass|passed|hello|hi|好的|测试|收到|通过|正常)[.!。！]?$/i
+  const isNoiseText = txt => { const t = String(txt || '').trim(); return Boolean(t) && (NOISE_RE.test(t) || (t.length <= 16 && NOISE_SHORT.test(t))) }
+  const isNoiseSession = s => {
+    const users = Array.isArray(s.user) ? s.user : []
+    if (!users.length) return true
+    if (users.every(u => isNoiseText(u.text))) return true
+    return users.length <= 2 && users.some(u => NOISE_RE.test(String(u.text || '')))
+  }
 
   const stats = {
     totalSessions: sessions.length,
@@ -594,30 +615,74 @@ function buildDigestFromSessions({ sessions, since, until, label, maxChars, clou
       const entry = caps[capabilityOf(tool)]
       if (entry) entry.errors += errCnt
     }
+    const noise = isNoiseSession(s)
+    const sDates = new Set()
     const pts = s.user.map(u => u.time).filter(t => Number.isFinite(t) && t > 0)
     const points = pts.length ? pts : (s.created > 0 ? [s.created] : [])
     for (const ts of points) {
       const d = new Date(ts)
       const hr = d.getHours()
+      const dk = localDate(ts)
       hours_24[hr]++
       monthly_intensity[d.getMonth()]++
+      daily_counts[dk] = (daily_counts[dk] || 0) + 1
+      let arr24 = dailyHourlyRaw.get(dk)
+      if (!arr24) { arr24 = new Array(24).fill(0); dailyHourlyRaw.set(dk, arr24) }
+      arr24[hr]++
       stats.shareRhythm[Math.floor(((hr + 1) % 24) / 2)]++
-      activeDatesSet.add(localDate(ts))
+      activeDatesSet.add(dk)
+      sDates.add(dk)
       if (hr >= 6 && hr < 12) stats.rhythm.morning++
       else if (hr >= 12 && hr < 18) stats.rhythm.afternoon++
       else if (hr >= 18 && hr < 23) stats.rhythm.evening++
       else stats.rhythm.night++
     }
+    for (const u of (s.user || [])) {
+      const ut = String(u.text || '')
+      userChars += ut.length
+      if (!noise && ut.length >= 6) {
+        const uts = Number.isFinite(u.time) && u.time > 0 ? u.time : s.created
+        if (uts > 0) {
+          const entry = { date: fmtDateTime(uts), text: ut.slice(0, 120), where: `${localDate(uts)} · ${s.project || 'AGY'} · ${String(s.id || '').slice(0, 8)} #${u.seq ?? 1}` }
+          if (uts < firstUserTs) { firstUserTs = uts; firstUserQuote = entry }
+          if (uts > lastUserTs) { lastUserTs = uts; lastUserQuote = entry }
+        }
+      }
+    }
+    for (const a of (s.ai || [])) aiChars += String(a.text || '').length
+    const projName = String(s.project || '').trim()
+    if (projName && !['?', '未知项目', '未命名项目'].includes(projName)) {
+      let ps = projectMap.get(projName)
+      if (!ps) { ps = { name: projName, sessions: 0, noiseSessions: 0, userMessages: 0, turns: 0, activeDates: new Set(), firstDate: '', lastDate: '' }; projectMap.set(projName, ps) }
+      ps.sessions++
+      if (noise) ps.noiseSessions++
+      ps.userMessages += (s.user?.length || 0)
+      ps.turns += (s.turns || 0)
+      for (const dk of sDates) {
+        ps.activeDates.add(dk)
+        if (!ps.firstDate || dk < ps.firstDate) ps.firstDate = dk
+        if (!ps.lastDate || dk > ps.lastDate) ps.lastDate = dk
+      }
+    }
     if (s.user.length > 0) {
       const anchorTs = s.ended || (pts.length ? Math.max(...pts) : s.created)
       if (anchorTs > 0) {
-        const ah = new Date(anchorTs).getHours()
-        if (ah >= 0 && ah < 5 && (!lateAnchor || anchorTs > lateAnchor.ts)) {
-          lateAnchor = { ts: anchorTs, time: fmtDateTime(anchorTs), turns: s.turns, sessionId: s.id }
+        const dA = new Date(anchorTs)
+        const pad2 = n => String(n).padStart(2, '0')
+        dayEventsRaw.push({
+          ts: anchorTs, time: `${pad2(dA.getHours())}:${pad2(dA.getMinutes())}`,
+          hour: dA.getHours(), minute: dA.getMinutes(), turns: s.turns || 0,
+          project: projName && projName !== '?' ? projName : '', isNoise: noise,
+          preview: String(s.user[0]?.text || '').slice(0, 48),
+        })
+        const ah = dA.getHours()
+        const cand = { ts: anchorTs, time: fmtDateTime(anchorTs), turns: s.turns, sessionId: s.id }
+        if (ah >= 0 && ah < 5) {
+          if (!lateAnchorAny || anchorTs > lateAnchorAny.ts) lateAnchorAny = cand
+          if (!noise && (!lateAnchor || anchorTs > lateAnchor.ts)) lateAnchor = cand
         }
-        if (!maxTurnAnchor || s.turns > maxTurnAnchor.turns || (s.turns === maxTurnAnchor.turns && anchorTs > maxTurnAnchor.ts)) {
-          maxTurnAnchor = { ts: anchorTs, time: fmtDateTime(anchorTs), turns: s.turns, sessionId: s.id }
-        }
+        if (!maxTurnAnchorAny || s.turns > maxTurnAnchorAny.turns || (s.turns === maxTurnAnchorAny.turns && anchorTs > maxTurnAnchorAny.ts)) maxTurnAnchorAny = cand
+        if (!noise && (!maxTurnAnchor || s.turns > maxTurnAnchor.turns || (s.turns === maxTurnAnchor.turns && anchorTs > maxTurnAnchor.ts))) maxTurnAnchor = cand
       }
     }
     if (s.created) {
@@ -645,15 +710,40 @@ function buildDigestFromSessions({ sessions, since, until, label, maxChars, clou
     const pad = n => String(n).padStart(2, '0')
     peak_window = `${pad(bestH)}:00 – ${pad((bestH + 2) % 24)}:00`
   }
-  const chosenAnchor = lateAnchor || maxTurnAnchor
+  const chosenAnchor = lateAnchor || maxTurnAnchor || lateAnchorAny || maxTurnAnchorAny
   const anchor_moment = chosenAnchor ? { time: chosenAnchor.time, turns: chosenAnchor.turns, sessionId: chosenAnchor.sessionId } : null
+  const rangeStart = since > 0 ? localDate(since) : (stats.earliest || activeDates[0] || '')
+  const rangeEnd = until > 0 ? localDate(until) : (stats.latest || activeDates[activeDates.length - 1] || '')
+  const daysSpanTmp = rangeStart && rangeEnd && rangeEnd >= rangeStart
+    ? Math.max(1, Math.round((Date.parse(rangeEnd + 'T00:00:00Z') - Date.parse(rangeStart + 'T00:00:00Z')) / 86400_000) + 1)
+    : activeDates.length
+  const daily_hourly = daysSpanTmp <= 21 && dailyHourlyRaw.size
+    ? Object.fromEntries([...dailyHourlyRaw.entries()].sort((a, b) => a[0].localeCompare(b[0])))
+    : null
+  const day_events = daysSpanTmp <= 2 && dayEventsRaw.length
+    ? dayEventsRaw.filter(e => !e.isNoise).concat(dayEventsRaw.every(e => e.isNoise) ? dayEventsRaw : []).sort((a, b) => a.ts - b.ts).slice(0, 16)
+    : null
+  const projectStats = [...projectMap.values()]
+    .map(p => ({ name: p.name, sessions: p.sessions, activeDays: p.activeDates.size, userMessages: p.userMessages, turns: p.turns, firstDate: p.firstDate, lastDate: p.lastDate, isNoise: p.noiseSessions >= p.sessions }))
+    .sort((a, b) => (Number(a.isNoise) - Number(b.isNoise)) || (b.sessions * 2 + b.activeDays) - (a.sessions * 2 + a.activeDays))
+    .slice(0, 12)
   stats.rhythmDetail = {
     hours_24,
     monthly_intensity,
+    daily_counts,
+    ...(daily_hourly ? { daily_hourly } : {}),
+    ...(day_events?.length ? { day_events } : {}),
+    range_start: rangeStart,
+    range_end: rangeEnd,
     shichen_12: stats.shareRhythm,
     peak_window,
     anchor_moment,
   }
+  stats.shareStats.userChars = userChars
+  stats.shareStats.aiChars = aiChars
+  if (projectStats.length) stats.shareStats.projectStats = projectStats
+  if (firstUserQuote) stats.shareStats.firstUserQuote = firstUserQuote
+  if (lastUserQuote) stats.shareStats.lastUserQuote = lastUserQuote
 
   const unknownTools = Object.keys(caps.unknown?.tools ?? {}).sort().map(name => ({
     name, calls: caps.unknown.tools[name], desc: '',

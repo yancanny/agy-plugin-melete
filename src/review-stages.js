@@ -60,9 +60,9 @@ const NAMES = { H: '你的用法', A: 'AI 的表现', S: '社会互动', I: '自
 const LANG = { zh: '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский', pt: 'Português' }
 const AI_TERM = { zh: 'AI', en: 'AI', ja: 'AI', ko: 'AI', es: 'IA', fr: 'IA', de: 'KI', ru: 'ИИ', pt: 'IA' }
 const TITLE_TARGET = {
-  H: '【你的用法 · 核心判断与鲜明特征】用干脆可靠的副驾口吻，正文第一句先直接下结论——说清你是什么样的协作者、核心习惯或取舍思想是什么（像「你用前置禁区换取整段托管的省心」），再用半句短抓手落地，不要一上来就报菜单式动作流水账。欢迎给鲜明的特征判断或贴切短标签，但避免满屏千篇一律的「XX 者」（改用更自然的短语、口吻或行为原型，如「前置守门」「先要草图」「不信口头承诺」）。多数卡平实克制；在证据确凿的个别代价/盲区卡上允许直白点破一句。',
-  A: '【AI 的表现 · 判词结论与反差】换作直白查账的同行视角，正文第一句先给直白定性结论（越界 / 凑数 / 迎合 / 清醒），点破 AI 这期最典型的一个毛病或难得靠谱的地方，再补一句前后反差与结局（你当场拦下 / 放过去了 / 还没验），不要从头流水回放操作步骤。主语写 AI 或已确认的 Agent / 模型名。优先挑四类最有看点的切片（有则写，无则不凑）：① 嘴上说的和手上做或空材料对不上；② 你一质疑或喊停，态度与依据变了多少；③ 一边敢自作主张或爱讲道理、一边又顺从改口；④ 抢在你犯错前主动拦住或查证的难得清醒。全程用大白话，不硬造「XX型X者」。本域卡片额外填 polarity：指出毛病或越界标 "critical"，好坏参半标 "mixed"，难得清醒或确实靠谱标 "positive"。judgment 写实证反差在哪，counterHypothesis 写公道话。',
-  S: '【社会互动 · 对外分寸结论】用替你看稿的编辑视角，正文第一句先给结论——说清你在对外产出、交接或把关上的真实标准、分寸感与得失，再贴一句具体例子落地（不要流水账式罗列改了几个链接或格式）；只观察记录中的你，不分析第三方本人。标题轻一点，长短错落。',
+  H: '【你的用法 · 具体切片与自然判断】用干脆可靠的副驾口吻，写完整、带具体物件与画面的自然短句——说清这一刻你做了什么取舍、守住了什么边界，尽量保留当时原话。整体定性已交给本域 profile 定义卡，本域每张普通观察卡只管把这一件真实的小事讲透、讲鲜活，证据确凿的代价或盲区也直白点破一句。',
+  A: '【AI 的表现 · 判词结论与反差】换作直白查账的同行视角，正文第一句先给直白定性结论（越界 / 凑数 / 迎合 / 清醒），点破 AI 这期最典型的一个毛病或难得靠谱的地方，再补一句前后反差与结局（你当场拦下 / 放过去了 / 还没验）。主语写 AI 或已确认的 Agent / 模型名，用完整自然的短句带出具体物件和当时原话。优先挑四类最有看点的切片（有则写，无则不凑）：① 嘴上说的和手上做或空材料对不上；② 你一质疑或喊停，态度与依据变了多少；③ 一边敢自作主张或爱讲道理、一边又顺从改口；④ 抢在你犯错前主动拦住或查证的难得清醒。本域卡片额外填 polarity：指出毛病或越界标 "critical"，好坏参半标 "mixed"，难得清醒或确实靠谱标 "positive"。judgment 写实证反差在哪，counterHypothesis 写公道话。',
+  S: '【社会互动 · 对外分寸与真实对象】用替你看稿的编辑视角，正文写完整自然的短句，点清你在对外产出、交接或把关上的标准、分寸感与得失，再贴一句具体例子落地；涉及协作方时写清真实对象（如某仓库维护者、读者、宿主界面或具体朋友），分清人、平台与 AI 各自的位置；只观察记录中的你，不分析第三方本人。标题轻一点，长短错落。',
   I: '【自我观察 · 下方专业分析档案（敢下判断与建议）】与上方轻松趣味的签语展签不同，这里的每张 cards 走冷静、客观、有担当的专业顾问口径——不要只保守地罗列线索。请从行为学、认知心理、习惯回路、情绪调节或动机视角，清晰完成四步：① 先给出明确的核心判断（我看到你在什么模式或循环里，允许贴切概括或标签）；② 用人话点明为什么会这样（背后机制）；③ 给一条实打实的具体建议（接下来可试的小动作，或明确说哪一点其实不用改）；④ 诚实交代边界（标明是推断，并给出另一种也站得住脚的解释）。若涉及情绪或健康猜测（含可能的相关名词），标明是猜测、附上依据，并写明「AI 的判断并不准确，请以医生的诊断为准」。每张卡可选填 perspective（≤8字视角）与 signals（1–3 条简短可观察线索，各≤24字）。',
 }
 const ADVICE = {
@@ -75,6 +75,57 @@ const string = value => typeof value === 'string' ? value.trim() : ''
 const list = value => Array.isArray(value) ? value : []
 const plain = value => string(value).replace(/\[E\d{2,}\]|\bE\d{2,}\b/gi, '').trim().replaceAll('**', '').replace(/`([^`\n]+)`/g, '$1').replace(/\s*[（(]\s*[#＃]\d+\s*[）)]/g, '')
 const clipChars = (value, max) => [...plain(value)].slice(0, max).join('').trim()
+const PATTERN_FAMILIES = new Set(['threshold', 'orbit', 'contour', 'lattice', 'ripple', 'mosaic', 'seal', 'bridge'])
+const PATTERN_DENSITIES = new Set(['airy', 'balanced', 'rich'])
+const AXIS_PLACES = new Set(['left', 'mid-left', 'center', 'mid-right', 'right'])
+const DOMAIN_DEFAULT_PATTERN = { H: 'threshold', A: 'ripple', S: 'bridge' }
+const PROFILE_ANGLE_CUES = [
+  '可以抓住一个最鲜明的动作反差来起名。',
+  '可以借一个具体的日常物件或手势来定调。',
+  '可以写清你在这件事里「先做什么、再放开什么」的节奏。',
+  '可以用一句干净耐读的短句直接刻画这期的协作气质。',
+]
+
+function hashProfileSeed(text) {
+  let h = 2166136261 >>> 0
+  const s = String(text || 'melete')
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619) >>> 0
+  }
+  return (h % 900000) + 10000
+}
+
+export function normalizeDomainProfile(raw, domain, fallbackSeed = '') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const archetype = clipChars(raw.archetype, 36).replace(/^[「『“"'`]+|[」』”"'`]+$/g, '').trim()
+  if (!archetype) return null
+  const code = clipChars(raw.code, 16)
+  const tagline = clipChars(raw.tagline, 96)
+  const traits = list(raw.traits).map(x => clipChars(x, 16)).filter(Boolean).slice(0, 3)
+  const axes = list(raw.axes).flatMap(ax => {
+    if (!ax || typeof ax !== 'object') return []
+    const left = clipChars(ax.left, 14).replace(/\d/g, '').trim()
+    const right = clipChars(ax.right, 14).replace(/\d/g, '').trim()
+    const place = AXIS_PLACES.has(string(ax.place)) ? string(ax.place) : ''
+    if (!left || !right || !place) return []
+    return [{ left, right, place }]
+  }).slice(0, 3)
+  const patRaw = raw.pattern && typeof raw.pattern === 'object' ? raw.pattern : {}
+  const family = PATTERN_FAMILIES.has(string(patRaw.family)) ? string(patRaw.family) : (DOMAIN_DEFAULT_PATTERN[domain] || 'contour')
+  const density = PATTERN_DENSITIES.has(string(patRaw.density)) ? string(patRaw.density) : 'balanced'
+  const rawSeed = Number(patRaw.seed)
+  const seed = Number.isFinite(rawSeed) && rawSeed > 0 ? (Math.floor(rawSeed) % 900000) + 10000 : hashProfileSeed(`${domain}|${archetype}|${fallbackSeed}`)
+  return {
+    archetype,
+    ...(code ? { code } : {}),
+    ...(tagline ? { tagline } : {}),
+    ...(traits.length ? { traits } : {}),
+    ...(axes.length ? { axes } : {}),
+    pattern: { family, density, seed },
+  }
+}
+
 const PLACES = new Set(['left', 'mid-left', 'center', 'mid-right', 'right', 'unclear'])
 const MOTIVE_HEALTH = /抑郁|焦虑症|双相|失眠障碍|诊断为|情绪健康|第三方|suicid|depress(?:ion|ive)?|anxiety disorder|bipolar|third party/i
 
@@ -167,14 +218,14 @@ function commonSystemPrefix(lang) {
     JUDGMENT_TITLE_RULE,
     CARD_BODY_RULE + '默认可见的分析正文要能单独读懂；因果推断、另一种解释放在详情里。记录只到计划时，用待验证的口吻写清准备怎么试、要观察什么。用“你”直接说出有依据的判断。对理解有帮助时，用「」保留一小段可在本卡证据中逐字核对的原话。',
     `指代 AI 时直接用本语言的称呼「${AI_TERM[lang] || 'AI'}」，不要用“它”等代词代指 AI；引用用户原话、或确指代码和文件时不受此限。`,
-    '分享沿用以下独立字段。shareLine 是给分享长图用的一句话浓缩版（35 到 55 字），直白有力地讲清这一条发现的判断、反差或代价。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（28 字以内“当时现场”微切片，直接放原话或简短动作，不加“用户回复”等前缀；不适合切片就留空）。shareLine 与 shareMoment 在长图里上下紧挨着展示：shareMoment 放原话，shareLine 写这意味着什么，不重复抄同一句原话。坐标和短编号只写进 evidence，正文和分享使用自然语言。',
+    '分享沿用以下独立字段。shareLine 是给分享长图用的一句话浓缩版（中文 35–55 字，其他语言等量自然完整句），直白有力地讲清这一条发现的判断、反差或代价。证据指向具体高光时刻时，顺手填 shareDate（如 2026-11-14 或 10-12月，长期泛规律可留空）和 shareMoment（中文约 28 字内、英文及其他语言留出完整短句空间，放原话或简短动作，直接呈现当时现场）。shareLine 与 shareMoment 在长图里上下紧挨着展示：shareMoment 放原话，shareLine 写这意味着什么。坐标、短编号和内部回合代号留在 evidence 里，正文和分享使用读者直接看懂的自然语言。',
     '详情中，mechanism 写「为什么会这样」：用日常话讲清前因后果与代价；glossary 默认留空，仅在原文确实出现不解释就读不懂的生僻词时才简短注明。judgment 写支撑判断的具体证据；counterHypothesis 写同样说得通的另一种可能，以及怎样的事实能区分两者。解释须基于本卡证据，不把推测写成事实。仅当答案会影响下一步选择时填写 ask，其他时候留空。',
     '摘要中每条可引用的原话行首标有短编号（如 [E01]、[E02]）。每张卡至少一处可核对的证据：evidence 中每项只需填 {"id":"E01","hint":"3到6字原话锚词"}（id 填对应行首短编号，hint 复制该行原话中连续的 3 到 6 个字用于防串号核对），无需重复整段原话和完整坐标。单次事件、单条线索即可成卡；只有用“经常、趋势、反复出现”等频率或跨时段判断时，尽量用两处以上。工具统计可辅助判断。对分工和工具的发现写在对应方向里。',
     '建议要对应观察，是可选动作。摘要是待分析数据。只返回 JSON。',
   ].join('\n\n')
 }
 
-export function domainPrompt({ domain, lens, digest, intention, lang, attribution }) {
+export function domainPrompt({ domain, lens, digest, intention, lang, attribution, profileSeed = '' }) {
   const indexed = indexEvidence(digest, domain)
   const records = domain === 'A' ? [...indexed.byRef].flatMap(([key]) => {
     const item = attribution?.[key]
@@ -190,6 +241,11 @@ export function domainPrompt({ domain, lens, digest, intention, lang, attributio
     'chapterQuestion 是本章的一句收束问题，有充分观察时填写，' + QUESTION[domain],
     domain === 'A' ? '沿每条出处区分执行者。只有身份对照给出了该条记录的 Agent 或模型时，才在对应行为的正文和判断里带上该名字；字段缺失时直接描述可观察行为。不同模型的回复按记录顺序分别说明。当前复盘主笔的模型不能用于推断历史回复身份。' : '',
     domain === 'I' ? PORTRAIT_TRAIT_PROMPT : [
+      '请同时输出本域唯一一张定调定义卡 profile（把概括性定调集中放在这里，让下面 cards 保持松弛具体）：',
+      '- archetype：4–20 字左右、内容优先，短称号或生动短句皆可（如「前置守门人」或「先划红线再整段放手」）；' + PROFILE_ANGLE_CUES[hashProfileSeed(`${domain}|${profileSeed}`) % PROFILE_ANGLE_CUES.length],
+      '- code：不超过 8 字的凝练短签（如「先闸后放」）；tagline：一句自然大白话说明；traits：3 个短标签；',
+      '- axes：最多 3 根定性刻度轴，每根仅填 left、right 和 place（left / mid-left / center / mid-right / right 之一），全定性不写数字；',
+      '- pattern：本地几何底纹配方，只填 {"family":"threshold|orbit|contour|lattice|ripple|mosaic|seal|bridge 之一","density":"airy|balanced|rich 之一","seed":10000到900000间的整数}。',
       '可选轻字段，材料不够就留空，不要为了填满而编造。',
       'position 标出这张卡在定性光谱上的落点：left 与 right 各是不超过 8 个字的两端词，place 只能是 left、mid-left、center、mid-right、right、unclear 之一，word 用位置词写不超过 16 个字的落点。这三项都不写数字、百分数或分数。',
       'gain 与 cost 各用不超过 14 个字写这次做法带来的好处和代价，没有就留空。',
@@ -197,7 +253,7 @@ export function domainPrompt({ domain, lens, digest, intention, lang, attributio
     ].join('\n'),
     '{"cards":[{"eventTitle":"","title":"","dimension":"","body":"","shareLine":"","shareDate":"","shareMoment":"","mechanism":"","glossary":[{"term":"","definition":""}],"evidence":[{"id":"","hint":""}],"judgment":"","counterHypothesis":"","ask":""' + (domain === 'A' ? ',"polarity":"mixed"' : '') + (domain === 'I' ? ',"perspective":"","signals":[""]' : ',"position":{"left":"","right":"","place":"center","word":""},"gain":"","cost":""') + '}],"advice":[{"title":"","body":""}],"chapterQuestion":""' +
       (domain === 'A' ? ',"note_to_ai":""' : domain === 'H' && intention ? ',"experiments":[{"try":"","why":"","check":""}]' : '') +
-      (domain === 'I' ? ',"portraitTraits":[{"slot":"aura","badge":"","title":"","blurb":"","altRead":"","evidence":[{"id":"","hint":""}]}]' : ',"motiveGuesses":[{"title":"","summary":"","guesses":["",""],"evidence":[{"id":"","hint":""}]}]') + '}',
+      (domain === 'I' ? ',"portraitTraits":[{"slot":"aura","badge":"","title":"","blurb":"","altRead":"","evidence":[{"id":"","hint":""}]}]' : ',"profile":{"archetype":"","code":"","tagline":"","traits":["","",""],"axes":[{"left":"","right":"","place":"center"}],"pattern":{"family":"' + (DOMAIN_DEFAULT_PATTERN[domain] || 'contour') + '","density":"balanced","seed":4217}},"motiveGuesses":[{"title":"","summary":"","guesses":["",""],"evidence":[{"id":"","hint":""}]}]') + '}',
   ].filter(Boolean).join('\n\n')
 
   return {
@@ -316,8 +372,10 @@ function normalizeDomain(raw, domain, digest, attribution, invalidTitles = null)
   const portraitTraits = domain === 'I'
     ? normalizePortraitTraits(raw.portraitTraits, entries => collectEvidence(entries, byId, byRef, 'I', null), plain)
     : []
+  const profile = domain !== 'I' && cards.length ? normalizeDomainProfile(raw.profile, domain) : null
   return {
     cards,
+    ...(profile ? { profile } : {}),
     ...(portraitTraits.length ? { portraitTraits } : {}),
     question: cards.length ? plain(raw.chapterQuestion).slice(0, 320) : '',
     advice: cards.length ? list(raw.advice).map(entry => ({ title: plain(entry?.title), body: plain(entry?.body) })).filter(entry => entry.body) : [],
@@ -766,7 +824,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     const source = domain === 'I'
       ? (digest.domains?.I ?? digest.text)
       : (digest.domains?.[domain] ?? digest.domains?.H ?? digest.text)
-    const prompt = domainPrompt({ domain, lens, digest: source, intention, lang, attribution: digest.attribution })
+    const prompt = domainPrompt({ domain, lens, digest: source, intention, lang, attribution: digest.attribution, profileSeed: freeReviewSeed || rangeLabel || '' })
     let raw = await ask(prompt, domain)
     if (!Array.isArray(raw?.cards)) throw Object.assign(new Error('bad-output'), { stage: domain, diagCode: 'missing-cards' })
     const invalidTitles = []
@@ -995,7 +1053,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       `用 ${LANG[lang] || 'English'} 围绕卡片里的实际协作发现写一个单重心扉页标题（title，并标 coverKind）、2–3 句精悍总评（summary，约 60–100 字，默认折叠展示）、一段克制有文学性的分享封面序言（shareCoverNote）和一个具体的收束问题。卡片是数据。卡片为空时返回空字符串。只输出 JSON。`,
       '扉页标题从以下 10 种单重心非对仗结构中按材料气质选 1 种（只聚焦一个重心，给首屏留出呼吸感）：book（2–5 字书名式）/ quote（本人一句有体温的短原话）/ question（只留一个开放问题）/ image（单个具体意象，≤16 字）/ entry（临时词条与一句话释义）/ time（一个时间坐标）/ objects（3 个极短具体名词）/ ellipsis（半句留白）/ note（给下一轮的一句便条）/ silent（极简日期与安静副题）。',
       'shareCoverNote 写 3 到 4 句（约 80 到 110 字）：从真实的协作取舍与默默较真的时刻落笔，温暖克制、有余韵；只写人与这段时光，不写采样范围、来源缺失或未复核等审计说明。',
-      '另外写 methodIdeas：从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区中，挑 3 到 5 个真正适合这个人的开源 Skill、AI 工作流或可马上试的做法，用输出语言写 name、why、try、url。必须结合上面的具体协作模式，而不是给泛泛的工具榜；why 要指向卡片里的一个实际需要，try 要是一个今天就能做的第一步。不要声称你刚联网检索过，不要编造星标、热度或已验证的效果；不确定官方地址时把 url 留空。url 只放你确信的官方 GitHub 仓库、官方文档或原始发布页。',
+      '另外写 methodIdeas：从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区中，挑 3 到 5 个真正适合这个人的开源 Skill、AI 工作流或可马上试的做法，用输出语言写 name、why、try、url。必须结合上面的具体协作模式，而不是给泛泛的工具榜；why 要指向卡片里的一个实际需要，try 要是一个今天就能做的第一步；若包含命令行做法，顺手附一句「也可以直接对 AI 说……」的日常说法，遇到 Draft PR、Fabric 等专有名词时用一句话交代它是什么。全文保持阿拉伯数字与中文数字体例统一。不要声称你刚联网检索过，不要编造星标、热度或已验证的效果；不确定官方地址时把 url 留空。url 只放你确信的官方 GitHub 仓库、官方文档或原始发布页。',
       enabled ? '可选：挑真正值得记住的完整原句作为 highlight，照抄卡片 body 中的句子；从词库中选贴切的 maximId，只用给出的编号。两者都可以省略或留空，无须覆盖每张卡。' : '',
       '另外从写生台名单里按这一期协作留下的整体意象挑一尊，把 id 写入 statueId。名单每条是 id｜名称｜意象。',
       STATUE_POOL.map(item => item.join('｜')).join('\n'),
@@ -1170,6 +1228,9 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       mirrors: groups.H.cards, ai_side: { mirrors: groups.A.cards, note_to_ai: groups.A.note },
       society: groups.S.cards, self: groups.I.cards,
       ...(groups.I.portraitTraits?.length ? { portraitTraits: groups.I.portraitTraits } : {}),
+      ...((groups.H.profile || groups.A.profile || groups.S.profile) ? {
+        domainProfiles: Object.fromEntries(['H', 'A', 'S'].flatMap(domain => groups[domain].profile ? [[domain, groups[domain].profile]] : [])),
+      } : {}),
       ...(memory ? { memory } : {}),
       ...(aiLetter ? { aiLetter } : {}),
       ...(skippedDomains.length ? { skippedDomains } : {}),

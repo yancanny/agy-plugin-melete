@@ -320,17 +320,20 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
       id: 'H', name: d.H[0], sub: d.H[1], adviceTitle: d.H[2],
       cards: hCards, advice: mapAdvice('H'),
       question: cleanText(review.chapterQuestions?.H || ''),
+      ...(review.domainProfiles?.H ? { profile: review.domainProfiles.H } : {}),
     },
     {
       id: 'A', name: d.A[0], sub: d.A[1], adviceTitle: d.A[2],
       cards: aCards, advice: mapAdvice('A'),
       noteToAi: cleanText(review.ai_side?.note_to_ai || ''),
       question: cleanText(review.chapterQuestions?.A || ''),
+      ...(review.domainProfiles?.A ? { profile: review.domainProfiles.A } : {}),
     },
     {
       id: 'S', name: d.S[0], sub: d.S[1], adviceTitle: d.S[2],
       cards: sCards, advice: mapAdvice('S'),
       question: cleanText(review.chapterQuestions?.S || ''),
+      ...(review.domainProfiles?.S ? { profile: review.domainProfiles.S } : {}),
     },
   ]
 
@@ -491,6 +494,20 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
     monthlyPulse,
     anchorTime,
     domains,
+    ...(review.domainProfiles && typeof review.domainProfiles === 'object' ? {
+      domainProfiles: Object.fromEntries(['H', 'A', 'S'].flatMap(k => {
+        const p = review.domainProfiles[k]
+        if (!p || !p.archetype) return []
+        return [[k, {
+          archetype: cleanText(p.archetype),
+          ...(p.code ? { code: cleanText(p.code) } : {}),
+          ...(p.tagline ? { tagline: cleanText(p.tagline) } : {}),
+          ...(Array.isArray(p.traits) ? { traits: p.traits.map(x => cleanText(x)).filter(Boolean).slice(0, 3) } : {}),
+          ...(Array.isArray(p.axes) ? { axes: p.axes.map(ax => ({ left: cleanText(ax.left), right: cleanText(ax.right), place: ax.place })).filter(ax => ax.left && ax.right && ax.place).slice(0, 3) } : {}),
+          ...(p.pattern ? { pattern: { family: p.pattern.family, density: p.pattern.density, seed: p.pattern.seed } } : {}),
+        }]]
+      })),
+    } : {}),
     memorySpace,
     aiLetter,
     selfDomain,

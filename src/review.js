@@ -320,9 +320,19 @@ export function toMarkdown(review) {
       for (const b of th.beats || []) out.push(`  - ${b.date ? b.date + ' · ' : ''}${b.label}${b.note ? '：' + b.note : ''}`)
     }
     for (const dr of mem.drawers || []) out.push(`- [支线] **${dr.title}**${dr.span ? `（${dr.span}）` : ''}：${dr.summary}${dr.userNote ? ` · 注：${dr.userNote}` : ''}`)
+    for (const wk of mem.works || []) out.push(`- [成品] **${wk.title}**${wk.date ? `（${wk.date}）` : ''}：${wk.outcome}${wk.userNote ? ` · 注：${wk.userNote}` : ''}`)
+    for (const st of mem.stages || []) out.push(`- [阶段] ${st.when ? `${st.when} · ` : ''}**${st.word}**${st.note ? `：${st.note}` : ''}`)
     for (const sc of mem.scraps || []) out.push(`- [小笺] **${sc.title}**：${sc.note}${sc.userNote ? ` · 注：${sc.userNote}` : ''}`)
     for (const oe of mem.openEnds || []) out.push(`- [未完] **${oe.title}**${oe.where ? `（${oe.where}）` : ''}：${oe.note}`)
     out.push('')
+  }
+  if (review.domainProfiles && typeof review.domainProfiles === 'object') {
+    const dpLines = ['H', 'A', 'S'].flatMap(k => {
+      const p = review.domainProfiles[k]
+      if (!p?.archetype) return []
+      return [`- **${k} · ${p.archetype}**${p.code ? `（${p.code}）` : ''}${p.tagline ? `：${p.tagline}` : ''}`]
+    })
+    if (dpLines.length) out.push('## 三域定调 / Domain Profiles', '', ...dpLines, '')
   }
   out.push(...review.mirrors.map(mirrorMd))
   if (review.ai_side.mirrors.length || review.ai_side.note_to_ai) {
