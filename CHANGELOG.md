@@ -1,7 +1,16 @@
 # Changelog
 
+## 0.9.23 — 2026.12.30
 
+### 中文
 
+- 同步 DSH 0.9.23 界面精简、「你的新世界」四页签改版与方案 C 并行写信：移除记忆空间事后重跑与钉住/留注脚/收起、协作 `mel-cv-sigbar`、自画像分隔块、新疆背景配图及署名区块；Antigravity 原生单票据顺序复盘路径保持不变。
+- 同步代码减负与隐私修复：移除 `memEdits`、停用卡片（`modeMeter / dotMatrix / pills`）、旧 `blocks` 兼容层与 `.md` 回退，方法库经 `/state` 下发并恢复 `local-sc-` 私有碎片公开过滤；README 截图改为 GitHub raw 链接、npm 包排除 `docs/demo`，并更新 8 语示例截图。
+
+### English
+
+- Synced DSH 0.9.23 panel simplifications, the four-tab theme-adaptive “Your New World” redesign, and Plan C AI Letter parallelization (removing post-hoc memory curation, Pin/Note/Hide, `mel-cv-sigbar`, the Self-Portrait divider, and Xinjiang background photos/credits); Antigravity single-ticket sequential native review remains intact.
+- Synced codebase slimming and privacy fix: removed `memEdits`, retired cards (`modeMeter / dotMatrix / pills`), the old `blocks` compat layer, and legacy `.md` fallback; served `lens/methods.json` via `/state` and restored `local-sc-` private scrap filtering on public exports. README images now use GitHub raw URLs, `docs/demo` is excluded from npm packages, and all 8 language demo screenshots were refreshed.
 
 ## 0.9.22 — 2026.12.29
 

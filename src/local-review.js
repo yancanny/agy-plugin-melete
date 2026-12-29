@@ -267,7 +267,7 @@ export function createLocalReviews({ store, model = antigravityLocalModel(), dig
           range: rangeStr,
           rangeBounds: { since: range.since, until: range.until },
           ...(nativeUsage ? { nativeUsage } : {}), generation: { stages: 2, highlightsAndMaxims: enabled, freeReview: freeReviewEnabled, ...(freeReviewSource ? { freeReviewSource } : {}) },
-          intention, stats: data.stats, shareStats: data.stats.shareStats, rhythm: data.stats.shareRhythm || data.stats.rhythm,
+          intention, stats: data.stats, rhythm: data.stats.shareRhythm || data.stats.rhythm,
           rhythmDetail: data.stats.rhythmDetail ?? null, toolbox: data.stats.toolbox ?? null,
         },
       }

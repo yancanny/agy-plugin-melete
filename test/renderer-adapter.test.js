@@ -292,7 +292,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     assert.equal((await store.listReviews()).length, 0)
     adapterEmpty.teardown()
 
-    // 2. Seed synthetic JSON report (with XSS attempt & Domain 4 sealed) + standalone Markdown report
+    // 2. Seed synthetic JSON report (with XSS attempt & Domain 4 sealed)
     await store.saveReview({
       meta: { id: '2026-11-30-synth', createdAt: '2026-11-30T20:00:00Z', range: '最近 30 天', lens: '0.4.0' },
       title: '双周协作回顾',
@@ -329,11 +329,6 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
       experiments: [{ try: '继续先写检查清单', why: '减少返工', check: '下次看返工次数' }],
     })
 
-    writeFileSync(
-      join(store.REVIEWS, '2026-11-20-notes.md'),
-      '---\nrange: 最近 7 天\ncreatedAt: 2026-11-20T09:00:00Z\n---\n# 十一月随记\n\n> 合成 Markdown 报告\n\n- **第一条**：保持本地独立保存\n',
-    )
-
     ready = true
     const envRead = createSyntheticEnv({ lang: 'zh', href: `${appOrigin}/#t=synth2` })
     const domRead = buildSyntheticDesktopDom(envRead, { withTitlebar: true, withHans: true, lang: 'zh', composerType: 'contenteditable' })
@@ -350,7 +345,7 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     await new Promise(resolve => setTimeout(resolve, 50))
     const p2 = envRead.doc.getElementById('melete-agy-panel')
     const histItems = p2.querySelectorAll('[data-melete-review-id]')
-    assert.equal(histItems.length, 2)
+    assert.equal(histItems.length, 1)
     assert.equal(histItems[0].getAttribute('data-melete-review-id'), '2026-11-30-synth')
 
     // XSS payload must be escaped as text, never parsed into an <img> tag
@@ -367,15 +362,6 @@ test('end-to-end panel: empty state, isolated JSON + Markdown reader, XSS safety
     assert.ok(!envelope.textContent.includes('合成测试密信正文'))
     p2.querySelector('[data-melete-action="unlock-self"]').click()
     assert.ok(p2.querySelector('[data-melete-self-envelope="true"]').textContent.includes('合成测试密信正文'))
-
-    // Switch to standalone Markdown report
-    p2.querySelector('[data-melete-review-id="2026-11-20-notes"]').click()
-    await new Promise(r => setTimeout(r, 40))
-    const mdReport = p2.querySelector('[data-melete-markdown-report="true"]')
-    assert.ok(mdReport)
-    assert.ok(mdReport.textContent.includes('十一月随记'))
-    assert.doesNotMatch(mdReport.textContent, /createdAt:|range:/i)
-    assert.ok(mdReport.querySelector('strong')?.textContent === '第一条')
 
     p2.querySelector('[data-melete-page="home"]').click()
     const intent = p2.querySelector('textarea')

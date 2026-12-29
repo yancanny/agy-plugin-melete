@@ -11,9 +11,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { extractJson, loadLens } from './review.js'
-import { generateAiLetterForReview, generateMemorySpaceForReview } from './review-stages.js'
+import { generateAiLetterForReview } from './review-stages.js'
 import { buildAiLetterInput } from './ai-letter.js'
-import { buildMemoryInputFromReview, sanitizeMemoryEdits } from './memory-space.js'
 import { deriveParticipantsFromAttribution } from './free-review.mjs'
 import { createLocalReviews } from './local-review.js'
 import { SAFE_ID, createStore, resolveDataRoot, revealInFinder } from './store.js'
@@ -26,17 +25,30 @@ const VERSION = updates.version
 const RELEASE = '2026.12.23 · Mneme Pro'
 const EDITION = 'Mneme Pro'
 const CHANGELOG_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt']
+let cachedMethods = null
+
+function loadMethods() {
+  if (cachedMethods) return cachedMethods
+  try {
+    cachedMethods = JSON.parse(readFileSync(join(PLUGIN_DIR, 'lens', 'methods.json'), 'utf8'))
+  } catch {
+    cachedMethods = []
+  }
+  return cachedMethods
+}
 
 export function readChangelogs(rootDir = PLUGIN_DIR) {
   const map = {}
-  try {
-    const enFile = join(rootDir, 'CHANGELOG.md')
-    if (existsSync(enFile)) map.en = readFileSync(enFile, 'utf8').trim()
-  } catch {}
   for (const code of CHANGELOG_LANGS) {
     try {
       const file = join(rootDir, 'changelog', `${code}.md`)
       if (existsSync(file)) map[code] = readFileSync(file, 'utf8').trim()
+    } catch {}
+  }
+  if (!map.en) {
+    try {
+      const enFile = join(rootDir, 'CHANGELOG.md')
+      if (existsSync(enFile)) map.en = readFileSync(enFile, 'utf8').trim()
     } catch {}
   }
   return map
@@ -221,7 +233,7 @@ export async function createBridgeServer(options = {}) {
     const url = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`)
     const path = url.pathname.replace(/^\/melete(?=\/|$)/, '') || '/'
 
-    const actions = ['/review', '/review/statue', '/review/letter', '/review/memory', '/review/memory/generate', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/data/reveal', '/export/review']
+    const actions = ['/review', '/review/statue', '/review/letter', '/settings', '/cancel', '/cancel-dispatch', '/check-update', '/delete-review', '/delete-all', '/share/save', '/share/reveal', '/data/reveal', '/export/review']
     if (method === 'POST' && actions.some(action => url.pathname === '/melete' + action)) {
       if (!reflectedOrigin) return sendJson(res, 403, { error: 'forbidden-origin' })
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
@@ -325,54 +337,36 @@ export async function createBridgeServer(options = {}) {
         const saved = await store.updateReviewStatue(input.id, input.statueId)
         return sendJson(res, saved ? 200 : 404, saved ? { ok: true, statueId: input.statueId } : { error: 'not-found' }, reflectedOrigin)
       }
-      if (path === '/review/memory' && url.pathname !== '/melete/review/memory/generate') {
+      if (path === '/review/letter') {
         const review = await store.readReview(input?.id)
-        if (!review || review.format === 'markdown') return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
-        const cleanEdits = sanitizeMemoryEdits(input?.edits)
-        const ok = await store.updateReviewMemoryEdits(review.meta.id, cleanEdits)
-        return sendJson(res, ok ? 200 : 500, ok ? { ok: true, memoryEdits: cleanEdits } : { error: 'save-failed' }, reflectedOrigin)
-      }
-      if (path === '/review/letter' || path === '/review/memory/generate') {
-        const review = await store.readReview(input?.id)
-        if (!review || review.format === 'markdown' || review.meta?.generation?.stages !== 2) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
+        if (!review) return sendJson(res, 404, { error: 'not-found' }, reflectedOrigin)
         const lang = typeof input?.lang === 'string' ? input.lang : (review.meta?.lang || 'en')
         try {
-          if (path === '/review/letter') {
-            const scope = input?.scope === 'public' ? 'public' : 'full'
-            const rhythmStats = review.meta?.stats || review.meta?.shareStats || null
-            const letterInput = buildAiLetterInput(review, { scope, rhythmStats })
-            if (!letterInput.text) return sendJson(res, 400, { error: 'no-records' }, reflectedOrigin)
-            const attribMap = {}
-            for (const card of [...(review.ai_side?.mirrors || [])]) {
-              for (const ev of (card?.evidence || [])) {
-                if (ev?.identity?.model || ev?.identity?.agent) attribMap[String(ev.where || 'x')] = ev.identity
-              }
+          const scope = input?.scope === 'public' ? 'public' : 'full'
+          const rhythmStats = review.meta?.stats || null
+          const letterInput = buildAiLetterInput(review, { scope, rhythmStats })
+          if (!letterInput.text) return sendJson(res, 400, { error: 'no-records' }, reflectedOrigin)
+          const attribMap = {}
+          for (const card of [...(review.ai_side?.mirrors || [])]) {
+            for (const ev of (card?.evidence || [])) {
+              if (ev?.identity?.model || ev?.identity?.agent) attribMap[String(ev.where || 'x')] = ev.identity
             }
-            const moodHint = scope === 'full'
-              ? [
-                ...(Array.isArray(review.self) ? review.self : []).filter(c => /^I[1-2]/i.test(String(c?.dimension || ''))).slice(0, 2).map(c => c.title || c.eventTitle || ''),
-                ...(Array.isArray(review.portraitTraits) ? review.portraitTraits : []).slice(0, 2).map(t => t?.title || ''),
-              ].filter(Boolean).join('；')
-              : ''
-            const { letter } = await generateAiLetterForReview({
-              letterInput, lang, participants: deriveParticipantsFromAttribution(attribMap), rangeLabel: review.meta?.range || '',
-              seed: review.meta.id, intention: review.meta?.intention || '', moodHint,
-              writerIdentity: { displayName: 'Antigravity', host: 'Antigravity', basis: 'platform-only' },
-              complete: prompt => localReviews.complete(prompt), parse: extractJson,
-            })
-            if (!letter) return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
-            await store.updateReviewAiLetter(review.meta.id, letter)
-            return sendJson(res, 200, { ok: true, aiLetter: letter }, reflectedOrigin)
           }
-          const memoryInput = buildMemoryInputFromReview(review)
-          if (!memoryInput.text) return sendJson(res, 400, { error: 'no-records' }, reflectedOrigin)
-          const { memory } = await generateMemorySpaceForReview({
-            memoryInput, lang, rangeLabel: review.meta?.range || '',
-            complete: prompt => localReviews.complete(prompt), parse: (await import('./review.js')).extractJson,
+          const moodHint = scope === 'full'
+            ? [
+              ...(Array.isArray(review.self) ? review.self : []).filter(c => /^I[1-2]/i.test(String(c?.dimension || ''))).slice(0, 2).map(c => c.title || c.eventTitle || ''),
+              ...(Array.isArray(review.portraitTraits) ? review.portraitTraits : []).slice(0, 2).map(t => t?.title || ''),
+            ].filter(Boolean).join('；')
+            : ''
+          const { letter } = await generateAiLetterForReview({
+            letterInput, lang, participants: deriveParticipantsFromAttribution(attribMap), rangeLabel: review.meta?.range || '',
+            seed: review.meta.id, intention: review.meta?.intention || '', moodHint,
+            writerIdentity: { displayName: 'Antigravity', host: 'Antigravity', basis: 'platform-only' },
+            complete: prompt => localReviews.complete(prompt), parse: extractJson,
           })
-          if (!memory) return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
-          await store.updateReviewMemory(review.meta.id, memory)
-          return sendJson(res, 200, { ok: true, memory }, reflectedOrigin)
+          if (!letter) return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
+          await store.updateReviewAiLetter(review.meta.id, letter)
+          return sendJson(res, 200, { ok: true, aiLetter: letter }, reflectedOrigin)
         } catch {
           return sendJson(res, 502, { error: 'bad-output' }, reflectedOrigin)
         }
@@ -406,6 +400,7 @@ export async function createBridgeServer(options = {}) {
           framework: { id: 'melete-lens', name: { zh: '照见图谱', en: 'Lens', ko: '조견 도표' }, version: lensVersion },
           changelog: changelogs.en || '',
           changelogs,
+          methods: loadMethods(),
           dataDir: store.ROOT,
           settings: await store.readSettings(),
           reviews: await store.listReviews(),

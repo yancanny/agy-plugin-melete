@@ -29,13 +29,6 @@ export function composeCardBody(eventTitle, analysis) {
   return rest ? `${event}\n\n${rest}` : event
 }
 
-export function splitCardBody(body) {
-  const text = clean(body)
-  const at = text.indexOf('\n\n')
-  if (at < 0) return { eventTitle: text, analysis: '' }
-  return { eventTitle: text.slice(0, at).trim(), analysis: text.slice(at + 2).trim() }
-}
-
 export function bodyMatchesEventTitle(eventTitle, body) {
   const event = clean(eventTitle)
   const text = clean(body)

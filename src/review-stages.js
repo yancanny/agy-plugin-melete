@@ -2,7 +2,7 @@
 // Model-independent orchestration. The platform supplies its own model and excerpt reader.
 import { CARD_BODY_RULE, EVENT_TITLE_RULE, JUDGMENT_TITLE_RULE, titleIssue, composeCardBody, bodyMatchesEventTitle } from './card-contract.js'
 import { COVER_KINDS, deriveParticipantsFromAttribution, drawSelfPortraitDirections, normalizeFreeReview, normalizeModelIdentity, pickFreeLayout, resolveWriterRole, selfPortraitFormLabel } from './free-review.mjs'
-import { aiLetterExtrasPrompt, aiLetterPlainText, aiLetterPrompt, buildAiLetterInput, normalizeAiLetter, normalizeLetterGifts, pickDeskGameAssignment, sanitizeDeskGame } from './ai-letter.js'
+import { aiLetterExtrasPrompt, aiLetterPlainText, aiLetterPrompt, buildAiLetterInput, buildAiLetterInputFromDigest, normalizeAiLetter, normalizeLetterGifts, pickDeskGameAssignment, sanitizeDeskGame } from './ai-letter.js'
 import { PORTRAIT_TRAIT_PROMPT, normalizePortraitTraits } from './portrait-traits.js'
 import { buildMemoryInputFromDigest, buildMemoryInputFromReview, memoryPrompt, normalizeMemorySpace } from './memory-space.js'
 
@@ -462,13 +462,10 @@ const FREE_CARD_SPECS = {
   // 既有辅助组件（保留兼容）
   mindmap: '- mindmap（{"type":"mindmap","tone":"indigo","kicker":"思维导图","title":"...","center":"中心短词","nodes":[{"label":"节点","detail":"1–2句"}],"priority":2}，2–6节点）',
   flow: '- flow（自由关系/流转图解，前端自动排版：{"type":"flow","tone":"sky","kicker":"关系路径","title":"...","nodes":[{"id":"a","label":"短标题","sub":"可选短注"}],"edges":[{"from":"a","to":"b","label":"可选箭头词"}],"caption":"可选小结","priority":2}，3–6节点）',
-  modeMeter: '- modeMeter（{"type":"modeMeter","tone":"amber","kicker":"状态仪表","title":"...","states":[{"label":"状态A","meters":[{"label":"指标","valueLabel":"短词","percent":36}],"note":"..."},{"label":"状态B","meters":[...],"note":"..."}],"priority":2}）',
   miniMock: '- miniMock（{"type":"miniMock","tone":"rose","kicker":"审美瞬间","title":"...","before":{"label":"AI 放的","note":"..."},"after":{"label":"你改的","note":"..."},"note":"...","priority":2}）',
   flipCard: '- flipCard（{"type":"flipCard","tone":"plum","kicker":"一次反差","front":{"label":"正面","text":"...","meta":"时间"},"back":{"label":"背面","text":"...","meta":"动作"},"priority":2}）',
   spectrum: '- spectrum（{"type":"spectrum","tone":"jade","kicker":"松紧光谱","title":"...","leftLabel":"紧端","rightLabel":"松端","marks":[{"label":"短标签","pos":10,"detail":"..."}],"priority":2}）',
-  dotMatrix: '- dotMatrix（{"type":"dotMatrix","tone":"sky","kicker":"关键落点","title":"...","total":40,"active":[{"index":3,"label":"节点","detail":"..."}],"priority":2}）',
   splitBar: '- splitBar（{"type":"splitBar","tone":"indigo","kicker":"分工天平","title":"...","left":{"label":"你留下的","percent":45,"items":["..."]},"right":{"label":"AI 接住的","percent":55,"items":["..."]},"priority":2}）',
-  pills: '- pills（{"type":"pills","tone":"plum","kicker":"避雷清单","title":"...","items":["..."],"priority":2}）',
   timeline: '- timeline（{"type":"timeline","tone":"jade","kicker":"松紧变化","title":"...","items":[{"when":"时间","label":"短标题","text":"..."}],"priority":2}）',
   stamp: '- stamp（{"type":"stamp","tone":"rose","kicker":"原话切片","text":"精选短原话","note":"短评","date":"时间","priority":1}）',
   note: '- note（自由短随笔/直白短评：{"type":"note","tone":"amber","kicker":"直白短评 / 一点代价 / 留白","title":"可选短题","text":"2–4句，像搭档随手写下的观察","priority":2}）',
@@ -542,7 +539,7 @@ export function freeReviewPrompt({ digest, intention, lang, menuSeed = '', freeR
   }
 }
 
-export async function generateAiLetterForReview({ letterInput, publicInput, lang = 'zh', writerIdentity = null, participants = [], rangeLabel = '', countHint = '', seed = '', intention = '', moodHint = '', includeExtras = true, complete, parse, signal = null }) {
+export async function generateAiLetterForReview({ letterInput, publicInput, lang = 'zh', writerIdentity = null, participants = [], rangeLabel = '', countHint = '', seed = '', intention = '', moodHint = '', getMoodHint = null, includeExtras = true, complete, parse, signal = null }) {
   const input = letterInput || publicInput
   if (!input?.text) return { letter: null, reply: null, extrasReply: null }
   const scope = input.scope === 'public' ? 'public' : 'full'
@@ -604,9 +601,12 @@ export async function generateAiLetterForReview({ letterInput, publicInput, lang
     letter.ps || '',
     letter.closingQuestion || '',
   ].filter(Boolean).join('\n')
+  const resolvedMoodHint = scope === 'full'
+    ? String((typeof getMoodHint === 'function' ? getMoodHint() : moodHint) || '')
+    : ''
   const extrasPrompt = aiLetterExtrasPrompt({
     letterText,
-    moodHint: scope === 'full' ? moodHint : '',
+    moodHint: resolvedMoodHint,
     intention,
     includeGame: assignment.source === 'ai',
     lang,
@@ -637,7 +637,7 @@ export async function generateAiLetterForReview({ letterInput, publicInput, lang
   return { letter, reply, extrasReply }
 }
 
-export async function generateMemorySpaceForReview({ memoryInput, lang = 'zh', rangeLabel = '', complete, parse, signal = null }) {
+async function generateMemorySpaceForReview({ memoryInput, lang = 'zh', rangeLabel = '', complete, parse, signal = null }) {
   if (!memoryInput?.text) return { memory: null, reply: null }
   const prompt = memoryPrompt({
     contextText: memoryInput.text,
@@ -817,7 +817,17 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       }),
     }
   }
-  let finished = 0
+  const totalSteps = 5 + (includeMemorySpace ? 1 : 0) + (includeAiLetter ? 1 : 0) + (includeFreeReview ? 1 : 0)
+  let doneSteps = 0
+  const bumpProgress = () => progress(++doneSteps, totalSteps)
+  const liveGroups = {}
+  const moodHintFromGroup = groupI => {
+    if (!groupI) return ''
+    return [
+      ...list(groupI.cards).filter(c => /^I[1-2]/i.test(String(c?.dimension || ''))).slice(0, 2).map(c => plain(c.title || c.eventTitle)),
+      ...list(groupI.portraitTraits).slice(0, 2).map(t => plain(t?.title)),
+    ].filter(Boolean).join('；')
+  }
   const inspect = async domain => {
     ensureActive()
     onStage(domain, 'running')
@@ -865,7 +875,8 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       skippedDomains.push(domain)
     }
     onDomain(domain, { received: raw.cards.length, accepted: group.cards.length })
-    progress(++finished, 5)
+    liveGroups[domain] = group
+    bumpProgress()
     onStage(domain, 'done')
     return [domain, group]
   }
@@ -890,17 +901,57 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       if (signal?.aborted || err?.name === 'AbortError') throw err
       memory = null
     }
+    bumpProgress()
     onStage('memory', 'done')
   }
   const earlyMemoryPromise = Boolean(includeMemorySpace && digestMemInput && digestMemInput.count > 0 && parallel)
     ? runMemoryFromDigestEarly().catch(() => null)
     : null
 
+  // Plan C: launch full-scope AI letter Stage 1 in Batch 1 using balanced chronological digest sampling,
+  // then read liveGroups.I non-blockingly when Stage 2 (letterExtras) starts. Explicit scope='public'
+  // keeps the post-H/A/S isolated path.
+  let aiLetter = null
+  const participantsEarly = deriveParticipantsFromAttribution(digest.attribution)
+  const digestLetterInput = (includeAiLetter && aiLetterScope !== 'public' && parallel)
+    ? buildAiLetterInputFromDigest(digest, { intention: intention || '', rhythmStats: digest?.stats || null })
+    : null
+  const runLetterFromDigestEarly = async () => {
+    ensureActive()
+    onStage('letter', 'running')
+    try {
+      const { letter, reply, extrasReply } = await generateAiLetterForReview({
+        letterInput: digestLetterInput,
+        lang,
+        writerIdentity,
+        participants: participantsEarly,
+        rangeLabel,
+        seed: freeReviewSeed || '',
+        intention: intention || '',
+        getMoodHint: () => moodHintFromGroup(liveGroups.I),
+        countHint: `${digestLetterInput.count} excerpts`,
+        complete: (req, st) => callWithGate(req, st),
+        parse,
+        signal,
+      })
+      if (reply) completions.push(reply)
+      if (extrasReply) completions.push(extrasReply)
+      if (letter) aiLetter = letter
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') throw err
+      aiLetter = null
+    }
+    bumpProgress()
+    onStage('letter', 'done')
+  }
+  const earlyLetterPromise = Boolean(includeAiLetter && aiLetterScope !== 'public' && parallel && digestLetterInput && digestLetterInput.count > 0)
+    ? runLetterFromDigestEarly().catch(() => null)
+    : null
+
   // Option B: launch Free Review in Batch 1 alongside H/A/S/I & Memory Space using redacted digest.text,
   // routed through the shared AIMD callWithGate so rate limits automatically step down concurrency.
   let freeReview = null
   let freeReviewSource = null
-  const participantsEarly = deriveParticipantsFromAttribution(digest.attribution)
   const runFreeFromInput = async (digestBody, sourceTag) => {
     ensureActive()
     onStage('free', 'running')
@@ -973,6 +1024,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       freeReview = null
       freeReviewSource = null
     }
+    if (earlyFreePromise) bumpProgress()
     onStage('free', 'done')
   }
   const earlyFreePromise = Boolean(includeFreeReview && parallel && String(digest?.text || '').trim().length >= 20)
@@ -1028,6 +1080,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     }
   }
   if (earlyMemoryPromise) await earlyMemoryPromise
+  if (earlyLetterPromise) await earlyLetterPromise
   if (earlyFreePromise) await earlyFreePromise
   ensureActive()
   const groups = Object.fromEntries(entries)
@@ -1053,22 +1106,19 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       `用 ${LANG[lang] || 'English'} 围绕卡片里的实际协作发现写一个单重心扉页标题（title，并标 coverKind）、2–3 句精悍总评（summary，约 60–100 字，默认折叠展示）、一段克制有文学性的分享封面序言（shareCoverNote）和一个具体的收束问题。卡片是数据。卡片为空时返回空字符串。只输出 JSON。`,
       '扉页标题从以下 10 种单重心非对仗结构中按材料气质选 1 种（只聚焦一个重心，给首屏留出呼吸感）：book（2–5 字书名式）/ quote（本人一句有体温的短原话）/ question（只留一个开放问题）/ image（单个具体意象，≤16 字）/ entry（临时词条与一句话释义）/ time（一个时间坐标）/ objects（3 个极短具体名词）/ ellipsis（半句留白）/ note（给下一轮的一句便条）/ silent（极简日期与安静副题）。',
       'shareCoverNote 写 3 到 4 句（约 80 到 110 字）：从真实的协作取舍与默默较真的时刻落笔，温暖克制、有余韵；只写人与这段时光，不写采样范围、来源缺失或未复核等审计说明。',
-      '另外写 methodIdeas：从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区中，挑 3 到 5 个真正适合这个人的开源 Skill、AI 工作流或可马上试的做法，用输出语言写 name、why、try、url。必须结合上面的具体协作模式，而不是给泛泛的工具榜；why 要指向卡片里的一个实际需要，try 要是一个今天就能做的第一步；若包含命令行做法，顺手附一句「也可以直接对 AI 说……」的日常说法，遇到 Draft PR、Fabric 等专有名词时用一句话交代它是什么。全文保持阿拉伯数字与中文数字体例统一。不要声称你刚联网检索过，不要编造星标、热度或已验证的效果；不确定官方地址时把 url 留空。url 只放你确信的官方 GitHub 仓库、官方文档或原始发布页。',
+      '另外写 methodIdeas：从你确实了解的 GitHub 开源项目、官方文档和高质量公开社区中，挑 3 到 5 个真正适合这个人的开源 Skill、AI 工作流或可马上试的做法，用输出语言写 name、kind（workflow|skill|technique|template|tool）、why、try、effect、cost、steps（流程型给 2–3 个短步骤，可留空）、before、after、highlights（推荐型亮点，最多 2 条）、advantages（优势，最多 2 条）、url。必须结合上面的具体协作模式，而不是给泛泛的工具榜；why 要指向卡片里的一个实际需要，try 要是一个今天就能做的第一步；若包含命令行做法，顺手附一句「也可以直接对 AI 说……」的日常说法，遇到 Draft PR、Fabric 等专有名词时用一句话交代它是什么。全文保持阿拉伯数字与中文数字体例统一。不要声称你刚联网检索过，不要编造星标、热度或已验证的效果；不确定官方地址时把 url 留空。url 只放你确信的官方 GitHub 仓库、官方文档或原始发布页。',
       enabled ? '可选：挑真正值得记住的完整原句作为 highlight，照抄卡片 body 中的句子；从词库中选贴切的 maximId，只用给出的编号。两者都可以省略或留空，无须覆盖每张卡。' : '',
       '另外从写生台名单里按这一期协作留下的整体意象挑一尊，把 id 写入 statueId。名单每条是 id｜名称｜意象。',
       STATUE_POOL.map(item => item.join('｜')).join('\n'),
-      '{"title":"","coverKind":"book","summary":"","shareCoverNote":"","question":"","statueId":"","methodIdeas":[{"name":"","why":"","try":"","url":""}]' + (enabled ? ',"annotations":[{"id":"","highlight":"","maximId":""}]' : '') + '}',
+      '{"title":"","coverKind":"book","summary":"","shareCoverNote":"","question":"","statueId":"","methodIdeas":[{"name":"","kind":"workflow","why":"","try":"","effect":"","cost":"","steps":[],"before":"","after":"","highlights":[],"advantages":[],"url":""}]' + (enabled ? ',"annotations":[{"id":"","highlight":"","maximId":""}]' : '') + '}',
     ].filter(Boolean).join('\n'),
     user: JSON.stringify({ cards: input, ...(enabled ? { maxims: maximBank } : {}) }),
   }, 'summary') : {}
   if (input.length && (typeof summary?.summary !== 'string' || typeof summary?.question !== 'string')) {
     throw Object.assign(new Error('bad-output'), { stage: 'summary', diagCode: 'missing-summary' })
   }
-  const totalSteps = 5 + (includeMemorySpace ? 1 : 0) + (includeAiLetter ? 1 : 0) + (includeFreeReview ? 1 : 0)
-  let postDone = 5
-  progress(postDone, totalSteps)
+  bumpProgress()
   onStage('summary', 'done')
-  let aiLetter = null
   const participants = participantsEarly
   const publicMeatInput = [...cards].map(([id, card]) => {
     const shortQuotes = list(card.evidence)
@@ -1086,10 +1136,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
   })
 
   const runFreeTask = async () => {
-    if (earlyFreePromise) {
-      progress(++postDone, totalSteps)
-      return
-    }
+    if (earlyFreePromise) return
     if (publicMeatInput.length) {
       await runFreeFromInput(JSON.stringify({ cards: publicMeatInput }), 'public-quotes')
     } else if (String(digest?.text || '').trim().length >= 20) {
@@ -1097,10 +1144,11 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
     } else {
       onStage('free', 'done')
     }
-    progress(++postDone, totalSteps)
+    bumpProgress()
   }
 
   const runLetterTask = async () => {
+    if (earlyLetterPromise) return
     ensureActive()
     onStage('letter', 'running')
     try {
@@ -1115,12 +1163,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
         chapterQuestions: Object.fromEntries(entries.filter(([, group]) => group.question).map(([domain, group]) => [domain, group.question])),
         experiments: intention ? groups.H.experiments : [],
       }, { scope: letterScope, rhythmStats: digest?.stats || null })
-      const moodHint = letterScope === 'full'
-        ? [
-          ...groups.I.cards.filter(c => /^I[1-2]/i.test(String(c?.dimension || ''))).slice(0, 2).map(c => plain(c.title || c.eventTitle)),
-          ...(groups.I.portraitTraits || []).slice(0, 2).map(t => plain(t?.title)),
-        ].filter(Boolean).join('；')
-        : ''
+      const moodHint = letterScope === 'full' ? moodHintFromGroup(groups.I) : ''
       if (letterInput.text) {
         const { letter, reply, extrasReply } = await generateAiLetterForReview({
           letterInput,
@@ -1144,15 +1187,12 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       if (signal?.aborted || err?.name === 'AbortError') throw err
       aiLetter = null
     }
-    progress(++postDone, totalSteps)
+    bumpProgress()
     onStage('letter', 'done')
   }
 
   const runMemoryTask = async () => {
-    if (earlyMemoryPromise) {
-      progress(++postDone, totalSteps)
-      return
-    }
+    if (earlyMemoryPromise) return
     ensureActive()
     onStage('memory', 'running')
     try {
@@ -1182,7 +1222,7 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       if (signal?.aborted || err?.name === 'AbortError') throw err
       memory = null
     }
-    progress(++postDone, totalSteps)
+    bumpProgress()
     onStage('memory', 'done')
   }
 
@@ -1240,12 +1280,30 @@ export async function runReviewStages({ lens, digest, intention, lang, enabled, 
       chapterQuestions: Object.fromEntries(entries.filter(([, group]) => group.question).map(([domain, group]) => [domain, group.question])),
       advice: Object.fromEntries(entries.map(([domain, group]) => [domain, group.advice])),
       experiments: intention ? groups.H.experiments : [], not_covered: [], tooling: {}, share: null,
-      methodIdeas: list(summary.methodIdeas).map(idea => ({
-        name: plain(idea?.name).slice(0, 120),
-        why: plain(idea?.why).slice(0, 360),
-        try: plain(idea?.try).slice(0, 360),
-        url: /^https?:\/\//i.test(string(idea?.url)) ? string(idea.url).slice(0, 600) : '',
-      })).filter(idea => idea.name && idea.why).slice(0, 5),
+      methodIdeas: list(summary.methodIdeas).map(idea => {
+        const kind = ['workflow', 'skill', 'technique', 'template', 'tool'].includes(string(idea?.kind).toLowerCase()) ? string(idea.kind).toLowerCase() : ''
+        const steps = list(idea?.steps).map(x => plain(x).slice(0, 48)).filter(Boolean).slice(0, 3)
+        const highlights = list(idea?.highlights).map(x => plain(x).slice(0, 120)).filter(Boolean).slice(0, 3)
+        const advantages = list(idea?.advantages).map(x => plain(x).slice(0, 120)).filter(Boolean).slice(0, 3)
+        const effect = plain(idea?.effect).slice(0, 200)
+        const cost = plain(idea?.cost).slice(0, 40)
+        const before = plain(idea?.before).slice(0, 180)
+        const after = plain(idea?.after).slice(0, 180)
+        return {
+          name: plain(idea?.name).slice(0, 120),
+          ...(kind ? { kind } : {}),
+          why: plain(idea?.why).slice(0, 360),
+          try: plain(idea?.try).slice(0, 360),
+          ...(effect ? { effect } : {}),
+          ...(cost ? { cost } : {}),
+          ...(steps.length >= 2 ? { steps } : {}),
+          ...(before ? { before } : {}),
+          ...(after ? { after } : {}),
+          ...(highlights.length ? { highlights } : {}),
+          ...(advantages.length ? { advantages } : {}),
+          url: /^https?:\/\//i.test(string(idea?.url)) ? string(idea.url).slice(0, 600) : '',
+        }
+      }).filter(idea => idea.name && idea.why).slice(0, 5),
       ...(freeReview ? { freeReview } : {}),
     },
   }

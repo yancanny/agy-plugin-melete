@@ -122,7 +122,7 @@ test('the native job exposes one usable ticket at a time for four domains and th
     const firstCard = { dimension: 'H1', eventTitle: 'Two checks saved time', title: 'Verification-minded collaborator', body: 'The checks saved time.', judgment: 'The two requests list checks.',
       counterHypothesis: 'It may have followed a familiar process.', evidence: [1, 2].map(i => ({ where: where(i), quote: quote(i) })) }
     replies.set(id, { text: JSON.stringify(index === 5
-      ? { title: 'Free notes', blocks: [{ type: 'prose', text: 'Two calm checks shaped the whole session cleanly.' }], profileCard: { heading: 'Snapshot', items: [{ label: 'Habit', text: 'Checks first' }] } }
+      ? { title: 'Free notes', cards: [{ type: 'note', title: 'Calm checks', text: 'Two calm checks shaped the whole session cleanly.' }] }
       : index === 4
       ? { title: 'Synthetic', summary: 'A summary.', question: 'What changed?' }
       : { cards: index === 0 ? [firstCard] : [] }), usage: { input: 20, output: 10 } })
@@ -132,7 +132,7 @@ test('the native job exposes one usable ticket at a time for four domains and th
   assert.deepEqual(saved.meta.nativeUsage, { input: 120, output: 60, cached: 0, calls: 6, totalCalls: 6 })
   assert.equal(saved.meta.generation.highlightsAndMaxims, false)
   assert.equal(saved.meta.generation.freeReview, true)
-  assert.ok(saved.freeReview?.blocks?.length)
+  assert.ok(saved.freeReview?.cards?.length)
   assert.equal(task.job().ticket, undefined)
   assert.deepEqual(task.job().conversationIds, [0, 1, 2, 3, 4, 5].map(index => '12345678-1234-1234-1234-123456789ab' + index))
 })

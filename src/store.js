@@ -246,28 +246,6 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
       }
     }
 
-    for (const f of files) {
-      if (!f.endsWith('.md')) continue
-      const id = f.slice(0, -3)
-      if (!isSafeReportId(id) || entries.has(id)) continue
-      try {
-        const filePath = resolveInside(dirs.realReviews, f)
-        const safe = await assertSafeReportFile(filePath, dirs.realReviews)
-        if (!safe) continue
-        const md = await readMarkdownMeta(safe.realFile, safe.stat, id)
-        entries.set(id, {
-          id,
-          format: 'markdown',
-          hasMarkdown: true,
-          createdAt: md.meta.createdAt,
-          range: md.meta.range,
-          title: md.title,
-        })
-      } catch {
-        // 符号链接或损坏文件跳过
-      }
-    }
-
     return [...entries.values()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
   }
 
@@ -286,22 +264,6 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
           return { ...parsed, meta: { ...parsed.meta, id: cleanId }, format: 'json' }
         }
       } catch {}
-    }
-
-    const mdPath = resolveInside(dirs.realReviews, `${cleanId}.md`)
-    const safeMd = await assertSafeReportFile(mdPath, dirs.realReviews)
-    if (safeMd) {
-      try {
-        const md = await readMarkdownMeta(safeMd.realFile, safeMd.stat, cleanId)
-        return {
-          format: 'markdown',
-          meta: md.meta,
-          title: md.title,
-          markdown: md.body.trim(),
-        }
-      } catch {
-        return null
-      }
     }
 
     return null
@@ -353,16 +315,6 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
   async function updateReviewAiLetter(id, aiLetter) {
     if (!aiLetter || typeof aiLetter !== 'object' || Array.isArray(aiLetter)) return false
     return updateReviewFields(id, review => { review.aiLetter = aiLetter })
-  }
-
-  async function updateReviewMemory(id, memory) {
-    if (!memory || typeof memory !== 'object' || Array.isArray(memory)) return false
-    return updateReviewFields(id, review => { review.memory = memory })
-  }
-
-  async function updateReviewMemoryEdits(id, memoryEdits) {
-    if (!memoryEdits || typeof memoryEdits !== 'object' || Array.isArray(memoryEdits)) return false
-    return updateReviewFields(id, review => { review.memoryEdits = memoryEdits })
   }
 
   async function deleteReview(id) {
@@ -456,8 +408,6 @@ export function createStore(rootDir = resolveDataRoot(), options = {}) {
     saveReview,
     updateReviewStatue,
     updateReviewAiLetter,
-    updateReviewMemory,
-    updateReviewMemoryEdits,
     deleteReview,
     writeDiagnostics,
     deleteAll,

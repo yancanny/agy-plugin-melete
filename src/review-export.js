@@ -52,8 +52,8 @@ function collectProjects(review, cards) {
   if (Array.isArray(review.meta?.projects)) {
     review.meta.projects.forEach(p => p && projs.add(String(p).trim()))
   }
-  if (Array.isArray(review.meta?.shareStats?.projects)) {
-    review.meta.shareStats.projects.forEach(p => p && projs.add(String(p).trim()))
+  if (Array.isArray(review.meta?.stats?.shareStats?.projects)) {
+    review.meta.stats.shareStats.projects.forEach(p => p && projs.add(String(p).trim()))
   }
   for (const m of cards) {
     for (const e of array(m.evidence)) {
@@ -133,7 +133,7 @@ function sanitizeExportText(s, projects = null, { hideProjects = false, lang = '
 }
 
 function exportSourceNames(review) {
-  const stats = review.meta?.shareStats?.models || review.meta?.stats?.models || []
+  const stats = review.meta?.stats?.models || review.meta?.stats?.shareStats?.models || []
   const events = (review.ai_side?.mirrors || []).flatMap(card => card.evidence || [])
   return [...new Set(['DSH', 'Codex', 'Antigravity', 'DeepSeek', 'Claude', 'Gemini', 'WorkBuddy',
     ...stats, review.meta?.by, review.meta?.model,
@@ -253,19 +253,13 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   ]
   const allMirrors = candidates.filter(isPublicObservation)
   const privateCards = [
-    ...array(review.self), ...array(review.inner),
+    ...array(review.self),
     ...candidates.filter(isPrivateObservation),
   ].filter(card => card && typeof card === 'object')
   const privateTraits = array(review.portraitTraits)
-  const privateLetter = typeof review.self_letter === 'string' ? review.self_letter.trim() : ''
   const projs = collectProjects(review, [...allMirrors, ...privateCards])
   const excerpts = new Set([...allMirrors, ...privateCards, ...privateTraits].flatMap(card => array(card.evidence).map(item => item.quote))
     .filter(quote => typeof quote === 'string' && quote.trim().length >= 8))
-  if (!includeSelf && privateLetter) {
-    for (const part of privateLetter.split(/[\r\n。！？!?]+/).map(s => s.trim()).filter(s => s.length >= 8)) {
-      excerpts.add(part)
-    }
-  }
   const lang = typeof meta.lang === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,8})?$/.test(meta.lang) ? meta.lang : 'zh'
   const sourceNames = exportSourceNames(review)
   const cleanText = value => {
@@ -277,8 +271,8 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   const d = exportDict(lang)
   const title = d.title
   const range = /^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(meta.range) ? meta.range : cleanText(meta.range)
-  const canUseSummary = includeSelf || meta.generation?.stages === 2 || !(privateCards.length || privateLetter ||
-    [review.self, review.inner, review.self_letter].some(group => group && !Array.isArray(group)))
+  const canUseSummary = includeSelf || meta.generation?.stages === 2 || !(privateCards.length ||
+    (review.self && !Array.isArray(review.self)))
 
   const mapCard = m => {
     const names = showVerifiedSources && /^A[1-5]/.test(m.dimension || '') ? verifiedSourceLabels(m) : []
@@ -356,7 +350,6 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
 
   const selfAdviceParts = [
     ...mapAdvice('I').map(a => [a.title, a.body].filter(Boolean).join('：')),
-    ...(privateLetter ? [cleanText(privateLetter)] : []),
   ].filter(Boolean)
   const selfCards = includeSelf ? privateCards.map(mapCard) : []
   const selfQuestion = includeSelf ? cleanText(review.chapterQuestions?.I || '') : ''
@@ -457,12 +450,30 @@ export function exportReviewHtml(review, { hideProjects = false, showVerifiedSou
   } : null
   const validSculpturePng = (includeSelf && typeof sculpturePng === 'string' && sculpturePng.length <= 1600000 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(sculpturePng))
     ? sculpturePng : ''
-  const methodIdeas = array(review.methodIdeas).map(idea => ({
-    name: cleanText(idea.name || ''),
-    why: cleanText(idea.why || ''),
-    try: cleanText(idea.try || ''),
-    url: /^https?:\/\//i.test(String(idea.url || '')) ? String(idea.url).slice(0, 600) : '',
-  })).filter(idea => idea.name && idea.why)
+  const methodIdeas = array(review.methodIdeas).map(idea => {
+    const kind = ['workflow', 'skill', 'technique', 'template', 'tool'].includes(String(idea?.kind || '').toLowerCase()) ? String(idea.kind).toLowerCase() : ''
+    const steps = array(idea?.steps).map(x => cleanText(x || '').slice(0, 48)).filter(Boolean).slice(0, 3)
+    const highlights = array(idea?.highlights).map(x => cleanText(x || '').slice(0, 120)).filter(Boolean).slice(0, 3)
+    const advantages = array(idea?.advantages).map(x => cleanText(x || '').slice(0, 120)).filter(Boolean).slice(0, 3)
+    const effect = cleanText(idea?.effect || '').slice(0, 200)
+    const cost = cleanText(idea?.cost || '').slice(0, 40)
+    const before = cleanText(idea?.before || '').slice(0, 180)
+    const after = cleanText(idea?.after || '').slice(0, 180)
+    return {
+      name: cleanText(idea.name || ''),
+      ...(kind ? { kind } : {}),
+      why: cleanText(idea.why || ''),
+      try: cleanText(idea.try || ''),
+      ...(effect ? { effect } : {}),
+      ...(cost ? { cost } : {}),
+      ...(steps.length >= 2 ? { steps } : {}),
+      ...(before ? { before } : {}),
+      ...(after ? { after } : {}),
+      ...(highlights.length ? { highlights } : {}),
+      ...(advantages.length ? { advantages } : {}),
+      url: /^https?:\/\//i.test(String(idea.url || '')) ? String(idea.url).slice(0, 600) : '',
+    }
+  }).filter(idea => idea.name && idea.why)
 
   const cover = buildCoverMeta(review, lang)
   const selectedFree = selectFreeReviewForExport(review, { includeSelf })

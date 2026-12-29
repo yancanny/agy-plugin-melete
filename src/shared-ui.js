@@ -1,12 +1,7 @@
 // License notice: Author-owned code from v0.4.0 is MITNC-1.1 (see LICENSE); prior contributions co-authored by Clever530 (c74b7a5) remain Apache-2.0 (see LICENSE-APACHE-2.0 & NOTICE) with subsequent modifications noted per Apache-2.0 §4(b).
 import { readFile } from 'node:fs/promises'
 
-export const GALLERY_ASSETS = [
-  'xinjiang-01-fir-forest.jpg',
-  'xinjiang-02-moon-bay.jpg',
-  'xinjiang-03-foggy-lake.jpg',
-  'xinjiang-04-autumn-lake.jpg',
-]
+export const GALLERY_ASSETS = []
 
 export function adaptDshClient(source) {
   function replace(before, after) {
@@ -19,7 +14,6 @@ export function adaptDshClient(source) {
   source = source.replaceAll("document.body.hasAttribute('data-ds-dark-theme')", 'isHostDark()')
   source = source.replace(" || document.body.getAttribute('data-theme') === 'dark'", '')
   replace('document.body.appendChild(popEl)', "const popHost = document.getElementById('melete-agy-panel') || document.body\n          popHost.appendChild(popEl)")
-  source = source.replaceAll('`/melete/asset/${s.file}`', 'assetUrl(s.file)')
   source = source.replaceAll('dsh-plugin-melete"]', 'agy-melete-shared"]')
   replace("tag.dataset.pluginCss = 'dsh-plugin-melete'", "tag.dataset.pluginCss = 'agy-melete-shared'")
   replace("const REPO_URL = 'https://github.com/yancanny/dsh-plugin-melete'", "const REPO_URL = 'https://github.com/yancanny/agy-plugin-melete'")
@@ -37,8 +31,8 @@ export function adaptDshClient(source) {
     "h('p', { className: 'mel-sub', style: { margin: 0 } }, hostText(lang, state.localModel?.kind === 'antigravity-cloud' ? 'cloudPrivacy' : 'localPrivacy'))")
   replace("className: 'mel-btn-start-hero',", "className: 'mel-btn-start-hero', 'data-melete-action': 'start-review',")
   replace("const [pollRetry, setPollRetry] = useState(0)", "const [pollRetry, setPollRetry] = useState(0)\n        const [submitting, setSubmitting] = useState(false)")
-  replace("        const refresh = async () => {\n          const s = await api('/state')\n          setState(s)\n          return s\n        }",
-    "        const stateRequest = useRef(0)\n        useEffect(() => hostModel.subscribe(nextModel => setState(prev => (prev && prev.model !== nextModel ? { ...prev, model: nextModel } : prev))), [])\n        const refresh = async () => {\n          const seq = ++stateRequest.current\n          const s = await api('/state')\n          const synced = hostModel.hasModel() ? { ...s, model: hostModel.get() } : s\n          if (seq === stateRequest.current) setState(synced)\n          return synced\n        }")
+  replace("        const refresh = async () => {\n          const s = await api('/state')\n          setUltraMethods(s?.methods)\n          setState(s)\n          return s\n        }",
+    "        const stateRequest = useRef(0)\n        useEffect(() => hostModel.subscribe(nextModel => setState(prev => (prev && prev.model !== nextModel ? { ...prev, model: nextModel } : prev))), [])\n        const refresh = async () => {\n          const seq = ++stateRequest.current\n          const s = await api('/state')\n          const synced = hostModel.hasModel() ? { ...s, model: hostModel.get() } : s\n          setUltraMethods(synced?.methods)\n          if (seq === stateRequest.current) setState(synced)\n          return synced\n        }")
   replace("              const btn = document.querySelector('[data-testid=\"model-selector-trigger\"]')\n              if (btn && typeof btn.click === 'function') { btn.click(); return true }",
     "              if (typeof hostModel.openSelector === 'function') return Boolean(hostModel.openSelector())\n              const btn = document.querySelector('[data-testid=\"model-selector-trigger\"]')\n              if (btn && typeof btn.click === 'function') { btn.click(); return true }")
   replace("if (savingSettings) return", "if (savingSettings || submitting) return")
@@ -106,10 +100,6 @@ function nativeSharedUi(runtime, evaluate, images) {
     }
     const cache = { zh: '缓存读取', en: 'cache read', ja: 'キャッシュ読み取り', ko: '캐시 읽기', es: 'lectura de caché', fr: 'lecture du cache', de: 'Cache gelesen', ru: 'чтение кэша', pt: 'leitura do cache' }
     const labels = {
-      changelogItems: [
-        '## 复盘|从 Antigravity 侧栏打开 Melete。按所选范围复盘，模型和本机存储由 Antigravity 适配。|复盘记录支持出处、明信片与本机导出。|「你的新世界」和众声内容随插件离线提供。',
-        '## Review|Open Melete from the Antigravity sidebar. The Antigravity adapter handles model selection and local storage.|Reports support evidence, postcards and local exports.|The New World gallery and Voices are bundled for offline browsing.',
-      ],
       cloudPrivacy: ['Antigravity 仅使用所选范围内的本机记录。必要片段在本机脱敏后，由当前云模型处理，报告保存在本机。', 'Only selected Antigravity history is used. Necessary excerpts are redacted on this device before the current cloud model handles them. Reports are saved locally.'],
       localPrivacy: ['复盘在本机处理 Antigravity 记录，报告保存在本机。', 'Antigravity history is processed and saved on this device.'],
       'existing-draft': ['当前会话有草稿。请在空白对话中发起复盘。', 'There is a draft in this conversation. Open a blank conversation to start a review.'],

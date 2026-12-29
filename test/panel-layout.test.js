@@ -74,18 +74,13 @@ test('collaboration cards stay in one grid instead of a lead-and-tail span', () 
   assert.ok(cards.every(node => !String(node.props.className).includes('span')))
 })
 
-test('legacy report shows safe Prisma Max notice without crashing and keeps delete action', () => {
-  let deleted = false
-  const legacy = nodes(ReviewCards({
-    review: { meta: { id: 'legacy-1' }, mirrors: [{ dimension: 'H1', title: 'Old card', body: 'Old **review** details.' }] },
-    t: key => key, style: 'greek', lang: 'zh', onDelete: () => { deleted = true },
+test('review cards render directly without removed legacy-format wrapper', () => {
+  const tree = nodes(ReviewCards({
+    review: { meta: { id: 'cur-1', generation: { stages: 2 } }, mirrors: [{ dimension: 'H1.1', title: 'Clear scope', body: 'Stated limits first.', evidence: [{ quote: 'do not edit old dir', where: 'a #1' }] }] },
+    t: key => key, style: 'greek', lang: 'zh',
   }))
-  assert.ok(legacy.some(node => node.props?.className === 'mel-card mel-empty mel-legacy-notice'))
-  assert.match(JSON.stringify(legacy), /早期格式|Prisma Max/)
-  const delBtn = legacy.find(node => node.type === 'button' && JSON.stringify(node.children).includes('删除这份旧记录'))
-  assert.ok(delBtn)
-  delBtn.props.onClick()
-  assert.equal(deleted, true)
+  assert.ok(!tree.some(node => String(node.props?.className || '').includes('mel-legacy-notice')))
+  assert.ok(tree.some(node => String(node.props?.className || '').includes('mel-stage')))
 })
 
 
@@ -102,17 +97,6 @@ test('postcard excludes the old shared summary when the report contains the priv
   assert.doesNotMatch(JSON.stringify(data), /Private|Misfiled/)
   assert.equal(buildShareData({ ...review, self: [], mirrors: [] }, 'en').headline, 'Me and AI over this period')
   assert.equal(buildShareData({ ...review, self: [], mirrors: [] }, 'en').coverEpigraph, 'Private headline')
-  assert.notEqual(buildShareData({ ...review, self: [], mirrors: [], self_letter: 'Legacy letter' }, 'en').coverEpigraph, 'Private headline')
-})
-
-
-test('legacy private letter shows safe Prisma Max notice and never leaks letter body', () => {
-  const tree = nodes(ReviewCards({
-    review: { title: 'Legacy sample', self_letter: 'Synthetic letter body' },
-    t: key => key, style: 'greek', lang: 'en',
-  }))
-  assert.ok(tree.some(node => node.props?.className === 'mel-card mel-empty mel-legacy-notice'))
-  assert.doesNotMatch(JSON.stringify(tree), /Synthetic letter body/)
 })
 
 test('Antigravity can mount the current DSH client through its shared UI adapter', async () => {

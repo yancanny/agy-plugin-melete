@@ -166,8 +166,10 @@ test('store and bridge block symlinked report files and symlinked reviews direct
 
   const reviewsDir = join(dataDir, 'reviews')
   mkdirSync(reviewsDir, { recursive: true })
-  writeFileSync(join(reviewsDir, 'legit-report.md'), '---\nrange: 最近 7 天\n---\n# 正常报告\n\n安全内容。')
-  writeFileSync(join(reviewsDir, 'legit-report.json'), '{"broken JSON"')
+  writeFileSync(join(reviewsDir, 'legit-report.json'), JSON.stringify({
+    meta: { id: 'legit-report', createdAt: '2026-11-30T10:00:00Z', range: '最近 7 天' },
+    title: '正常报告',
+  }))
   symlinkSync(secretFile, join(reviewsDir, 'escape-file.json'))
 
   const store = createStore(dataDir, { allowCustomDelete: true })
@@ -190,14 +192,13 @@ test('store and bridge block symlinked report files and symlinked reviews direct
     assert.equal(symFileRes.status, 403)
     assert.equal((await symFileRes.json()).error, 'symlink-not-allowed')
 
-    // Standalone markdown legit report still reads cleanly
-    const mdRes = await fetch(`${bridge.url}/melete/review?id=legit-report`, {
+    // Valid JSON legit report reads cleanly
+    const okRes = await fetch(`${bridge.url}/melete/review?id=legit-report`, {
       headers: { Origin: appOrigin, 'X-Melete-Token': bridge.token },
     })
-    assert.equal(mdRes.status, 200)
-    const mdJson = await mdRes.json()
-    assert.equal(mdJson.format, 'markdown')
-    assert.equal(mdJson.title, '正常报告')
+    assert.equal(okRes.status, 200)
+    const okJson = await okRes.json()
+    assert.equal(okJson.title, '正常报告')
 
     // Now replace reviews/ directory itself with a symlink pointing outside
     rmSync(reviewsDir, { recursive: true, force: true })

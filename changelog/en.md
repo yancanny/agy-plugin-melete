@@ -1,7 +1,9 @@
 # Changelog
 
+## 0.9.23 — 2026.12.30
 
-
+- Synced DSH 0.9.23 panel simplifications, the four-tab theme-adaptive “Your New World” redesign, and Plan C AI Letter parallelization (removing post-hoc memory curation, Pin/Note/Hide, `mel-cv-sigbar`, the Self-Portrait divider, and Xinjiang background photos/credits); Antigravity single-ticket sequential native review remains intact.
+- Synced codebase slimming and privacy fix: removed `memEdits`, retired cards (`modeMeter / dotMatrix / pills`), the old `blocks` compat layer, and legacy `.md` fallback; served `lens/methods.json` via `/state` and restored `local-sc-` private scrap filtering on public exports. README images now use GitHub raw URLs, `docs/demo` is excluded from npm packages, and all 8 language demo screenshots were refreshed.
 
 ## 0.9.22 — 2026.12.29
 
