@@ -11,7 +11,7 @@ export const WEATHER_KINDS = ['high', 'low', 'front', 'rain', 'clear'];
 export const IDENTITY_BASES = ['response', 'host-selected', 'platform-only', 'unknown'];
 export const WRITER_ROLES = ['collaborator', 'reviewer-only', 'unknown'];
 export const SELF_PORTRAIT_FORMS = [
-  { id: 'bio', labels: { zh: '自述', en: 'Self-intro', ja: '自己紹介', ko: '자기소개', es: 'Autobiografía breve', fr: 'Présentation', de: 'Selbstporträt', ru: 'О себе', pt: 'Apresentação' } },
+  { id: 'bio', labels: { zh: '自述', en: 'Self-intro', ja: '自己紹介', ko: '자기소개', es: 'Autobiografía breve', fr: 'Présentation', de: 'Kurzbio', ru: 'О себе', pt: 'Apresentação' } },
   { id: 'resume', labels: { zh: '简历', en: 'Partner resume', ja: '相棒の履歴書', ko: '파트너 이력서', es: 'Currículo', fr: 'CV de binôme', de: 'Steckbrief', ru: 'Резюме', pt: 'Currículo' } },
   { id: 'qa', labels: { zh: '自问自答', en: 'Self Q&A', ja: '一問一答', ko: '자문자답', es: 'Preguntas propias', fr: 'Auto-entretien', de: 'Selbstinterview', ru: 'Вопросы к себе', pt: 'Autoentrevista' } },
   { id: 'diary', labels: { zh: '搭档日记', en: 'Partner diary', ja: '相棒の日記', ko: '파트너 일기', es: 'Diario breve', fr: 'Journal', de: 'Tagebuch', ru: 'Дневник', pt: 'Diário' } },
@@ -283,24 +283,24 @@ export function aiAttributionText(lang = 'zh') {
 }
 
 const FREE_TAB_LABELS = {
-  zh: { tab: '自由复盘', sub: '由你选用的 AI 自由书写的回顾', cardHeading: '这一段里的你', empty: '本次复盘未包含自由复盘。', toggleSetting: '启用 AI 自由复盘', settingSub: '默认开启。生成一页「直白搭档」万花筒自由复盘，与常规四域并排。', privacyTitle: '隐私与内容说明', privacyLine1: '仅使用公开三域（你的用法 / AI 的表现 / 社会互动）的脱敏事件与精选短原话，绝不包含「自我观察」。', privacyLine2: '为了保留真实的品味与语气，卡片中可能会出现公开对话里的短原话；外发前请顺手核对是否含不想公开的细节。', privacyLine3: '关闭或生成失败时不会留空页，也不影响常规报告。', exportNote: '自由复盘不含自我观察，但可能引用公开对话里的短原话，外发前请顺手核对。', summaryShow: '查看详细总评 ↓', summaryHide: '收起详细总评 ↑', tasteKicker: '这一段里的你 · 先说底色', tasteHeading: '品味、喜好和怎么拍板', filterAll: '全部', filterVisual: '图解与互动', filterQuote: '原话与反差', filterSharp: '直白短评', includeCardPrefix: '自由复盘',
-    spKicker: '自画像 · 当期执笔', spHeading: '我眼中的自己', spInspiredBy: '本期灵感', spMsgUser: '写给未来的你', spMsgNextAi: '写给下一位 AI', spMsgBoth: '留给以后的留言', spMsgNote: '仅作当期作品保存，由你决定是否转交。', spCopy: '复制留言', spCopied: '已复制', spIdentityTitle: '当期模型落款', spModel: '模型', spModelId: '原始 ID', spVersion: '版本', spProvider: '提供方', spHost: '宿主', spDate: '日期', spBasis: '来源', spBasisResponse: '实际返回', spBasisHost: '宿主所选', spBasisPlatform: '仅知平台', spBasisUnknown: '未确认', spRole: '执笔角色', spRoleCollab: '共同参与者', spRoleReviewer: '仅负责复盘', spRoleUnknown: '未确认', spParticipants: '历史参与者', spIdentityHidden: '已按当前分享设置隐藏模型身份', memoKicker: '便笺 · 留给你几句话', memoHeading: '一件想单独说起的小事', memoMoment: '当时的瞬间' },
-  en: { tab: 'Free reflection', sub: 'Written freely by the AI you chose', cardHeading: 'Snapshot from this period', empty: 'No free reflection was included in this review.', toggleSetting: 'Enable AI free reflection', settingSub: 'On by default. Adds a candid kaleidoscope page alongside the regular four domains.', privacyTitle: 'Privacy & content note', privacyLine1: 'Uses only redacted events and curated short quotes from the three public domains (Your Usage / AI Behavior / Social Interaction). Never includes Self-Observation.', privacyLine2: 'Short quotes from public conversations may appear to keep voice and taste concrete. Check before sharing publicly.', privacyLine3: 'Turning this off or a generation error never leaves a blank tab or blocks the regular report.', exportNote: 'Free reflection excludes Self-Observation, but may quote short lines from public chats. Review before sharing.', summaryShow: 'Read full overview ↓', summaryHide: 'Hide overview ↑', tasteKicker: 'From this period · Baseline', tasteHeading: 'Taste, preferences, and how you decide', filterAll: 'All', filterVisual: 'Diagrams & interactive', filterQuote: 'Quotes & twists', filterSharp: 'Candid notes', includeCardPrefix: 'Free reflection',
-    spKicker: 'Self-portrait · This writer', spHeading: 'How I see myself here', spInspiredBy: 'Prompts drawn', spMsgUser: 'A note for future you', spMsgNextAi: 'A note for the next AI', spMsgBoth: 'A note for later', spMsgNote: 'Saved as part of this issue; you decide whether to pass it on.', spCopy: 'Copy note', spCopied: 'Copied', spIdentityTitle: 'Recorded model colophon', spModel: 'Model', spModelId: 'Raw ID', spVersion: 'Version', spProvider: 'Provider', spHost: 'Host', spDate: 'Date', spBasis: 'Source', spBasisResponse: 'Returned by call', spBasisHost: 'Host selected', spBasisPlatform: 'Platform only', spBasisUnknown: 'Unverified', spRole: 'Role', spRoleCollab: 'Collaborator', spRoleReviewer: 'Reviewer only', spRoleUnknown: 'Unverified', spParticipants: 'Recorded participants', spIdentityHidden: 'Model identity hidden by share setting', memoKicker: 'Memo · A quick note to you', memoHeading: 'One small thing worth mentioning', memoMoment: 'That moment' },
-  ja: { tab: '自由振り返り', sub: '選択した AI による自由記述の振り返り', cardHeading: 'この期間のあなた', empty: '今回の振り返りには自由振り返りが含まれていません。', toggleSetting: 'AI 自由振り返りを有効にする', settingSub: '既定でオン。通常の4領域と並べて率直なカレイドスコープ形式の1ページを生成します。', privacyTitle: 'プライバシーと内容について', privacyLine1: '公開3領域の匿名化済み出来事と短い引用のみを使用し、「自己観察」は一切含めません。', privacyLine2: '味や口調を残すため公開会話の短い引用が入る場合があります。公開前に内容を確認してください。', privacyLine3: 'オフまたは生成失敗時も空ページは残らず、通常レポートに影響しません。', exportNote: '自己観察は含まれませんが、公開会話の短い引用が含まれる場合があります。公開前にご確認ください。', summaryShow: '詳細総評を見る ↓', summaryHide: '詳細総評を閉じる ↑', tasteKicker: 'この期間のあなた · 輪郭', tasteHeading: '好み・美意識・決め方の癖', filterAll: 'すべて', filterVisual: '図解と操作', filterQuote: '引用と対比', filterSharp: '率直メモ', includeCardPrefix: '自由振り返り',
-    spKicker: '自画像 · 今回の執筆者', spHeading: 'わたしが見た自分', spInspiredBy: '今回のお題', spMsgUser: '未来のあなたへ', spMsgNextAi: '次の AI へ', spMsgBoth: 'あとで読むための伝言', spMsgNote: 'この号の作品として保存されます。引き継ぐかはあなたが決められます。', spCopy: '伝言をコピー', spCopied: 'コピーしました', spIdentityTitle: 'モデル記録', spModel: 'モデル', spModelId: '元 ID', spVersion: '版', spProvider: '提供元', spHost: 'ホスト', spDate: '日付', spBasis: '根拠', spBasisResponse: '実応答', spBasisHost: 'ホスト選択', spBasisPlatform: 'プラットフォームのみ', spBasisUnknown: '未確認', spRole: '立場', spRoleCollab: '共同参加者', spRoleReviewer: '振り返り担当のみ', spRoleUnknown: '未確認', spParticipants: '記録された参加者', spIdentityHidden: '共有設定によりモデル情報を非表示にしました', memoKicker: 'メモ · あなたへのひとこと', memoHeading: 'ひとつだけ話しておきたいこと', memoMoment: 'その場面' },
-  ko: { tab: '자유 복기', sub: '선택한 AI가 자유롭게 쓴 회고', cardHeading: '이 시기의 단면', empty: '이번 복기에는 자유 복기가 포함되지 않았습니다.', toggleSetting: 'AI 자유 복기 사용', settingSub: '기본으로 켜짐. 일반 4개 영역 옆에 직설적인 만화경 페이지를 함께 생성합니다.', privacyTitle: '개인정보 및 내용 안내', privacyLine1: '공개 3개 영역의 비식별 사건과 짧은 인용만 사용하며 「자기 관찰」은 절대 포함하지 않습니다.', privacyLine2: '취향과 말투를 살리기 위해 공개 대화의 짧은 인용이 포함될 수 있습니다. 외부 공유 전에 확인해 주세요.', privacyLine3: '끄거나 생성에 실패해도 빈 페이지가 남지 않고 일반 보고서에는 영향이 없습니다.', exportNote: '자기 관찰은 제외되지만 공개 대화의 짧은 인용이 포함될 수 있습니다. 공유 전에 확인해 주세요.', summaryShow: '상세 총평 보기 ↓', summaryHide: '상세 총평 접기 ↑', tasteKicker: '이 시기의 단면 · 바탕', tasteHeading: '취향, 선호, 그리고 결정 방식', filterAll: '전체', filterVisual: '도해와 상호작용', filterQuote: '원문과 대비', filterSharp: '직설 메모', includeCardPrefix: '자유 복기',
-    spKicker: '자화상 · 이번 필자', spHeading: '내가 보는 나', spInspiredBy: '뽑은 영감', spMsgUser: '미래의 당신에게', spMsgNextAi: '다음 AI에게', spMsgBoth: '훗날을 위한 메모', spMsgNote: '이 호의 작품으로 보관됩니다. 전달 여부는 당신이 정합니다.', spCopy: '메모 복사', spCopied: '복사됨', spIdentityTitle: '기록된 모델 정보', spModel: '모델', spModelId: '원본 ID', spVersion: '버전', spProvider: '제공사', spHost: '호스트', spDate: '날짜', spBasis: '출처', spBasisResponse: '응답 반환', spBasisHost: '호스트 선택', spBasisPlatform: '플랫폼만 확인', spBasisUnknown: '미확인', spRole: '역할', spRoleCollab: '공동 참여자', spRoleReviewer: '복기 전담', spRoleUnknown: '미확인', spParticipants: '기록된 참여자', spIdentityHidden: '공유 설정에 따라 모델 정보가 숨겨졌습니다', memoKicker: '쪽지 · 건네는 몇 줄', memoHeading: '따로 말하고 싶은 작은 순간', memoMoment: '그 순간' },
-  es: { tab: 'Reflexión libre', sub: 'Escrita libremente por la IA que elegiste', cardHeading: 'Instantánea de este período', empty: 'Esta revisión no incluye reflexión libre.', toggleSetting: 'Activar reflexión libre con IA', settingSub: 'Activada por defecto. Añade una página kaleidoscopio directa junto a los cuatro dominios.', privacyTitle: 'Privacidad y contenido', privacyLine1: 'Solo usa hechos anonimizados y citas breves de los tres dominios públicos; nunca incluye Autoobservación.', privacyLine2: 'Pueden aparecer citas breves de chats públicos para conservar tu tono y criterio. Revisa antes de compartir.', privacyLine3: 'Desactivarla o un fallo nunca deja una página vacía ni bloquea el informe normal.', exportNote: 'Excluye Autoobservación, pero puede incluir citas breves de chats públicos. Revisa antes de compartir.', summaryShow: 'Ver resumen completo ↓', summaryHide: 'Ocultar resumen ↑', tasteKicker: 'De este período · Base', tasteHeading: 'Gusto, preferencias y cómo decides', filterAll: 'Todo', filterVisual: 'Diagramas', filterQuote: 'Citas y giros', filterSharp: 'Notas directas', includeCardPrefix: 'Reflexión libre',
-    spKicker: 'Autorretrato · Quien escribe', spHeading: 'Cómo me veo aquí', spInspiredBy: 'Pistas', spMsgUser: 'Para ti en el futuro', spMsgNextAi: 'Para la próxima IA', spMsgBoth: 'Nota para más adelante', spMsgNote: 'Guardada como parte de esta entrega; tú decides si la pasas.', spCopy: 'Copiar nota', spCopied: 'Copiado', spIdentityTitle: 'Colofón del modelo', spModel: 'Modelo', spModelId: 'ID original', spVersion: 'Versión', spProvider: 'Proveedor', spHost: 'Anfitrión', spDate: 'Fecha', spBasis: 'Fuente', spBasisResponse: 'Devuelto en llamada', spBasisHost: 'Elegido en anfitrión', spBasisPlatform: 'Solo plataforma', spBasisUnknown: 'Sin confirmar', spRole: 'Rol', spRoleCollab: 'Colaborador', spRoleReviewer: 'Solo revisor', spRoleUnknown: 'Sin confirmar', spParticipants: 'Participantes', spIdentityHidden: 'Identidad del modelo ocultada al compartir', memoKicker: 'Nota breve · Para ti', memoHeading: 'Un pequeño momento aparte', memoMoment: 'Ese momento' },
-  fr: { tab: 'Réflexion libre', sub: 'Rédigée librement par l’IA que vous avez choisie', cardHeading: 'Instantané de cette période', empty: 'Ce bilan ne contient pas de réflexion libre.', toggleSetting: 'Activer la réflexion libre IA', settingSub: 'Activée par défaut. Ajoute une page kaléidoscope directe aux côtés des quatre domaines.', privacyTitle: 'Confidentialité et contenu', privacyLine1: 'Utilise uniquement des faits anonymisés et de courtes citations des trois domaines publics, jamais l’Auto-observation.', privacyLine2: 'De brèves citations publiques peuvent apparaître pour garder votre ton concret. Vérifiez avant de partager.', privacyLine3: 'Désactiver cette option ou une erreur ne laisse jamais de page vide ni ne bloque le rapport.', exportNote: 'Exclut l’Auto-observation, mais peut citer de courts passages publics. Vérifiez avant de publier.', summaryShow: 'Voir la synthèse complète ↓', summaryHide: 'Masquer la synthèse ↑', tasteKicker: 'Cette période · Socle', tasteHeading: 'Goût, préférences et prise de décision', filterAll: 'Tout', filterVisual: 'Schémas', filterQuote: 'Citations', filterSharp: 'Notes directes', includeCardPrefix: 'Réflexion libre',
-    spKicker: 'Autoportrait · L’auteur', spHeading: 'Comment je me vois', spInspiredBy: 'Pistes tirées', spMsgUser: 'Pour vous plus tard', spMsgNextAi: 'Pour la prochaine IA', spMsgBoth: 'Mot pour la suite', spMsgNote: 'Conservé dans ce numéro ; libre à vous de le transmettre.', spCopy: 'Copier le mot', spCopied: 'Copié', spIdentityTitle: 'Colophon du modèle', spModel: 'Modèle', spModelId: 'ID brut', spVersion: 'Version', spProvider: 'Fournisseur', spHost: 'Hôte', spDate: 'Date', spBasis: 'Source', spBasisResponse: 'Renvoyé par l’appel', spBasisHost: 'Choisi par l’hôte', spBasisPlatform: 'Plateforme seule', spBasisUnknown: 'Non vérifié', spRole: 'Rôle', spRoleCollab: 'Collaborateur', spRoleReviewer: 'Relecteur seul', spRoleUnknown: 'Non vérifié', spParticipants: 'Participants', spIdentityHidden: 'Identité du modèle masquée par le partage', memoKicker: 'Mémo · Quelques lignes', memoHeading: 'Un petit détail à part', memoMoment: 'Ce moment' },
-  de: { tab: 'Freier Rückblick', sub: 'Frei verfasst von der von dir gewählten KI', cardHeading: 'Momentaufnahme dieser Zeit', empty: 'Dieser Rückblick enthält keinen freien Rückblick.', toggleSetting: 'KI-Freirückblick aktivieren', settingSub: 'Standardmäßig an. Ergänzt die vier Bereiche um eine direkte Kaleidoskop-Seite.', privacyTitle: 'Datenschutz & Inhalt', privacyLine1: 'Nutzt nur bereinigte Ereignisse und kurze Zitate der drei öffentlichen Bereiche; niemals Selbstbeobachtung.', privacyLine2: 'Kurze Zitate können für konkreten Ton enthalten sein. Vor dem öffentlichen Teilen kurz prüfen.', privacyLine3: 'Ausschalten oder Fehler erzeugen nie leere Seiten und blockieren den regulären Bericht nicht.', exportNote: 'Ohne Selbstbeobachtung, kann aber kurze Zitate aus öffentlichen Chats enthalten. Vor dem Teilen prüfen.', summaryShow: 'Volle Übersicht ↓', summaryHide: 'Übersicht ausblenden ↑', tasteKicker: 'Dieser Zeitraum · Grundton', tasteHeading: 'Geschmack, Vorlieben & Entscheidungen', filterAll: 'Alle', filterVisual: 'Diagramme', filterQuote: 'Zitate & Brüche', filterSharp: 'Klartext-Notizen', includeCardPrefix: 'Freier Rückblick',
-    spKicker: 'Selbstporträt · Verfasser', spHeading: 'Wie ich mich hier sehe', spInspiredBy: 'Impulse', spMsgUser: 'An dich später', spMsgNextAi: 'An die nächste KI', spMsgBoth: 'Notiz für später', spMsgNote: 'Teil dieser Ausgabe; du entscheidest über die Weitergabe.', spCopy: 'Notiz kopieren', spCopied: 'Kopiert', spIdentityTitle: 'Modell-Kolophon', spModel: 'Modell', spModelId: 'Roh-ID', spVersion: 'Version', spProvider: 'Anbieter', spHost: 'Host', spDate: 'Datum', spBasis: 'Quelle', spBasisResponse: 'Aus Antwort', spBasisHost: 'Im Host gewählt', spBasisPlatform: 'Nur Plattform', spBasisUnknown: 'Ungeklärt', spRole: 'Rolle', spRoleCollab: 'Mitwirkend', spRoleReviewer: 'Nur Rückblick', spRoleUnknown: 'Ungeklärt', spParticipants: 'Beteiligte', spIdentityHidden: 'Modellidentität beim Teilen ausgeblendet', memoKicker: 'Notiz · Kurz für dich', memoHeading: 'Ein kleiner Moment dazwischen', memoMoment: 'Dieser Moment' },
-  ru: { tab: 'Свободный разбор', sub: 'Свободный текст, созданный выбранным вами ИИ', cardHeading: 'Штрихи этого периода', empty: 'В этом разборе нет свободного раздела.', toggleSetting: 'Включить свободный разбор ИИ', settingSub: 'Включено по умолчанию. Добавляет страницу-калейдоскоп рядом с основными четырьмя разделами.', privacyTitle: 'Приватность и содержание', privacyLine1: 'Используются только очищенные события и короткие цитаты из трёх публичных разделов — без «Самонаблюдения».', privacyLine2: 'Короткие цитаты сохраняют живой тон. Перед публикацией проверьте, нет ли лишних деталей.', privacyLine3: 'Отключение или ошибка не оставляют пустую страницу и не мешают основному отчёту.', exportNote: 'Без «Самонаблюдения», но возможны короткие цитаты из публичных диалогов. Проверьте перед публикацией.', summaryShow: 'Полный обзор ↓', summaryHide: 'Скрыть обзор ↑', tasteKicker: 'Этот период · Основа', tasteHeading: 'Вкус, предпочтения и решения', filterAll: 'Все', filterVisual: 'Схемы', filterQuote: 'Цитаты и контрасты', filterSharp: 'Прямые заметки', includeCardPrefix: 'Свободный разбор',
-    spKicker: 'Автопортрет · Автор', spHeading: 'Как я вижу себя здесь', spInspiredBy: 'Темы-подсказки', spMsgUser: 'Тебе в будущем', spMsgNextAi: 'Следующему ИИ', spMsgBoth: 'Записка на потом', spMsgNote: 'Хранится как часть выпуска; передавать ли дальше — решаете вы.', spCopy: 'Скопировать', spCopied: 'Скопировано', spIdentityTitle: 'Колофон модели', spModel: 'Модель', spModelId: 'Исходный ID', spVersion: 'Версия', spProvider: 'Провайдер', spHost: 'Хост', spDate: 'Дата', spBasis: 'Источник', spBasisResponse: 'Из ответа', spBasisHost: 'Выбрано в хосте', spBasisPlatform: 'Только платформа', spBasisUnknown: 'Не подтверждено', spRole: 'Роль', spRoleCollab: 'Участник', spRoleReviewer: 'Только разбор', spRoleUnknown: 'Не подтверждено', spParticipants: 'Участники', spIdentityHidden: 'Идентичность модели скрыта настройкой', memoKicker: 'Записка · Пара строк', memoHeading: 'Небольшой момент отдельно', memoMoment: 'Тот момент' },
-  pt: { tab: 'Reflexão livre', sub: 'Escrita livremente pela IA que você escolheu', cardHeading: 'Retrato deste período', empty: 'Esta revisão não inclui reflexão livre.', toggleSetting: 'Ativar reflexão livre por IA', settingSub: 'Ativada por padrão. Adiciona uma página caleidoscópio direta ao lado dos quatro domínios.', privacyTitle: 'Privacidade e conteúdo', privacyLine1: 'Usa apenas eventos anonimizados e citações curtas dos três domínios públicos; nunca inclui Auto-observação.', privacyLine2: 'Citações curtas públicas podem aparecer para preservar seu tom. Revise antes de compartilhar.', privacyLine3: 'Desativar ou falhar nunca deixa página em branco nem bloqueia o relatório regular.', exportNote: 'Exclui Auto-observação, mas pode citar trechos curtos públicos. Revise antes de publicar.', summaryShow: 'Ver resumo completo ↓', summaryHide: 'Ocultar resumo ↑', tasteKicker: 'Deste período · Base', tasteHeading: 'Gosto, preferências e como decide', filterAll: 'Tudo', filterVisual: 'Diagramas', filterQuote: 'Citações e viradas', filterSharp: 'Notas diretas', includeCardPrefix: 'Reflexão livre',
-    spKicker: 'Autorretrato · Quem escreve', spHeading: 'Como me vejo aqui', spInspiredBy: 'Ideias sorteadas', spMsgUser: 'Para você no futuro', spMsgNextAi: 'Para a próxima IA', spMsgBoth: 'Recado para depois', spMsgNote: 'Guardado nesta edição; você decide se repassa.', spCopy: 'Copiar recado', spCopied: 'Copiado', spIdentityTitle: 'Colofão do modelo', spModel: 'Modelo', spModelId: 'ID bruto', spVersion: 'Versão', spProvider: 'Provedor', spHost: 'Host', spDate: 'Data', spBasis: 'Fonte', spBasisResponse: 'Retornado', spBasisHost: 'Escolhido no host', spBasisPlatform: 'Só plataforma', spBasisUnknown: 'Não verificado', spRole: 'Papel', spRoleCollab: 'Colaborador', spRoleReviewer: 'Só revisor', spRoleUnknown: 'Não verificado', spParticipants: 'Participantes', spIdentityHidden: 'Identidade do modelo ocultada no compartilhamento', memoKicker: 'Bilhete · Algumas linhas', memoHeading: 'Um pequeno detalhe à parte', memoMoment: 'Esse momento' },
+  zh: { tab: '自由复盘', sub: '由你选用的 AI 自由书写的回顾', cardHeading: '这一段里的你', empty: '本次复盘未包含自由复盘。', toggleSetting: '启用 AI 自由复盘', settingSub: '默认开启。生成一页「直白搭档」万花筒自由复盘，与常规四域并排。', privacyTitle: '隐私与内容说明', privacyLine1: '基于本期脱敏记录生成；可能包含短原话及对状态、情绪或健康的猜测（均标明为猜测；健康内容标注「非医疗诊断」，请以医生诊断为准）。', privacyLine2: '为了保留真实的品味与语气，卡片中可能会出现对话里的短原话；外发前请顺手核对是否含不想公开的细节。', privacyLine3: '关闭或生成失败时不会留空页，也不影响常规报告。', exportNote: '自由复盘可能引用脱敏短原话或包含状态/情绪/健康猜测，外发前请顺手核对隐私内容。', summaryShow: '查看详细总评 ↓', summaryHide: '收起详细总评 ↑', tasteKicker: '这一段里的你 · 先说底色', tasteHeading: '品味、喜好和怎么拍板', filterAll: '全部', filterVisual: '图解与互动', filterQuote: '原话与反差', filterSharp: '直白短评', includeCardPrefix: '自由复盘',
+    spKicker: 'AI 小传 · 当期执笔', spHeading: '我眼中的自己', spInspiredBy: '本期灵感', spMsgUser: '写给未来的你', spMsgNextAi: '写给下一位 AI', spMsgBoth: '留给以后的留言', spMsgNote: '仅作当期作品保存，由你决定是否转交。', spCopy: '复制留言', spCopied: '已复制', spIdentityTitle: 'AI 落款', spModel: '模型', spModelId: '原始 ID', spVersion: '版本', spProvider: '提供方', spHost: '宿主', spDate: '日期', spBasis: '来源', spBasisResponse: '实际返回', spBasisHost: '宿主所选', spBasisPlatform: '仅知平台', spBasisUnknown: '未确认', spRole: '执笔角色', spRoleCollab: '共同参与者', spRoleReviewer: '仅负责复盘', spRoleUnknown: '未确认', spParticipants: '历史参与者', spIdentityHidden: '已按当前分享设置隐藏模型身份', memoKicker: '便笺 · 留给你几句话', memoHeading: '一件想单独说起的小事', memoMoment: '当时的瞬间' },
+  en: { tab: 'Free reflection', sub: 'Written freely by the AI you chose', cardHeading: 'Snapshot from this period', empty: 'No free reflection was included in this review.', toggleSetting: 'Enable AI free reflection', settingSub: 'On by default. Adds a candid kaleidoscope page alongside the regular four domains.', privacyTitle: 'Privacy & content note', privacyLine1: 'Generated from this period’s redacted records. May include short quotes and guesses about mood or health (marked as guesses; health notes carry a non-medical-advice badge—rely on a clinician’s diagnosis).', privacyLine2: 'Short quotes from conversations may appear to keep voice and taste concrete. Check before sharing publicly.', privacyLine3: 'Turning this off or a generation error never leaves a blank tab or blocks the regular report.', exportNote: 'Free reflection may quote short lines or include mood/health guesses. Review before sharing.', summaryShow: 'Read full overview ↓', summaryHide: 'Hide overview ↑', tasteKicker: 'From this period · Baseline', tasteHeading: 'Taste, preferences, and how you decide', filterAll: 'All', filterVisual: 'Diagrams & interactive', filterQuote: 'Quotes & twists', filterSharp: 'Candid notes', includeCardPrefix: 'Free reflection',
+    spKicker: 'AI sketch · This writer', spHeading: 'How I see myself here', spInspiredBy: 'Prompts drawn', spMsgUser: 'A note for future you', spMsgNextAi: 'A note for the next AI', spMsgBoth: 'A note for later', spMsgNote: 'Saved as part of this issue; you decide whether to pass it on.', spCopy: 'Copy note', spCopied: 'Copied', spIdentityTitle: 'AI signature', spModel: 'Model', spModelId: 'Raw ID', spVersion: 'Version', spProvider: 'Provider', spHost: 'Host', spDate: 'Date', spBasis: 'Source', spBasisResponse: 'Returned by call', spBasisHost: 'Host selected', spBasisPlatform: 'Platform only', spBasisUnknown: 'Unverified', spRole: 'Role', spRoleCollab: 'Collaborator', spRoleReviewer: 'Reviewer only', spRoleUnknown: 'Unverified', spParticipants: 'Recorded participants', spIdentityHidden: 'Model identity hidden by share setting', memoKicker: 'Memo · A quick note to you', memoHeading: 'One small thing worth mentioning', memoMoment: 'That moment' },
+  ja: { tab: '自由振り返り', sub: '選択した AI による自由記述の振り返り', cardHeading: 'この期間のあなた', empty: '今回の振り返りには自由振り返りが含まれていません。', toggleSetting: 'AI 自由振り返りを有効にする', settingSub: '既定でオン。通常の4領域と並べて率直なカレイドスコープ形式の1ページを生成します。', privacyTitle: 'プライバシーと内容について', privacyLine1: '匿名化済みの記録をもとに生成され、短い引用や状態・気分・健康に関する推測を含む場合があります（推測と明記し、健康内容は「非医療診断」表示）。', privacyLine2: '味や口調を残すため会話の短い引用が入る場合があります。公開前に内容を確認してください。', privacyLine3: 'オフまたは生成失敗時も空ページは残らず、通常レポートに影響しません。', exportNote: '短い引用や状態・健康に関する推測が含まれる場合があります。公開前にご確認ください。', summaryShow: '詳細総評を見る ↓', summaryHide: '詳細総評を閉じる ↑', tasteKicker: 'この期間のあなた · 輪郭', tasteHeading: '好み・美意識・決め方の癖', filterAll: 'すべて', filterVisual: '図解と操作', filterQuote: '引用と対比', filterSharp: '率直メモ', includeCardPrefix: '自由振り返り',
+    spKicker: 'AI 小伝 · 今回の執筆', spHeading: 'わたしが見た自分', spInspiredBy: '今回のお題', spMsgUser: '未来のあなたへ', spMsgNextAi: '次の AI へ', spMsgBoth: 'あとで読むための伝言', spMsgNote: 'この号の作品として保存されます。引き継ぐかはあなたが決められます。', spCopy: '伝言をコピー', spCopied: 'コピーしました', spIdentityTitle: 'AI 落款', spModel: 'モデル', spModelId: '元 ID', spVersion: '版', spProvider: '提供元', spHost: 'ホスト', spDate: '日付', spBasis: '根拠', spBasisResponse: '実応答', spBasisHost: 'ホスト選択', spBasisPlatform: 'プラットフォームのみ', spBasisUnknown: '未確認', spRole: '立場', spRoleCollab: '共同参加者', spRoleReviewer: '振り返り担当のみ', spRoleUnknown: '未確認', spParticipants: '記録された参加者', spIdentityHidden: '共有設定によりモデル情報を非表示にしました', memoKicker: 'メモ · あなたへのひとこと', memoHeading: 'ひとつだけ話しておきたいこと', memoMoment: 'その場面' },
+  ko: { tab: '자유 복기', sub: '선택한 AI가 자유롭게 쓴 회고', cardHeading: '이 시기의 단면', empty: '이번 복기에는 자유 복기가 포함되지 않았습니다.', toggleSetting: 'AI 자유 복기 사용', settingSub: '기본으로 켜짐. 일반 4개 영역 옆에 직설적인 만화경 페이지를 함께 생성합니다.', privacyTitle: '개인정보 및 내용 안내', privacyLine1: '비식별 기록을 바탕으로 생성되며 짧은 인용이나 상태·감정·건강 추측이 포함될 수 있습니다(추측임을 명시하고 건강 내용은 「비의료 진단」 배지 표시).', privacyLine2: '취향과 말투를 살리기 위해 대화의 짧은 인용이 포함될 수 있습니다. 외부 공유 전에 확인해 주세요.', privacyLine3: '끄거나 생성에 실패해도 빈 페이지가 남지 않고 일반 보고서에는 영향이 없습니다.', exportNote: '짧은 인용이나 상태·건강 추측이 포함될 수 있습니다. 공유 전에 확인해 주세요.', summaryShow: '상세 총평 보기 ↓', summaryHide: '상세 총평 접기 ↑', tasteKicker: '이 시기의 단면 · 바탕', tasteHeading: '취향, 선호, 그리고 결정 방식', filterAll: '전체', filterVisual: '도해와 상호작용', filterQuote: '원문과 대비', filterSharp: '직설 메모', includeCardPrefix: '자유 복기',
+    spKicker: 'AI 소전 · 이번 필자', spHeading: '내가 보는 나', spInspiredBy: '뽑은 영감', spMsgUser: '미래의 당신에게', spMsgNextAi: '다음 AI에게', spMsgBoth: '훗날을 위한 메모', spMsgNote: '이 호의 작품으로 보관됩니다. 전달 여부는 당신이 정합니다.', spCopy: '메모 복사', spCopied: '복사됨', spIdentityTitle: 'AI 서명', spModel: '모델', spModelId: '원본 ID', spVersion: '버전', spProvider: '제공사', spHost: '호스트', spDate: '날짜', spBasis: '출처', spBasisResponse: '응답 반환', spBasisHost: '호스트 선택', spBasisPlatform: '플랫폼만 확인', spBasisUnknown: '미확인', spRole: '역할', spRoleCollab: '공동 참여자', spRoleReviewer: '복기 전담', spRoleUnknown: '미확인', spParticipants: '기록된 참여자', spIdentityHidden: '공유 설정에 따라 모델 정보가 숨겨졌습니다', memoKicker: '쪽지 · 건네는 몇 줄', memoHeading: '따로 말하고 싶은 작은 순간', memoMoment: '그 순간' },
+  es: { tab: 'Reflexión libre', sub: 'Escrita libremente por la IA que elegiste', cardHeading: 'Instantánea de este período', empty: 'Esta revisión no incluye reflexión libre.', toggleSetting: 'Activar reflexión libre con IA', settingSub: 'Activada por defecto. Añade una página kaleidoscopio directa junto a los cuatro dominios.', privacyTitle: 'Privacidad y contenido', privacyLine1: 'Se genera desde registros anonimizados y puede incluir citas breves o conjeturas sobre ánimo o salud (marcadas como suposiciones y con aviso de no diagnóstico médico).', privacyLine2: 'Pueden aparecer citas breves de chats para conservar tu tono y criterio. Revisa antes de compartir.', privacyLine3: 'Desactivarla o un fallo nunca deja una página vacía ni bloquea el informe normal.', exportNote: 'Puede incluir citas breves o conjeturas de ánimo/salud. Revisa antes de compartir.', summaryShow: 'Ver resumen completo ↓', summaryHide: 'Ocultar resumen ↑', tasteKicker: 'De este período · Base', tasteHeading: 'Gusto, preferencias y cómo decides', filterAll: 'Todo', filterVisual: 'Diagramas', filterQuote: 'Citas y giros', filterSharp: 'Notas directas', includeCardPrefix: 'Reflexión libre',
+    spKicker: 'Semblanza IA · Autor', spHeading: 'Cómo me veo aquí', spInspiredBy: 'Pistas', spMsgUser: 'Para ti en el futuro', spMsgNextAi: 'Para la próxima IA', spMsgBoth: 'Nota para más adelante', spMsgNote: 'Guardada como parte de esta entrega; tú decides si la pasas.', spCopy: 'Copiar nota', spCopied: 'Copiado', spIdentityTitle: 'Firma de la IA', spModel: 'Modelo', spModelId: 'ID original', spVersion: 'Versión', spProvider: 'Proveedor', spHost: 'Anfitrión', spDate: 'Fecha', spBasis: 'Fuente', spBasisResponse: 'Devuelto en llamada', spBasisHost: 'Elegido en anfitrión', spBasisPlatform: 'Solo plataforma', spBasisUnknown: 'Sin confirmar', spRole: 'Rol', spRoleCollab: 'Colaborador', spRoleReviewer: 'Solo revisor', spRoleUnknown: 'Sin confirmar', spParticipants: 'Participantes', spIdentityHidden: 'Identidad del modelo ocultada al compartir', memoKicker: 'Nota breve · Para ti', memoHeading: 'Un pequeño momento aparte', memoMoment: 'Ese momento' },
+  fr: { tab: 'Réflexion libre', sub: 'Rédigée librement par l’IA que vous avez choisie', cardHeading: 'Instantané de cette période', empty: 'Ce bilan ne contient pas de réflexion libre.', toggleSetting: 'Activer la réflexion libre IA', settingSub: 'Activée par défaut. Ajoute une page kaléidoscope directe aux côtés des quatre domaines.', privacyTitle: 'Confidentialité et contenu', privacyLine1: 'Générée à partir de journaux anonymisés ; peut inclure de courtes citations ou des hypothèses sur l’humeur ou la santé (indiquées comme telles, avec mention non médicale).', privacyLine2: 'De brèves citations peuvent apparaître pour garder votre ton concret. Vérifiez avant de partager.', privacyLine3: 'Désactiver cette option ou une erreur ne laisse jamais de page vide ni ne bloque le rapport.', exportNote: 'Peut citer de courts passages ou des hypothèses d’humeur/santé. Vérifiez avant de publier.', summaryShow: 'Voir la synthèse complète ↓', summaryHide: 'Masquer la synthèse ↑', tasteKicker: 'Cette période · Socle', tasteHeading: 'Goût, préférences et prise de décision', filterAll: 'Tout', filterVisual: 'Schémas', filterQuote: 'Citations', filterSharp: 'Notes directes', includeCardPrefix: 'Réflexion libre',
+    spKicker: 'Notice IA · Auteur', spHeading: 'Comment je me vois', spInspiredBy: 'Pistes tirées', spMsgUser: 'Pour vous plus tard', spMsgNextAi: 'Pour la prochaine IA', spMsgBoth: 'Mot pour la suite', spMsgNote: 'Conservé dans ce numéro ; libre à vous de le transmettre.', spCopy: 'Copier le mot', spCopied: 'Copié', spIdentityTitle: 'Signature IA', spModel: 'Modèle', spModelId: 'ID brut', spVersion: 'Version', spProvider: 'Fournisseur', spHost: 'Hôte', spDate: 'Date', spBasis: 'Source', spBasisResponse: 'Renvoyé par l’appel', spBasisHost: 'Choisi par l’hôte', spBasisPlatform: 'Plateforme seule', spBasisUnknown: 'Non vérifié', spRole: 'Rôle', spRoleCollab: 'Collaborateur', spRoleReviewer: 'Relecteur seul', spRoleUnknown: 'Non vérifié', spParticipants: 'Participants', spIdentityHidden: 'Identité du modèle masquée par le partage', memoKicker: 'Mémo · Quelques lignes', memoHeading: 'Un petit détail à part', memoMoment: 'Ce moment' },
+  de: { tab: 'Freier Rückblick', sub: 'Frei verfasst von der von dir gewählten KI', cardHeading: 'Momentaufnahme dieser Zeit', empty: 'Dieser Rückblick enthält keinen freien Rückblick.', toggleSetting: 'KI-Freirückblick aktivieren', settingSub: 'Standardmäßig an. Ergänzt die vier Bereiche um eine direkte Kaleidoskop-Seite.', privacyTitle: 'Datenschutz & Inhalt', privacyLine1: 'Aus bereinigten Einträgen erstellt; kann kurze Zitate sowie Vermutungen zu Stimmung oder Gesundheit enthalten (als Vermutung markiert, mit Hinweis „Keine medizinische Diagnose“).', privacyLine2: 'Kurze Zitate können für konkreten Ton enthalten sein. Vor dem öffentlichen Teilen kurz prüfen.', privacyLine3: 'Ausschalten oder Fehler erzeugen nie leere Seiten und blockieren den regulären Bericht nicht.', exportNote: 'Kann kurze Zitate oder Stimmungs-/Gesundheitsvermutungen enthalten. Vor dem Teilen prüfen.', summaryShow: 'Volle Übersicht ↓', summaryHide: 'Übersicht ausblenden ↑', tasteKicker: 'Dieser Zeitraum · Grundton', tasteHeading: 'Geschmack, Vorlieben & Entscheidungen', filterAll: 'Alle', filterVisual: 'Diagramme', filterQuote: 'Zitate & Brüche', filterSharp: 'Klartext-Notizen', includeCardPrefix: 'Freier Rückblick',
+    spKicker: 'KI-Skizze · Verfasser', spHeading: 'Wie ich mich hier sehe', spInspiredBy: 'Impulse', spMsgUser: 'An dich später', spMsgNextAi: 'An die nächste KI', spMsgBoth: 'Notiz für später', spMsgNote: 'Teil dieser Ausgabe; du entscheidest über die Weitergabe.', spCopy: 'Notiz kopieren', spCopied: 'Kopiert', spIdentityTitle: 'KI-Signatur', spModel: 'Modell', spModelId: 'Roh-ID', spVersion: 'Version', spProvider: 'Anbieter', spHost: 'Host', spDate: 'Datum', spBasis: 'Quelle', spBasisResponse: 'Aus Antwort', spBasisHost: 'Im Host gewählt', spBasisPlatform: 'Nur Plattform', spBasisUnknown: 'Ungeklärt', spRole: 'Rolle', spRoleCollab: 'Mitwirkend', spRoleReviewer: 'Nur Rückblick', spRoleUnknown: 'Ungeklärt', spParticipants: 'Beteiligte', spIdentityHidden: 'Modellidentität beim Teilen ausgeblendet', memoKicker: 'Notiz · Kurz für dich', memoHeading: 'Ein kleiner Moment dazwischen', memoMoment: 'Dieser Moment' },
+  ru: { tab: 'Свободный разбор', sub: 'Свободный текст, созданный выбранным вами ИИ', cardHeading: 'Штрихи этого периода', empty: 'В этом разборе нет свободного раздела.', toggleSetting: 'Включить свободный разбор ИИ', settingSub: 'Включено по умолчанию. Добавляет страницу-калейдоскоп рядом с основными четырьмя разделами.', privacyTitle: 'Приватность и содержание', privacyLine1: 'Создаётся из очищенных записей; может содержать короткие цитаты и предположения о настроении или здоровье (помечены как догадки, со значком «Не меддиагноз»).', privacyLine2: 'Короткие цитаты сохраняют живой тон. Перед публикацией проверьте, нет ли лишних деталей.', privacyLine3: 'Отключение или ошибка не оставляют пустую страницу и не мешают основному отчёту.', exportNote: 'Возможны короткие цитаты и предположения о настроении/здоровье. Проверьте перед публикацией.', summaryShow: 'Полный обзор ↓', summaryHide: 'Скрыть обзор ↑', tasteKicker: 'Этот период · Основа', tasteHeading: 'Вкус, предпочтения и решения', filterAll: 'Все', filterVisual: 'Схемы', filterQuote: 'Цитаты и контрасты', filterSharp: 'Прямые заметки', includeCardPrefix: 'Свободный разбор',
+    spKicker: 'Очерк ИИ · Автор', spHeading: 'Как я вижу себя здесь', spInspiredBy: 'Темы-подсказки', spMsgUser: 'Тебе в будущем', spMsgNextAi: 'Следующему ИИ', spMsgBoth: 'Записка на потом', spMsgNote: 'Хранится как часть выпуска; передавать ли дальше — решаете вы.', spCopy: 'Скопировать', spCopied: 'Скопировано', spIdentityTitle: 'Подпись ИИ', spModel: 'Модель', spModelId: 'Исходный ID', spVersion: 'Версия', spProvider: 'Провайдер', spHost: 'Хост', spDate: 'Дата', spBasis: 'Источник', spBasisResponse: 'Из ответа', spBasisHost: 'Выбрано в хосте', spBasisPlatform: 'Только платформа', spBasisUnknown: 'Не подтверждено', spRole: 'Роль', spRoleCollab: 'Участник', spRoleReviewer: 'Только разбор', spRoleUnknown: 'Не подтверждено', spParticipants: 'Участники', spIdentityHidden: 'Идентичность модели скрыта настройкой', memoKicker: 'Записка · Пара строк', memoHeading: 'Небольшой момент отдельно', memoMoment: 'Тот момент' },
+  pt: { tab: 'Reflexão livre', sub: 'Escrita livremente pela IA que você escolheu', cardHeading: 'Retrato deste período', empty: 'Esta revisão não inclui reflexão livre.', toggleSetting: 'Ativar reflexão livre por IA', settingSub: 'Ativada por padrão. Adiciona uma página caleidoscópio direta ao lado dos quatro domínios.', privacyTitle: 'Privacidade e conteúdo', privacyLine1: 'Gerada a partir de registros anonimizados; pode conter citações curtas e suposições sobre humor ou saúde (marcadas como suposições, com selo de não diagnóstico médico).', privacyLine2: 'Citações curtas podem aparecer para preservar seu tom. Revise antes de compartilhar.', privacyLine3: 'Desativar ou falhar nunca deixa página em branco nem bloqueia o relatório regular.', exportNote: 'Pode citar trechos curtos ou suposições de humor/saúde. Revise antes de publicar.', summaryShow: 'Ver resumo completo ↓', summaryHide: 'Ocultar resumo ↑', tasteKicker: 'Deste período · Base', tasteHeading: 'Gosto, preferências e como decide', filterAll: 'Tudo', filterVisual: 'Diagramas', filterQuote: 'Citações e viradas', filterSharp: 'Notas diretas', includeCardPrefix: 'Reflexão livre',
+    spKicker: 'Perfil IA · Autor', spHeading: 'Como me vejo aqui', spInspiredBy: 'Ideias sorteadas', spMsgUser: 'Para você no futuro', spMsgNextAi: 'Para a próxima IA', spMsgBoth: 'Recado para depois', spMsgNote: 'Guardado nesta edição; você decide se repassa.', spCopy: 'Copiar recado', spCopied: 'Copiado', spIdentityTitle: 'Assinatura IA', spModel: 'Modelo', spModelId: 'ID bruto', spVersion: 'Versão', spProvider: 'Provedor', spHost: 'Host', spDate: 'Data', spBasis: 'Fonte', spBasisResponse: 'Retornado', spBasisHost: 'Escolhido no host', spBasisPlatform: 'Só plataforma', spBasisUnknown: 'Não verificado', spRole: 'Papel', spRoleCollab: 'Colaborador', spRoleReviewer: 'Só revisor', spRoleUnknown: 'Não verificado', spParticipants: 'Participantes', spIdentityHidden: 'Identidade do modelo ocultada no compartilhamento', memoKicker: 'Bilhete · Algumas linhas', memoHeading: 'Um pequeno detalhe à parte', memoMoment: 'Esse momento' },
 };
 
 export function freeReviewLabels(lang = 'zh') {
@@ -587,8 +587,6 @@ export function promoFooterHtml(lang = 'zh', year = new Date().getFullYear()) {
 // 自由复盘规范化、安全降级与分页（最多 4 张）
 // ---------------------------------------------------------------------------
 
-const KNOWN_BLOCK_TYPES = new Set(['prose', 'heading', 'quote', 'callout', 'list', 'pair', 'timeline', 'divider']);
-
 function cleanPlain(value, maxLen = 4000) {
   if (typeof value !== 'string') return '';
   return value
@@ -596,226 +594,6 @@ function cleanPlain(value, maxLen = 4000) {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .trim()
     .slice(0, maxLen);
-}
-
-function normalizePriority(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    if (value <= 1) return 1;
-    if (value >= 3) return 3;
-    return 2;
-  }
-  if (typeof value === 'string') {
-    const v = value.trim().toLowerCase();
-    if (v === '1' || v === 'high' || v === 'essential' || v === 'core' || v === 'must') return 1;
-    if (v === '3' || v === 'low' || v === 'optional') return 3;
-    if (v === '2' || v === 'medium' || v === 'normal') return 2;
-  }
-  return undefined;
-}
-
-function attachPriority(blocks, priority) {
-  if (priority === undefined) return blocks;
-  return blocks.map(b => (b.type === 'divider' ? b : { ...b, priority }));
-}
-
-function collectFallbackLines(obj, out = [], depth = 0) {
-  if (depth > 4 || obj === null || obj === undefined) return out;
-  if (typeof obj === 'string') {
-    const s = cleanPlain(obj, 4000);
-    if (s) out.push(s);
-    return out;
-  }
-  if (typeof obj === 'number' || typeof obj === 'boolean') {
-    out.push(String(obj));
-    return out;
-  }
-  if (Array.isArray(obj)) {
-    for (const item of obj) collectFallbackLines(item, out, depth + 1);
-    return out;
-  }
-  if (typeof obj === 'object') {
-    const skip = new Set(['type', 'kind', 'component', 'layout', 'style', 'script', 'code', 'html', 'svg', 'onclick', 'id', 'className', 'href', 'src', 'url', 'priority', 'importance']);
-    const priority = ['heading', 'title', 'label', 'subtitle', 'text', 'body', 'content', 'summary', 'left', 'right', 'paragraphs', 'items', 'rows'];
-    const keys = [
-      ...priority.filter(k => Object.hasOwn(obj, k)),
-      ...Object.keys(obj).filter(k => !priority.includes(k) && !skip.has(k)),
-    ];
-    for (const k of keys) {
-      if (skip.has(k)) continue;
-      const v = obj[k];
-      if (Array.isArray(v) && v.every(row => Array.isArray(row))) {
-        for (const row of v) {
-          const cells = row.map(c => cleanPlain(String(c ?? ''), 400)).filter(Boolean);
-          if (cells.length) out.push(cells.join(' · '));
-        }
-      } else {
-        collectFallbackLines(v, out, depth + 1);
-      }
-    }
-  }
-  return out;
-}
-
-function normalizeBlock(raw) {
-  if (typeof raw === 'string') {
-    const text = cleanPlain(raw);
-    return text ? [{ type: 'prose', text }] : [];
-  }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
-  const rawType = typeof raw.type === 'string' ? raw.type.trim().toLowerCase() : '';
-  const prio = normalizePriority(raw.priority ?? raw.importance);
-
-  // 固定卡不能混入自由正文 blocks 冒充正文
-  if (rawType === 'profilecard' || rawType === 'profile_card' || rawType === 'profile-card' || rawType === 'card') {
-    return [];
-  }
-
-  if (rawType === 'divider' || rawType === 'hr') {
-    return [{ type: 'divider' }];
-  }
-  if (rawType === 'heading' || rawType === 'title' || rawType === 'section') {
-    const text = cleanPlain(raw.text || raw.title || raw.heading || '', 200);
-    return text ? attachPriority([{ type: 'heading', text }], prio) : [];
-  }
-  if (rawType === 'prose' || rawType === 'paragraph' || rawType === 'text' || (!rawType && (raw.text || raw.paragraphs || raw.body))) {
-    const paras = Array.isArray(raw.paragraphs)
-      ? raw.paragraphs.map(p => cleanPlain(String(p ?? ''))).filter(Boolean)
-      : cleanPlain(raw.text || raw.body || raw.content || '').split(/\n[ \t]*\n/).map(s => s.trim()).filter(Boolean);
-    return attachPriority(paras.map(text => ({ type: 'prose', text })), prio);
-  }
-  if (rawType === 'quote' || rawType === 'pullquote') {
-    const text = cleanPlain(raw.text || raw.quote || raw.body || '', 800);
-    const cite = cleanPlain(raw.cite || raw.source || raw.by || '', 160);
-    return text ? attachPriority([{ type: 'quote', text, ...(cite ? { cite } : {}) }], prio) : [];
-  }
-  if (rawType === 'callout' || rawType === 'note' || rawType === 'aside') {
-    const label = cleanPlain(raw.label || raw.title || '', 120);
-    const text = cleanPlain(raw.text || raw.body || raw.content || '', 1400);
-    return text ? attachPriority([{ type: 'callout', ...(label ? { label } : {}), text }], prio) : [];
-  }
-  if (rawType === 'list' || rawType === 'bullets') {
-    const title = cleanPlain(raw.title || raw.label || '', 160);
-    const items = (Array.isArray(raw.items) ? raw.items : [])
-      .map(item => typeof item === 'string'
-        ? cleanPlain(item, 400)
-        : cleanPlain([item?.label || item?.title, item?.text || item?.body].filter(Boolean).join('：'), 400))
-      .filter(Boolean)
-      .slice(0, 12);
-    return items.length ? attachPriority([{ type: 'list', ...(title ? { title } : {}), items }], prio) : [];
-  }
-  if (rawType === 'pair' || rawType === 'contrast' || rawType === 'compare') {
-    const leftLabel = cleanPlain(raw.leftLabel || raw.leftTitle || raw.fromLabel || '', 100);
-    const rightLabel = cleanPlain(raw.rightLabel || raw.rightTitle || raw.toLabel || '', 100);
-    const left = cleanPlain(raw.left || raw.from || '', 800);
-    const right = cleanPlain(raw.right || raw.to || '', 800);
-    if (left && right) {
-      return attachPriority([{ type: 'pair', ...(leftLabel ? { leftLabel } : {}), left, ...(rightLabel ? { rightLabel } : {}), right }], prio);
-    }
-    const combined = [leftLabel && `${leftLabel}：${left}`, rightLabel && `${rightLabel}：${right}`, left, right].filter(Boolean);
-    return combined.length ? attachPriority([{ type: 'prose', text: combined[0] }], prio) : [];
-  }
-  if (rawType === 'timeline' || rawType === 'moments') {
-    const title = cleanPlain(raw.title || raw.label || '', 160);
-    const items = (Array.isArray(raw.items) ? raw.items : [])
-      .map(item => {
-        if (typeof item === 'string') return { when: '', text: cleanPlain(item, 400) };
-        const when = cleanPlain(item?.when || item?.date || item?.label || '', 80);
-        const text = cleanPlain(item?.text || item?.body || item?.summary || '', 400);
-        return text ? { when, text } : null;
-      })
-      .filter(Boolean)
-      .slice(0, 10);
-    return items.length ? attachPriority([{ type: 'timeline', ...(title ? { title } : {}), items }], prio) : [];
-  }
-
-  // 遇到不支持的版式/组件类型：安全抽取可读文字，退回基础排版（prose），不丢内容，不执行任何代码。
-  const lines = collectFallbackLines(raw, []);
-  if (!lines.length) return [];
-  const joined = lines.join('\n');
-  const maxChunk = 3800;
-  const chunks = [];
-  let remaining = joined;
-  while (remaining.length > maxChunk) {
-    let splitAt = remaining.lastIndexOf('\n', maxChunk);
-    if (splitAt < maxChunk * 0.4) splitAt = remaining.lastIndexOf('。', maxChunk) + 1;
-    if (splitAt < maxChunk * 0.4) splitAt = remaining.lastIndexOf(' ', maxChunk);
-    if (splitAt < maxChunk * 0.4) splitAt = maxChunk;
-    chunks.push(remaining.slice(0, splitAt).trim());
-    remaining = remaining.slice(splitAt).trim();
-  }
-  if (remaining) chunks.push(remaining);
-  return attachPriority(chunks.filter(Boolean).map(text => ({ type: 'prose', text, fallbackFrom: rawType || 'unknown' })), prio);
-}
-
-function normalizeProfileCard(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const heading = cleanPlain(raw.heading || raw.title || '', 120);
-  const rawItems = Array.isArray(raw.items) ? raw.items : [];
-  const items = rawItems
-    .map(item => {
-      if (typeof item === 'string') {
-        const text = cleanPlain(item, 320);
-        return text ? { label: '', text } : null;
-      }
-      if (!item || typeof item !== 'object') return null;
-      const label = cleanPlain(item.label || item.key || item.title || '', 60);
-      const text = cleanPlain(item.text || item.value || item.body || '', 320);
-      return text ? { label, text } : null;
-    })
-    .filter(Boolean)
-    .slice(0, 6);
-  if (!items.length) return null;
-  return { ...(heading ? { heading } : {}), items };
-}
-
-function sanitizeBlockList(rawBlocks, cleanStr) {
-  let blocks = [];
-  if (Array.isArray(rawBlocks)) {
-    for (const item of rawBlocks) {
-      blocks.push(...normalizeBlock(item));
-    }
-  }
-  return blocks.map(b => {
-    const prio = b.priority !== undefined ? { priority: b.priority } : {};
-    const fb = b.fallbackFrom ? { fallbackFrom: b.fallbackFrom } : {};
-    if (b.type === 'divider') return b;
-    if (b.type === 'heading' || b.type === 'prose') {
-      const text = cleanStr(b.text);
-      return text ? { type: b.type, text, ...fb, ...prio } : null;
-    }
-    if (b.type === 'quote') {
-      const text = cleanStr(b.text);
-      const cite = b.cite ? cleanStr(b.cite) : '';
-      return text ? { type: 'quote', text, ...(cite ? { cite } : {}), ...prio } : null;
-    }
-    if (b.type === 'callout') {
-      const text = cleanStr(b.text);
-      const label = b.label ? cleanStr(b.label) : '';
-      return text ? { type: 'callout', ...(label ? { label } : {}), text, ...prio } : null;
-    }
-    if (b.type === 'list') {
-      const titleText = b.title ? cleanStr(b.title) : '';
-      const items = b.items.map(cleanStr).filter(Boolean);
-      return items.length ? { type: 'list', ...(titleText ? { title: titleText } : {}), items, ...prio } : null;
-    }
-    if (b.type === 'pair') {
-      const left = cleanStr(b.left);
-      const right = cleanStr(b.right);
-      const leftLabel = b.leftLabel ? cleanStr(b.leftLabel) : '';
-      const rightLabel = b.rightLabel ? cleanStr(b.rightLabel) : '';
-      if (left && right) return { type: 'pair', ...(leftLabel ? { leftLabel } : {}), left, ...(rightLabel ? { rightLabel } : {}), right, ...prio };
-      const single = left || right;
-      return single ? { type: 'prose', text: single, ...prio } : null;
-    }
-    if (b.type === 'timeline') {
-      const titleText = b.title ? cleanStr(b.title) : '';
-      const items = b.items
-        .map(it => ({ when: cleanStr(it.when || ''), text: cleanStr(it.text || '') }))
-        .filter(it => it.text);
-      return items.length ? { type: 'timeline', ...(titleText ? { title: titleText } : {}), items, ...prio } : null;
-    }
-    return null;
-  }).filter(Boolean);
 }
 
 // ---------------------------------------------------------------------------
@@ -937,24 +715,37 @@ export function sanitizeCustomSvg(rawSvg) {
  * 输出前排版与深浅模式体检：拦截空图、过小画布与会隐身的极端硬编码纯黑/纯白。
  * 返回 { ok, svg, issues }，svg 已通过 sanitizeCustomSvg。
  */
-export function validateCustomSvgQuality(rawSvg) {
-  const safe = sanitizeCustomSvg(rawSvg);
+export function validateCustomSvgQuality(rawSvg, { minWidth = 120, minHeight = 60, maxLen = 8000, allowText = true, minShapes = 2 } = {}) {
+  if (typeof rawSvg !== 'string' || rawSvg.trim().length > maxLen) {
+    return { ok: false, svg: '', issues: ['unsafe-or-malformed-svg'] };
+  }
+  const preNormalized = rawSvg.replace(
+    /\b(fill|stroke)\s*=\s*(["'])\s*(?:#(?:0{3}|0{6}|f{3}|f{6})|black|white)\s*\2/gi,
+    '$1=$2currentColor$2',
+  );
+  const safe = sanitizeCustomSvg(preNormalized);
   if (!safe) return { ok: false, svg: '', issues: ['unsafe-or-malformed-svg'] };
   const issues = [];
+  if (preNormalized !== rawSvg) issues.push('normalized-extreme-color');
+  if (!allowText && /<(?:text|tspan)\b/i.test(safe)) {
+    issues.push('text-not-allowed');
+  }
   const vb = /viewBox="(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)"/.exec(safe);
   const w = vb ? Number(vb[3]) : 0;
   const h = vb ? Number(vb[4]) : 0;
-  if (w < 120 || h < 60) issues.push('viewbox-too-small');
+  if (w < minWidth || h < minHeight) issues.push('viewbox-too-small');
   const shapeCount = (safe.match(/<(?:path|circle|ellipse|rect|line|polyline|polygon)\b/g) || []).length;
-  if (shapeCount < 2) issues.push('too-few-shapes');
-  // 将极端硬编码纯黑/纯白替换为 currentColor，确保深浅模式都可读
-  let normalized = safe.replace(/\b(fill|stroke)="(?:#000|#000000|#fff|#ffffff|black|white)"/gi, '$1="currentColor"');
-  if (normalized !== safe) issues.push('normalized-extreme-color');
-  const textHits = [...normalized.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)];
-  if (textHits.some(m => m[1].replace(/<[^>]+>/g, '').length > 42)) {
-    issues.push('text-label-too-long');
+  if (shapeCount < minShapes) issues.push('too-few-shapes');
+  // 保持向后兼容，确保最终输出中不会残留硬编码纯黑/纯白
+  const normalized = safe.replace(/\b(fill|stroke)="(?:#000|#000000|#fff|#ffffff|black|white)"/gi, '$1="currentColor"');
+  if (normalized !== safe && !issues.includes('normalized-extreme-color')) issues.push('normalized-extreme-color');
+  if (allowText) {
+    const textHits = [...normalized.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)];
+    if (textHits.some(m => m[1].replace(/<[^>]+>/g, '').length > 42)) {
+      issues.push('text-label-too-long');
+    }
   }
-  const ok = !issues.includes('viewbox-too-small') && !issues.includes('too-few-shapes');
+  const ok = !issues.includes('viewbox-too-small') && !issues.includes('too-few-shapes') && !issues.includes('text-not-allowed');
   return { ok, svg: ok ? normalized : '', issues };
 }
 
@@ -1166,24 +957,6 @@ function normalizeCard(raw, cleanStr, idx = 0) {
     return fallbackNote(raw.summary || raw.text || nodes.map(n => `${n.label}：${n.detail}`).join('；'));
   }
 
-  if (typeLower === 'modemeter' || typeLower === 'mode_meter' || typeLower === 'states') {
-    const states = (Array.isArray(raw.states) ? raw.states : []).map(st => {
-      if (!st || typeof st !== 'object') return null;
-      const label = cleanStr(st.label || st.name || '').slice(0, 28);
-      const note = cleanStr(st.note || '').slice(0, 180);
-      const meters = (Array.isArray(st.meters) ? st.meters : []).map(m => {
-        if (!m || typeof m !== 'object') return null;
-        const ml = cleanStr(m.label || '').slice(0, 32);
-        const vl = cleanStr(m.valueLabel || m.value || '').slice(0, 28);
-        const pct = Math.max(8, Math.min(100, Math.round(Number(m.percent ?? m.pct ?? 50) || 50)));
-        return ml ? { label: ml, valueLabel: vl, percent: pct } : null;
-      }).filter(Boolean).slice(0, 4);
-      return label && meters.length ? { label, meters, ...(note ? { note } : {}) } : null;
-    }).filter(Boolean).slice(0, 2);
-    if (states.length === 2) return { type: 'modeMeter', ...base, states };
-    return fallbackNote(raw.text || states.map(s => `${s.label}：${s.note}`).join('；'));
-  }
-
   if (typeLower === 'minimock' || typeLower === 'mini_mock' || typeLower === 'beforeafter') {
     const normSide = s => {
       if (!s || typeof s !== 'object') return null;
@@ -1228,21 +1001,6 @@ function normalizeCard(raw, cleanStr, idx = 0) {
     return fallbackNote(raw.text || marks.map(m => `${m.label}：${m.detail}`).join('；'));
   }
 
-  if (typeLower === 'dotmatrix' || typeLower === 'dot_matrix') {
-    const totalRaw = Number(raw.total ?? 40);
-    const total = Number.isInteger(totalRaw) && totalRaw >= 20 && totalRaw <= 48 ? totalRaw : 40;
-    const active = (Array.isArray(raw.active) ? raw.active : []).map((a, ai) => {
-      if (!a || typeof a !== 'object') return null;
-      const idxRaw = Number(a.index ?? (ai * 9 + 2));
-      const index = Math.max(0, Math.min(total - 1, Number.isInteger(idxRaw) ? idxRaw : ai * 9 + 2));
-      const label = cleanStr(a.label || '').slice(0, 32);
-      const detail = cleanStr(a.detail || a.text || '').slice(0, 180);
-      return detail || label ? { index, label, detail } : null;
-    }).filter(Boolean).slice(0, 6);
-    if (active.length) return { type: 'dotMatrix', ...base, total, active };
-    return fallbackNote(raw.text || '');
-  }
-
   if (typeLower === 'splitbar' || typeLower === 'split_bar') {
     const normPart = p => {
       if (!p || typeof p !== 'object') return null;
@@ -1255,12 +1013,6 @@ function normalizeCard(raw, cleanStr, idx = 0) {
     const right = normPart(raw.right);
     if (left && right) return { type: 'splitBar', ...base, left, right };
     return fallbackNote(raw.text || '');
-  }
-
-  if (typeLower === 'pills' || typeLower === 'checklist') {
-    const items = (Array.isArray(raw.items) ? raw.items : []).map(x => cleanStr(typeof x === 'string' ? x : x?.text || '').slice(0, 140)).filter(Boolean).slice(0, 5);
-    if (items.length) return { type: 'pills', ...base, items };
-    return null;
   }
 
   if (typeLower === 'timeline') {
@@ -1558,13 +1310,10 @@ export function prismaCardPlainText(card) {
   const bits = [card.kicker, card.title];
   if (card.type === 'note' || card.type === 'stamp') bits.push(card.text, card.note, card.date);
   else if (card.type === 'mindmap') bits.push(card.center, ...(card.nodes || []).flatMap(n => [n.label, n.detail]));
-  else if (card.type === 'modeMeter') bits.push(...(card.states || []).flatMap(s => [s.label, s.note, ...(s.meters || []).flatMap(m => [m.label, m.valueLabel])]));
   else if (card.type === 'miniMock') bits.push(card.before?.label, card.before?.note, card.after?.label, card.after?.note, card.note);
   else if (card.type === 'flipCard') bits.push(card.front?.label, card.front?.text, card.front?.meta, card.back?.label, card.back?.text, card.back?.meta);
   else if (card.type === 'spectrum') bits.push(card.leftLabel, card.rightLabel, ...(card.marks || []).flatMap(m => [m.label, m.detail]));
-  else if (card.type === 'dotMatrix') bits.push(...(card.active || []).flatMap(a => [a.label, a.detail]));
   else if (card.type === 'splitBar') bits.push(card.left?.label, ...(card.left?.items || []), card.right?.label, ...(card.right?.items || []));
-  else if (card.type === 'pills') bits.push(...(card.items || []));
   else if (card.type === 'timeline') bits.push(...(card.items || []).flatMap(i => [i.when, i.label, i.text]));
   else if (card.type === 'flow') bits.push(...(card.nodes || []).flatMap(n => [n.label, n.sub]), ...(card.edges || []).map(e => e.label), card.caption);
   else if (card.type === 'ingredients') bits.push(card.netLabel, ...(card.items || []).flatMap(i => [i.name, i.note, i.quote]), card.allergen);
@@ -1589,13 +1338,10 @@ export function prismaCardPlainText(card) {
 function prismaCardWeight(card) {
   if (!card) return 0;
   if (card.type === 'mindmap') return 320;
-  if (card.type === 'modeMeter') return 260;
   if (card.type === 'miniMock') return 230;
   if (card.type === 'flipCard') return 220;
   if (card.type === 'spectrum') return 260;
-  if (card.type === 'dotMatrix') return 220;
   if (card.type === 'splitBar') return 210;
-  if (card.type === 'pills') return 180 + (card.items?.length || 0) * 28;
   if (card.type === 'timeline') return 200 + (card.items?.length || 0) * 34;
   if (card.type === 'stamp') return 170 + weightedLength(card.text || '') * 0.6;
   if (card.type === 'flow') return 280;
@@ -1619,9 +1365,21 @@ function prismaCardWeight(card) {
 }
 
 /**
- * 规范化自由复盘对象（同时兼容 Prisma Pro 万花筒卡片与旧版 blocks）。
+ * 规范化自由复盘对象（Prisma Pro 万花筒卡片）。
  * 硬规则：自由内容是主成品；仅含固定模块、分隔线或标题时返回 null。
  */
+const HEALTH_CUE_RE = /健康|病名|诊断|抑郁|焦虑|失眠|熬夜|疲惫|疲劳|倦怠|身体|头疼|头痛|胃痛|亚健康|心理|情绪低落|医生|医疗|就诊|诊所|症状|病情|burnout|depress|anxiet|insomnia|fatigue|migraine|headache|symptom|diagnos|clinical|medical|therapy|doctor|physician/i;
+
+export function hasHealthCueText(text) {
+  return HEALTH_CUE_RE.test(String(text || ''));
+}
+
+function tagFreeCardHealth(card) {
+  if (!card || typeof card !== 'object') return card;
+  if (card.hasHealthCue === true) return card;
+  return hasHealthCueText(prismaCardPlainText(card)) ? { ...card, hasHealthCue: true } : card;
+}
+
 export function normalizeFreeReview(raw, sanitize = x => x) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const cleanStr = s => cleanPlain(sanitize(cleanPlain(s)));
@@ -1640,45 +1398,20 @@ export function normalizeFreeReview(raw, sanitize = x => x) {
     .filter(Boolean)
     .slice(0, 2);
   const cards = Array.isArray(raw.cards)
-    ? raw.cards.map((c, i) => normalizeCard(c, cleanStr, i)).filter(Boolean).slice(0, 16)
+    ? raw.cards.map((c, i) => tagFreeCardHealth(normalizeCard(c, cleanStr, i))).filter(Boolean).slice(0, 16)
     : [];
+  const extraStats = normalizeExtraStats(raw.extraStats, cleanStr);
 
-  let blocks = sanitizeBlockList(raw.blocks, cleanStr);
-  const fallbackBody = cleanPlain(raw.body || raw.prose || raw.text || '', 12000);
-  if (!cards.length && !blocks.length && !selfPortrait && !memo && fallbackBody) {
-    blocks = fallbackBody.split(/\n[ \t]*\n/).map(s => s.trim()).filter(Boolean).map(text => ({ type: 'prose', text: cleanStr(text) })).filter(b => b.text);
-  }
-
-  // 必须有除 divider 和 heading 之外的实质内容（cards、blocks、selfPortrait 或 memo）
-  const substantiveBlocks = blocks.filter(b => b.type !== 'divider' && b.type !== 'heading');
-  const proseChars = substantiveBlocks.reduce((sum, b) => sum + blockPlainText(b).length, 0);
   const cardChars = cards.reduce((sum, c) => sum + prismaCardPlainText(c).length, 0);
   const extraChars = (selfPortrait?.body?.length || 0) + (memo?.body?.length || 0);
-  if ((!substantiveBlocks.length || proseChars < 12) && (!cards.length || cardChars < 12) && extraChars < 12) return null;
+  if ((!cards.length || cardChars < 12) && extraChars < 12) return null;
 
-  let shareBlocks = null;
-  if (Array.isArray(raw.shareBlocks) && raw.shareBlocks.length) {
-    const cleanedShare = sanitizeBlockList(raw.shareBlocks, cleanStr);
-    const shareSubstantive = cleanedShare.filter(b => b.type !== 'divider' && b.type !== 'heading');
-    if (shareSubstantive.length && shareSubstantive.reduce((sum, b) => sum + blockPlainText(b).length, 0) >= 12) {
-      shareBlocks = cleanedShare;
-    }
-  }
-
-  const rawCard = normalizeProfileCard(raw.profileCard || raw.card);
-  const profileCard = rawCard ? (() => {
-    const heading = rawCard.heading ? cleanStr(rawCard.heading) : '';
-    const items = rawCard.items
-      .map(it => ({ label: cleanStr(it.label || ''), text: cleanStr(it.text || '') }))
-      .filter(it => it.text);
-    return items.length ? { ...(heading ? { heading } : {}), items } : null;
-  })() : null;
-
-  const isKaleidoscope = cards.length > 0 || Boolean(selfPortrait) || Boolean(memo);
   return {
     ...(title ? { title } : {}),
     ...(subtitle ? { subtitle } : {}),
-    ...(isKaleidoscope ? { mode: 'kaleidoscope', layout: layout || pickFreeLayout(seed || title || cardChars), cards } : {}),
+    mode: 'kaleidoscope',
+    layout: layout || pickFreeLayout(seed || title || cardChars),
+    cards,
     ...(coverKind ? { coverKind } : {}),
     ...(voice ? { voice } : {}),
     ...(seed ? { seed } : {}),
@@ -1686,19 +1419,37 @@ export function normalizeFreeReview(raw, sanitize = x => x) {
     ...(rawTaste ? { tasteProfile: rawTaste } : {}),
     ...(selfPortrait ? { selfPortrait } : {}),
     ...(memo ? { memo } : {}),
-    blocks,
-    ...(shareBlocks ? { shareBlocks } : {}),
-    ...(profileCard ? { profileCard } : {}),
+    ...(extraStats.length ? { extraStats } : {}),
   };
 }
 
-/**
- * 按导出隐私设置选择要写入详细 HTML 的自由复盘：
- * - includeSelf = true（默认）：使用完整 freeReview（无则回退 publicFreeReview）。
- * - includeSelf = false（公开导出）：放行由公开三域生成的版本（publicFreeReview、
- *   public-isolated 或 Prisma Pro 的 public-quotes——均严格排除 I 域，并在导出提示中诚实注明）；
- *   无来源标记的旧报告仍保守省略。
- */
+export function normalizeExtraStats(rawList, cleanStr = (s) => String(s ?? '').trim()) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (let i = 0; i < rawList.length && out.length < 6; i++) {
+    const it = rawList[i];
+    if (!it || typeof it !== 'object' || Array.isArray(it)) continue;
+    const title = cleanStr(it.title || it.label || '').slice(0, 40);
+    const metric = cleanStr(it.metric || it.value || '').slice(0, 48);
+    const summary = cleanStr(it.summary || it.story || it.text || '').slice(0, 140);
+    if (!title || (!metric && !summary)) continue;
+    const id = typeof it.id === 'string' ? it.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) : 'stat-' + i;
+    const source = it.source === 'local' || it.source === '本机统计' ? 'local' : 'ai-estimate';
+    const definition = cleanStr(it.definition || it.note || '').slice(0, 160);
+    const visual = typeof it.visual === 'string' ? it.visual.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28) : '';
+    out.push({
+      id: id || 'stat-' + i,
+      title,
+      source,
+      ...(metric ? { metric } : {}),
+      ...(summary ? { summary } : {}),
+      ...(definition ? { definition } : {}),
+      ...(visual ? { visual } : {}),
+    });
+  }
+  return out;
+}
+
 export function selectFreeReviewForExport(review, { includeSelf = true } = {}) {
   if (!review || typeof review !== 'object') return null;
   if (includeSelf) return review.freeReview ?? review.publicFreeReview ?? null;
@@ -1708,17 +1459,6 @@ export function selectFreeReviewForExport(review, { includeSelf = true } = {}) {
     return review.freeReview ?? null;
   }
   return null;
-}
-
-export function blockPlainText(b) {
-  if (!b || typeof b !== 'object') return '';
-  if (b.type === 'prose' || b.type === 'heading') return b.text || '';
-  if (b.type === 'quote') return [b.text, b.cite].filter(Boolean).join(' ');
-  if (b.type === 'callout') return [b.label, b.text].filter(Boolean).join(' ');
-  if (b.type === 'list') return [b.title, ...(b.items || [])].filter(Boolean).join(' ');
-  if (b.type === 'pair') return [b.leftLabel, b.left, b.rightLabel, b.right].filter(Boolean).join(' ');
-  if (b.type === 'timeline') return [b.title, ...(b.items || []).map(i => [i.when, i.text].filter(Boolean).join(' '))].filter(Boolean).join(' ');
-  return '';
 }
 
 export function freeReviewPlainText(fr) {
@@ -1748,16 +1488,6 @@ export function freeReviewPlainText(fr) {
     const mm = fr.memo;
     parts.push([mm.title, mm.body, mm.moment?.when, mm.moment?.quote, mm.moment?.source, mm.sign].filter(Boolean).join(' '));
   }
-  for (const b of (fr.blocks || [])) {
-    const t = blockPlainText(b);
-    if (t) parts.push(t);
-  }
-  if (fr.profileCard?.items?.length) {
-    if (fr.profileCard.heading) parts.push(fr.profileCard.heading);
-    for (const it of fr.profileCard.items) {
-      parts.push([it.label, it.text].filter(Boolean).join('：'));
-    }
-  }
   return parts.join('\n');
 }
 
@@ -1775,112 +1505,10 @@ function weightedLength(text) {
   return w;
 }
 
-function blockWeight(b) {
-  if (!b) return 0;
-  if (b.type === 'divider') return 42;
-  if (b.type === 'heading') return 72 + weightedLength(b.text) * 1.4;
-  if (b.type === 'prose') return 54 + weightedLength(b.text);
-  if (b.type === 'quote') return 96 + weightedLength(b.text) * 1.15 + weightedLength(b.cite || '');
-  if (b.type === 'callout') return 110 + weightedLength(b.label || '') + weightedLength(b.text);
-  if (b.type === 'list') return 90 + weightedLength(b.title || '') + (b.items || []).reduce((s, it) => s + 34 + weightedLength(it), 0);
-  if (b.type === 'pair') return 120 + Math.max(weightedLength(b.left), weightedLength(b.right)) * 1.65;
-  if (b.type === 'timeline') return 95 + weightedLength(b.title || '') + (b.items || []).reduce((s, it) => s + 44 + weightedLength(it.when || '') + weightedLength(it.text || ''), 0);
-  if (b.type === 'profileCard') return 120 + (b.items || []).reduce((s, it) => s + 48 + weightedLength(it.label || '') + weightedLength(it.text || ''), 0);
-  return 60;
-}
-
-function splitTextByBoundaries(text, maxWeighted) {
-  const s = String(text || '').trim();
-  if (!s) return [];
-  // 先按句子边界拆分
-  const sentences = s.split(/(?<=[。！？!?\.])\s*/u).filter(Boolean);
-  const units = [];
-  for (const sent of sentences) {
-    if (weightedLength(sent) <= maxWeighted) {
-      units.push(sent);
-    } else {
-      // 单句超过单页容量时，按子句/标点边界拆分，不硬切半个词
-      const clauses = sent.split(/(?<=[；;，,、—\n])\s*/u).filter(Boolean);
-      for (const cl of clauses) {
-        if (weightedLength(cl) <= maxWeighted) {
-          units.push(cl);
-        } else {
-          // 仍超长则按空白词边界拆分
-          const words = cl.split(/(\s+)/).filter(Boolean);
-          let wbuf = '';
-          for (const tok of words) {
-            if (wbuf && weightedLength(wbuf + tok) > maxWeighted) {
-              units.push(wbuf.trim());
-              wbuf = tok.trimStart();
-            } else {
-              wbuf += tok;
-            }
-          }
-          if (wbuf.trim()) units.push(wbuf.trim());
-        }
-      }
-    }
-  }
-  const out = [];
-  let buf = '';
-  for (const u of units) {
-    const sep = buf && /[A-Za-z0-9]$/.test(buf) && /^[A-Za-z0-9]/.test(u) ? ' ' : '';
-    const next = buf ? buf + sep + u : u;
-    if (buf && weightedLength(next) > maxWeighted) {
-      out.push(buf.trim());
-      buf = u;
-    } else {
-      buf = next;
-    }
-  }
-  if (buf.trim()) out.push(buf.trim());
-  return out.length ? out : [s];
-}
-
-function splitLongProseBlock(block, maxWeight) {
-  if (block.type !== 'prose' || blockWeight(block) <= maxWeight) return [block];
-  const innerBudget = Math.max(120, maxWeight - 54);
-  const chunks = splitTextByBoundaries(block.text, innerBudget);
-  if (chunks.length <= 1) return [block];
-  return chunks.map(text => {
-    const out = { type: 'prose', text };
-    if (block.priority !== undefined) out.priority = block.priority;
-    if (block.fallbackFrom) out.fallbackFrom = block.fallbackFrom;
-    return out;
-  });
-}
-
-function cleanSelectedSequence(items) {
-  // 移除孤立 heading（后面没有实质正文块）和首尾/连续 divider
-  const isSubst = b => b && b.type !== 'divider' && b.type !== 'heading';
-  const keepHeading = new Array(items.length).fill(true);
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].type === 'heading') {
-      let hasFollowing = false;
-      for (let j = i + 1; j < items.length; j++) {
-        if (items[j].type === 'heading' || items[j].type === 'divider') break;
-        if (isSubst(items[j])) { hasFollowing = true; break; }
-      }
-      keepHeading[i] = hasFollowing;
-    }
-  }
-  const filtered = items.filter((b, i) => b.type !== 'heading' || keepHeading[i]);
-  const out = [];
-  for (const b of filtered) {
-    if (b.type === 'divider') {
-      if (!out.length || out[out.length - 1].type === 'divider') continue;
-    }
-    out.push(b);
-  }
-  while (out.length && out[out.length - 1].type === 'divider') out.pop();
-  return out;
-}
-
 /**
  * 将自由复盘（自由正文 + 可选固定模块）拆分为 1–4 张分享页数据。
  * - 不凑页（内容短就 1 张）
  * - 能放下就保留全篇自由正文
- * - 超过 4 张时优先采用模型在复盘阶段准备的 shareBlocks；否则按模型 priority 选取完整段落并保持阅读顺序
  * - 不硬截句、不丢尾页、不缩字号
  */
 export function paginateFreeReview(freeReview, { maxPages = MAX_FREE_PAGES, pageBudget = 820 } = {}) {
@@ -1953,185 +1581,9 @@ export function paginateFreeReview(freeReview, { maxPages = MAX_FREE_PAGES, page
       title: index === 0 ? (fr.title || '') : '',
       subtitle: index === 0 ? (fr.subtitle || '') : '',
       cards: pageCards,
-      blocks: [],
     }));
   }
-
-  const titleCost = (fr.title ? 90 : 0) + (fr.subtitle ? 60 : 0);
-  const firstBudget = Math.max(460, pageBudget - titleCost);
-
-  const expand = (blocks, card) => {
-    const out = [];
-    for (const b of blocks) out.push(...splitLongProseBlock(b, pageBudget - 40));
-    if (card?.items?.length) out.push({ type: 'profileCard', heading: card.heading || '', items: card.items });
-    return out;
-  };
-
-  const packWithFirst = (items) => {
-    const pages = [];
-    let current = [];
-    let weight = 0;
-    const limitFor = idx => (idx === 0 ? firstBudget : pageBudget);
-    for (const item of items) {
-      const w = blockWeight(item);
-      if (current.length && weight + w > limitFor(pages.length)) {
-        if (current.length > 1 && (current[current.length - 1].type === 'heading' || current[current.length - 1].type === 'divider')) {
-          const carry = current.pop();
-          pages.push(current);
-          current = carry.type === 'divider' ? [item] : [carry, item];
-          weight = current.reduce((s, b) => s + blockWeight(b), 0);
-        } else {
-          pages.push(current);
-          current = item.type === 'divider' ? [] : [item];
-          weight = current.reduce((s, b) => s + blockWeight(b), 0);
-        }
-      } else {
-        current.push(item);
-        weight += w;
-      }
-    }
-    if (current.length) pages.push(current);
-    return pages.filter(p => p.some(b => b.type !== 'divider'));
-  };
-
-  const card = fr.profileCard ? { ...fr.profileCard, items: fr.profileCard.items.map(i => ({ ...i })) } : null;
-
-  // 1. 首选：全篇自由正文 (+ 可选 profileCard) 能放下就直接用全篇
-  const fullPages = packWithFirst(expand(fr.blocks, card));
-  let pages = fullPages;
-
-  // 2. 若超过 maxPages 且存在模型准备的 shareBlocks，优先使用 shareBlocks
-  if (pages.length > maxPages && fr.shareBlocks?.length) {
-    const shareWithCard = packWithFirst(expand(fr.shareBlocks, card));
-    if (shareWithCard.length <= maxPages) {
-      pages = shareWithCard;
-    } else {
-      const shareOnly = packWithFirst(expand(fr.shareBlocks, null));
-      if (shareOnly.length <= maxPages) {
-        pages = shareOnly;
-      } else {
-        pages = shareWithCard;
-      }
-    }
-  }
-
-  // 3. 仍超过 maxPages：按优先级选取完整块（相同优先级按原阅读顺序），恢复阅读顺序后打包
-  if (pages.length > maxPages) {
-    const sourceBlocks = (fr.shareBlocks?.length ? fr.shareBlocks : fr.blocks);
-    const expandedBlocks = [];
-    for (const b of sourceBlocks) {
-      expandedBlocks.push(...splitLongProseBlock(b, pageBudget - 40));
-    }
-    const candidates = expandedBlocks.map((b, origIdx) => ({ b, origIdx, isCard: false }));
-    if (card?.items?.length) {
-      candidates.push({
-        b: { type: 'profileCard', heading: card.heading || '', items: card.items, priority: 3 },
-        origIdx: candidates.length,
-        isCard: true,
-      });
-    }
-
-    // 为 heading 继承其后首个实质块的优先级
-    const effPriority = new Array(candidates.length).fill(2);
-    for (let i = candidates.length - 1; i >= 0; i--) {
-      const c = candidates[i];
-      if (c.b.type === 'divider') {
-        effPriority[i] = 4;
-      } else if (c.b.type === 'heading') {
-        let nextPrio = 3;
-        for (let j = i + 1; j < candidates.length; j++) {
-          if (candidates[j].b.type !== 'divider' && candidates[j].b.type !== 'heading') {
-            nextPrio = candidates[j].b.priority ?? 2;
-            break;
-          }
-        }
-        effPriority[i] = nextPrio;
-      } else if (c.isCard) {
-        effPriority[i] = 3;
-      } else {
-        effPriority[i] = c.b.priority ?? 2;
-      }
-    }
-
-    // 按优先级从高(1)到低(3)排序，同优先级保持原阅读顺序
-    const order = candidates
-      .map((c, idx) => ({ idx, prio: effPriority[idx], origIdx: c.origIdx, isSubst: c.b.type !== 'divider' && c.b.type !== 'heading' && !c.isCard }))
-      .filter(x => candidates[x.idx].b.type !== 'divider' && candidates[x.idx].b.type !== 'heading')
-      .sort((a, b) => (a.prio - b.prio) || (a.origIdx - b.origIdx));
-
-    const selected = new Set();
-    const buildSequence = (sel) => {
-      const rawSeq = [];
-      for (let i = 0; i < candidates.length; i++) {
-        const b = candidates[i].b;
-        if (b.type === 'heading' || b.type === 'divider' || sel.has(i)) {
-          rawSeq.push(b);
-        }
-      }
-      return cleanSelectedSequence(rawSeq);
-    };
-
-    for (const item of order) {
-      const trial = new Set(selected);
-      trial.add(item.idx);
-      const trialPages = packWithFirst(buildSequence(trial));
-      if (trialPages.length <= maxPages) {
-        selected.add(item.idx);
-      }
-    }
-
-    if (selected.size === 0 && order.length > 0) {
-      // 兜底：至少保留优先级最高的第一个完整块
-      selected.add(order[0].idx);
-    }
-
-    pages = packWithFirst(buildSequence(selected));
-    if (pages.length > maxPages) {
-      // 仅当单个已切分的超长块自身超过 maxPages 时才限制页数，仍按句/子句边界切分
-      pages = pages.slice(0, maxPages);
-    }
-  }
-
-  return pages.map((pageBlocks, index) => ({
-    index,
-    total: pages.length,
-    title: index === 0 ? (fr.title || '') : '',
-    subtitle: index === 0 ? (fr.subtitle || '') : '',
-    blocks: pageBlocks,
-  }));
-}
-
-// ---------------------------------------------------------------------------
-// 纯静态安全 HTML 片段渲染（供详细 HTML、分享长图 HTML 复用，零脚本零外链）
-// ---------------------------------------------------------------------------
-
-export function renderFreeBlockHtml(b, lang = 'zh') {
-  const esc = escapeHtml;
-  const labels = freeReviewLabels(lang);
-  if (!b || typeof b !== 'object') return '';
-  if (b.type === 'divider') return '<hr class="fr-div">';
-  if (b.type === 'heading') return `<h3 class="fr-h">${esc(b.text)}</h3>`;
-  if (b.type === 'prose') return `<p class="fr-p">${esc(b.text)}</p>`;
-  if (b.type === 'quote') {
-    return `<blockquote class="fr-quote"><p>${esc(b.text)}</p>${b.cite ? `<cite>— ${esc(b.cite)}</cite>` : ''}</blockquote>`;
-  }
-  if (b.type === 'callout') {
-    return `<div class="fr-callout">${b.label ? `<div class="fr-callout-k">${esc(b.label)}</div>` : ''}<p>${esc(b.text)}</p></div>`;
-  }
-  if (b.type === 'list') {
-    return `<div class="fr-list">${b.title ? `<div class="fr-list-k">${esc(b.title)}</div>` : ''}<ul>${(b.items || []).map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`;
-  }
-  if (b.type === 'pair') {
-    return `<div class="fr-pair"><div class="fr-pair-col">${b.leftLabel ? `<div class="fr-pair-k">${esc(b.leftLabel)}</div>` : ''}<p>${esc(b.left)}</p></div><div class="fr-pair-col">${b.rightLabel ? `<div class="fr-pair-k">${esc(b.rightLabel)}</div>` : ''}<p>${esc(b.right)}</p></div></div>`;
-  }
-  if (b.type === 'timeline') {
-    return `<div class="fr-tl">${b.title ? `<div class="fr-list-k">${esc(b.title)}</div>` : ''}<ol>${(b.items || []).map(it => `<li>${it.when ? `<span class="fr-tl-w">${esc(it.when)}</span>` : ''}<span class="fr-tl-t">${esc(it.text)}</span></li>`).join('')}</ol></div>`;
-  }
-  if (b.type === 'profileCard') {
-    const heading = b.heading || labels.cardHeading;
-    return `<aside class="fr-profile"><div class="fr-profile-k">${esc(heading)}</div><div class="fr-profile-grid">${(b.items || []).map(it => `<div class="fr-profile-item">${it.label ? `<b>${esc(it.label)}</b>` : ''}<span>${esc(it.text)}</span></div>`).join('')}</div></aside>`;
-  }
-  return '';
+  return [];
 }
 
 export function computeTextDiffParts(prevText, nextText) {
@@ -2284,8 +1736,6 @@ export function renderPrismaCardStaticHtml(card, lang = 'zh', opts = {}) {
     const svg = `<svg class="kp-mm-svg" viewBox="0 0 520 156" role="img" aria-label="${esc(card.center)}">${svgLines}${svgNodes}<g class="kp-mm-hub"><circle class="kp-mm-bg" cx="260" cy="78" r="40"/><circle cx="260" cy="78" r="40"/><text x="260" y="83" text-anchor="middle">${esc(card.center.slice(0, 8))}</text></g></svg>`;
     const list = `<div class="kp-mm-list">${nodes.map(n => `<div class="kp-mm-item"><b>${esc(n.label)}</b><span>${esc(n.detail)}</span></div>`).join('')}</div>`;
     inner = `${title}${svg}${list}`;
-  } else if (card.type === 'modeMeter') {
-    inner = `${title}<div class="kp-cols2">${(card.states || []).map(st => `<div class="kp-col"><div class="kp-col-h">${esc(st.label)}</div>${(st.meters || []).map(m => `<div class="kp-meter"><div class="kp-meter-t"><span>${esc(m.label)}</span><b>${esc(m.valueLabel)}</b></div><div class="kp-meter-bar"><i style="width:${m.percent}%"></i></div></div>`).join('')}${st.note ? `<p class="kp-p-sm">${esc(st.note)}</p>` : ''}</div>`).join('')}</div>`;
   } else if (card.type === 'miniMock') {
     const miniFrame = (side, isAfter) => `<div class="kp-mini-box"><div class="kp-mini-cap">${esc(side.label)}</div><div class="kp-mini-page${isAfter ? ' is-after' : ''}">${!isAfter ? '<span class="kp-mini-qr"></span>' : ''}<div class="kp-mini-l w50"></div><div class="kp-mini-l w75"></div><div class="kp-mini-l w65"></div>${isAfter && side.note ? `<span class="kp-mini-link">↗ ${esc(side.note)}</span>` : ''}</div>${!isAfter && side.note ? `<p class="kp-p-sm">${esc(side.note)}</p>` : ''}</div>`;
     inner = `${title}<div class="kp-frames">${miniFrame(card.before, false)}<span class="kp-arrow">→</span>${miniFrame(card.after, true)}</div>${card.note ? `<p class="kp-p-sm">${esc(card.note)}</p>` : ''}`;
@@ -2294,14 +1744,8 @@ export function renderPrismaCardStaticHtml(card, lang = 'zh', opts = {}) {
   } else if (card.type === 'spectrum') {
     const marks = card.marks || [];
     inner = `${title}<div class="kp-spec-ends"><span>${esc(card.leftLabel)}</span><span>${esc(card.rightLabel)}</span></div><div class="kp-spec-bar">${marks.map(m => `<span class="kp-spec-dot" style="left:${m.pos}%"><em>${esc(m.label)}</em></span>`).join('')}</div><div class="kp-spec-grid">${marks.map(m => `<div class="kp-spec-item"><b>${esc(m.label)}</b><span>${esc(m.detail)}</span></div>`).join('')}</div>`;
-  } else if (card.type === 'dotMatrix') {
-    const activeMap = new Map((card.active || []).map(a => [a.index, a]));
-    const cells = Array.from({ length: card.total || 40 }, (_, i) => `<i class="kp-dm${activeMap.has(i) ? ' is-hot' : (i % 5 === 1 ? ' is-mid' : '')}"></i>`).join('');
-    inner = `${title}<div class="kp-dm-grid">${cells}</div><div class="kp-spec-grid">${(card.active || []).map(a => `<div class="kp-spec-item"><b>${esc(a.label)}</b><span>${esc(a.detail)}</span></div>`).join('')}</div>`;
   } else if (card.type === 'splitBar') {
     inner = `${title}<div class="kp-split-bar"><span class="kp-split-l" style="width:${card.left.percent}%">${esc(card.left.label)}</span><span class="kp-split-r" style="width:${100 - card.left.percent}%">${esc(card.right.label)}</span></div><div class="kp-cols2"><div class="kp-col"><div class="kp-col-h">${esc(card.left.label)}</div><div class="kp-chips">${(card.left.items || []).map(x => `<span>${esc(x)}</span>`).join('')}</div></div><div class="kp-col"><div class="kp-col-h">${esc(card.right.label)}</div><div class="kp-chips">${(card.right.items || []).map(x => `<span>${esc(x)}</span>`).join('')}</div></div></div>`;
-  } else if (card.type === 'pills') {
-    inner = `${title}<ul class="kp-pills">${(card.items || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   } else if (card.type === 'timeline') {
     inner = `${title}<ol class="kp-tl">${(card.items || []).map(it => `<li>${it.when ? `<b>${esc(it.when)}</b>` : ''}${it.label ? `<strong>${esc(it.label)}</strong> ` : ''}<span>${esc(it.text)}</span></li>`).join('')}</ol>`;
   } else if (card.type === 'flow') {
@@ -2485,29 +1929,18 @@ export function renderFreeReviewSectionHtml(freeReview, lang = 'zh', opts = {}) 
   if (!fr) return '';
   const esc = escapeHtml;
   const labels = freeReviewLabels(lang);
-  if (fr.cards?.length || fr.selfPortrait || fr.memo) {
-    const tasteHtml = fr.tasteProfile ? renderPrismaCardStaticHtml({ type: 'tasteProfile', ...fr.tasteProfile }, lang, opts) : '';
-    const portraitHtml = fr.selfPortrait ? renderSelfPortraitStaticHtml(fr.selfPortrait, lang, opts) : '';
-    const memoHtml = fr.memo ? renderMemoStaticHtml(fr.memo, lang) : '';
-    const layout = FREE_LAYOUTS.includes(fr.layout) ? fr.layout : 'editorial';
-    const cardsHtml = (fr.cards || []).map(c => renderPrismaCardStaticHtml(c, lang, opts)).join('');
-    return `<div class="fr-wrap kp-wrap" data-kp-layout="${esc(layout)}">
-      ${fr.title ? `<h3 class="fr-title">${esc(fr.title)}</h3>` : ''}
-      ${fr.subtitle ? `<p class="fr-sub">${esc(fr.subtitle)}</p>` : ''}
-      ${tasteHtml}
-      ${portraitHtml}
-      ${cardsHtml ? `<div class="kp-grid kp-layout-${esc(layout)}">${cardsHtml}</div>` : ''}
-      ${memoHtml}
-      <p class="fr-attr">${esc(aiAttributionText(lang))} · ${esc(labels.exportNote)}</p>
-    </div>`;
-  }
-  const blocksHtml = fr.blocks.map(b => renderFreeBlockHtml(b, lang)).join('');
-  const cardHtml = fr.profileCard ? renderFreeBlockHtml({ type: 'profileCard', ...fr.profileCard }, lang) : '';
-  return `<div class="fr-wrap">
+  const tasteHtml = fr.tasteProfile ? renderPrismaCardStaticHtml({ type: 'tasteProfile', ...fr.tasteProfile }, lang, opts) : '';
+  const portraitHtml = fr.selfPortrait ? renderSelfPortraitStaticHtml(fr.selfPortrait, lang, opts) : '';
+  const memoHtml = fr.memo ? renderMemoStaticHtml(fr.memo, lang) : '';
+  const layout = FREE_LAYOUTS.includes(fr.layout) ? fr.layout : 'editorial';
+  const cardsHtml = (fr.cards || []).map(c => renderPrismaCardStaticHtml(c, lang, opts)).join('');
+  return `<div class="fr-wrap kp-wrap" data-kp-layout="${esc(layout)}">
     ${fr.title ? `<h3 class="fr-title">${esc(fr.title)}</h3>` : ''}
     ${fr.subtitle ? `<p class="fr-sub">${esc(fr.subtitle)}</p>` : ''}
-    <div class="fr-body">${blocksHtml}</div>
-    ${cardHtml}
-    <p class="fr-attr">${esc(aiAttributionText(lang))}</p>
+    ${tasteHtml}
+    ${portraitHtml}
+    ${cardsHtml ? `<div class="kp-grid kp-layout-${esc(layout)}">${cardsHtml}</div>` : ''}
+    ${memoHtml}
+    <p class="fr-attr">${esc(aiAttributionText(lang))} · ${esc(labels.exportNote)}</p>
   </div>`;
 }

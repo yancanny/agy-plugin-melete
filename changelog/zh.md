@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.9.24 — 2026.12.30
+
+- 修复 `02 协作复盘` 三张迷你定义卡片样式丢失问题：恢复 `0.9.23` 瘦身时被静态扫描误删的 28 条 `.mel-def-*` CSS 规则（因组件使用动态前缀 `pref + '-card'` 拼接），几何底纹重新置于卡片底层，恢复左对齐衬线标题、特性胶囊与底栏对齐。
+- 修复顶栏期数下拉框（`mel-history-select`）文字上下被裁切与时间戳截断的问题：提升选择器权重至 `.mel .mel-history-select`（及 `.mel .mel-year-select`）以覆盖 `.mel select` 的 `padding: 10px 12px`，放宽最大宽度至 `260px` 并补齐明暗 `color-scheme`。
+- 同步主仓 `skills/melete/` 内置技能脚本（含 `dsh-digest-core.js`、`free-review.mjs`、`render-share.mjs`、`review-html-renderer.mjs`、`NOTICE` 与 `manifest.json` 至 `0.11.17`）。
+
 ## 0.9.23 — 2026.12.30
 
 - 同步 DSH 0.9.23 界面精简、「你的新世界」四页签改版与方案 C 并行写信：移除记忆空间事后重跑与钉住/留注脚/收起、协作 `mel-cv-sigbar`、自画像分隔块、新疆背景配图及署名区块；Antigravity 原生单票据顺序复盘路径保持不变。

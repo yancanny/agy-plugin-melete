@@ -766,10 +766,14 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
   const first = real.length ? new Date(real[0].created) : null
   const pad = n => String(n).padStart(2, '0')
 
-  // 本地无模型计算分享数据：24 小时、12 个月、十二时辰与统计指标
+  // 本地无模型计算分享数据：24 小时、12 个月、每日计数、十二时辰、首尾原话与项目统计
   const rhythm = new Array(12).fill(0)
   const hours_24 = new Array(24).fill(0)
   const monthly_intensity = new Array(12).fill(0)
+  const daily_counts = Object.create(null)
+  const dailyHourlyRaw = new Map()
+  const dayEventsRaw = []
+  const projectMap = new Map()
   const activeDatesSet = new Set()
   const projectsSet = new Set()
   const allTools = Object.create(null)
@@ -778,25 +782,70 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
   let totalAborts = 0
   let totalDeliverables = 0
   let totalChanges = 0
+  let userChars = 0
+  let aiChars = 0
   const allModels = new Set()
   let earliestMs = 0
   let latestMs = 0
   let lateAnchor = null
   let maxTurnAnchor = null
+  let lateAnchorAny = null
+  let maxTurnAnchorAny = null
+  let firstUserQuote = null
+  let lastUserQuote = null
+  let firstUserTs = Infinity
+  let lastUserTs = -1
+
+  const NOISE_RE = /(?:model-selection probe passed|isolated workdir passed|\bprobe passed\b|\bsmoke[- ]?test\b|\bhealth[- ]?check\b|\bcanary[- ]?test\b|\bmock\s*dns\b|198\.18\.\d|\bR\d{1,2}\s*(?:修订验证|验证第一轮|两轮都守着)|\bH\d+\s+isolated\b|\bJ\d+\s+首次交付|首次交付正常|本轮.*验证第一轮)/i
+  const NOISE_SHORT = /^(?:ok|okay|ping|pong|test|pass|passed|hello|hi|好的|测试|收到|通过|正常)[.!。！]?$/i
+  const isNoiseText = txt => {
+    const t = String(txt || '').trim()
+    if (!t) return false
+    return NOISE_RE.test(t) || (t.length <= 16 && NOISE_SHORT.test(t))
+  }
+  const isNoiseSession = s => {
+    const users = Array.isArray(s.user) ? s.user : []
+    if (!users.length) return true
+    if (users.every(u => isNoiseText(u.text))) return true
+    if (users.length <= 2 && users.some(u => NOISE_RE.test(String(u.text || '')))) return true
+    return false
+  }
 
   for (const s of sessions) {
+    const noise = isNoiseSession(s)
     const pts = s.userTimestamps?.length ? s.userTimestamps : (s.created ? [s.created] : [])
+    const sDates = new Set()
     for (const ts of pts) {
       const d = new Date(ts)
       if (!Number.isFinite(d.getTime())) continue
       const h = d.getHours()
+      const dk = dayOf(ts)
       hours_24[h]++
       monthly_intensity[d.getMonth()]++
+      daily_counts[dk] = (daily_counts[dk] || 0) + 1
+      let arr24 = dailyHourlyRaw.get(dk)
+      if (!arr24) { arr24 = new Array(24).fill(0); dailyHourlyRaw.set(dk, arr24) }
+      arr24[h]++
       rhythm[Math.floor(((h + 1) % 24) / 2)]++
-      activeDatesSet.add(dayOf(ts))
+      activeDatesSet.add(dk)
+      sDates.add(dk)
       if (!earliestMs || ts < earliestMs) earliestMs = ts
       if (!latestMs || ts > latestMs) latestMs = ts
     }
+    for (const u of (s.user || [])) {
+      const ut = String(u.text || '')
+      userChars += ut.length
+      if (!noise && ut.length >= 6) {
+        const uts = Number.isFinite(u.time) && u.time > 0 ? u.time : s.created
+        if (uts > 0) {
+          const entry = { date: fmtTime(uts), text: ut.slice(0, 120), where: `${dayOf(uts)} · ${redact(s.project)} · ${citationId(s.id)} #${u.seq}` }
+          if (uts < firstUserTs) { firstUserTs = uts; firstUserQuote = entry }
+          if (uts > lastUserTs) { lastUserTs = uts; lastUserQuote = entry }
+        }
+      }
+    }
+    for (const a of (s.ai || [])) aiChars += String(a.text || '').length
+
     const turns = s.turns || s.user.length || 0
     if (turns > maxTurns) maxTurns = turns
     totalAborts += (s.aborts || 0)
@@ -804,7 +853,20 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
     totalChanges += (s.changes || 0)
     if (s.models) s.models.forEach(m => allModels.add(m))
     const proj = String(s.project || '').trim()
-    if (proj && !['?', '未知项目', '未命名项目'].includes(proj)) projectsSet.add(proj)
+    if (proj && !['?', '未知项目', '未命名项目'].includes(proj)) {
+      projectsSet.add(proj)
+      let ps = projectMap.get(proj)
+      if (!ps) { ps = { name: proj, sessions: 0, noiseSessions: 0, userMessages: 0, turns: 0, activeDates: new Set(), firstDate: '', lastDate: '' }; projectMap.set(proj, ps) }
+      ps.sessions++
+      if (noise) ps.noiseSessions++
+      ps.userMessages += (s.user?.length || 0)
+      ps.turns += turns
+      for (const dk of sDates) {
+        ps.activeDates.add(dk)
+        if (!ps.firstDate || dk < ps.firstDate) ps.firstDate = dk
+        if (!ps.lastDate || dk > ps.lastDate) ps.lastDate = dk
+      }
+    }
     if (s.tools) {
       Object.entries(s.tools).forEach(([k, v]) => {
         allTools[k] = (allTools[k] || 0) + v
@@ -814,13 +876,25 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
     if (s.user.length > 0) {
       const anchorTs = s.ended || (pts.length ? Math.max(...pts) : s.created)
       if (anchorTs > 0) {
-        const ah = new Date(anchorTs).getHours()
-        if (ah >= 0 && ah < 5 && (!lateAnchor || anchorTs > lateAnchor.ts)) {
-          lateAnchor = { ts: anchorTs, time: fmtTime(anchorTs), turns, sessionId: s.id }
+        const dA = new Date(anchorTs)
+        dayEventsRaw.push({
+          ts: anchorTs,
+          time: `${pad(dA.getHours())}:${pad(dA.getMinutes())}`,
+          hour: dA.getHours(),
+          minute: dA.getMinutes(),
+          turns,
+          project: proj && proj !== '?' ? proj : '',
+          isNoise: noise,
+          preview: String(s.user[0]?.text || '').slice(0, 48),
+        })
+        const ah = dA.getHours()
+        const cand = { ts: anchorTs, time: fmtTime(anchorTs), turns, sessionId: s.id }
+        if (ah >= 0 && ah < 5) {
+          if (!lateAnchorAny || anchorTs > lateAnchorAny.ts) lateAnchorAny = cand
+          if (!noise && (!lateAnchor || anchorTs > lateAnchor.ts)) lateAnchor = cand
         }
-        if (!maxTurnAnchor || turns > maxTurnAnchor.turns || (turns === maxTurnAnchor.turns && anchorTs > maxTurnAnchor.ts)) {
-          maxTurnAnchor = { ts: anchorTs, time: fmtTime(anchorTs), turns, sessionId: s.id }
-        }
+        if (!maxTurnAnchorAny || turns > maxTurnAnchorAny.turns || (turns === maxTurnAnchorAny.turns && anchorTs > maxTurnAnchorAny.ts)) maxTurnAnchorAny = cand
+        if (!noise && (!maxTurnAnchor || turns > maxTurnAnchor.turns || (turns === maxTurnAnchor.turns && anchorTs > maxTurnAnchor.ts))) maxTurnAnchor = cand
       }
     }
   }
@@ -854,17 +928,44 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
     }
     peak_window = `${pad(bestH)}:00 – ${pad((bestH + 2) % 24)}:00`
   }
-  const chosenAnchor = lateAnchor || maxTurnAnchor
+  const chosenAnchor = lateAnchor || maxTurnAnchor || lateAnchorAny || maxTurnAnchorAny
   const anchor_moment = chosenAnchor ? { time: chosenAnchor.time, turns: chosenAnchor.turns, sessionId: chosenAnchor.sessionId } : null
   const startBound = since > 0 ? since : earliestMs
   const endBound = until > 0 ? until : latestMs
+  const range_start = startBound > 0 ? dayOf(startBound) : (activeDates[0] || '')
+  const range_end = endBound > 0 ? dayOf(endBound) : (activeDates[activeDates.length - 1] || '')
   const daysSpan = startBound > 0 && endBound >= startBound
-    ? Math.max(1, Math.round((Date.parse(dayOf(endBound) + 'T00:00:00Z') - Date.parse(dayOf(startBound) + 'T00:00:00Z')) / 86400_000) + 1)
+    ? Math.max(1, Math.round((Date.parse(range_end + 'T00:00:00Z') - Date.parse(range_start + 'T00:00:00Z')) / 86400_000) + 1)
     : activeDates.length
+
+  const daily_hourly = daysSpan <= 21 && dailyHourlyRaw.size
+    ? Object.fromEntries([...dailyHourlyRaw.entries()].sort((a, b) => a[0].localeCompare(b[0])))
+    : null
+  const day_events = daysSpan <= 2 && dayEventsRaw.length
+    ? dayEventsRaw.filter(e => !e.isNoise).concat(dayEventsRaw.every(e => e.isNoise) ? dayEventsRaw : []).sort((a, b) => a.ts - b.ts).slice(0, 16)
+    : null
+  const projectStats = [...projectMap.values()]
+    .map(p => ({
+      name: p.name,
+      sessions: p.sessions,
+      activeDays: p.activeDates.size,
+      userMessages: p.userMessages,
+      turns: p.turns,
+      firstDate: p.firstDate,
+      lastDate: p.lastDate,
+      isNoise: p.noiseSessions >= p.sessions,
+    }))
+    .sort((a, b) => (Number(a.isNoise) - Number(b.isNoise)) || (b.sessions * 2 + b.activeDays) - (a.sessions * 2 + a.activeDays))
+    .slice(0, 12)
 
   const rhythmDetail = {
     hours_24,
     monthly_intensity,
+    daily_counts,
+    ...(daily_hourly ? { daily_hourly } : {}),
+    ...(day_events?.length ? { day_events } : {}),
+    range_start,
+    range_end,
     shichen_12: rhythm,
     peak_window,
     anchor_moment,
@@ -874,6 +975,8 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
     sessions: sessions.length,
     withUserInput: real.length,
     userMessages: real.reduce((n, x) => n + x.user.length, 0),
+    userChars,
+    aiChars,
     toolCalls: totalToolCalls,
     activeDays: activeDates.length,
     longestStreak,
@@ -887,6 +990,9 @@ function buildDigestFromSessions({ all, sessions, skipped, since, until, label, 
     maxTurns,
     aborts: totalAborts,
     projects: [...projectsSet].sort(),
+    ...(projectStats.length ? { projectStats } : {}),
+    ...(firstUserQuote ? { firstUserQuote } : {}),
+    ...(lastUserQuote ? { lastUserQuote } : {}),
   }
 
   return {

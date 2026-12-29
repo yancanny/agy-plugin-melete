@@ -109,3 +109,12 @@ test('released citation links and context clicks stay intact, and no cross-card 
   assert.doesNotMatch(source, /mel-evidence-pager|aria-keyshortcuts': 'Arrow(?:Left|Right)/)
   assert.match(source, /onClick: ev => \{ ev\.stopPropagation\(\); setActiveWhere\(activeWhere === e\.where/)
 })
+
+test('domain definition card CSS rules and high-specificity history select override stay intact', () => {
+  for (const cls of ['mel-def-trio', 'mel-def-card', 'mel-def-pat', 'mel-def-inner', 'mel-def-kicker', 'mel-def-dot', 'mel-def-head', 'mel-def-title', 'mel-def-code', 'mel-def-tagline', 'mel-def-traits', 'mel-def-trait', 'mel-def-axes', 'mel-def-axis', 'mel-def-track', 'mel-def-lbl', 'mel-def-mini-foot']) {
+    assert.ok(new RegExp(`\\.${cls}\\b[^\\n]*\\{`).test(source), `missing CSS rule for .${cls}`)
+  }
+  assert.match(source, /\.mel-def-card\.is-mini\s*\{/)
+  assert.match(source, /\.mel \.mel-history-select\s*\{[^}]*padding:\s*0 10px;/)
+  assert.match(source, /\.mel \.mel-year-select\s*\{/)
+})

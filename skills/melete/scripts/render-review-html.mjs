@@ -9,7 +9,7 @@ import { checkShare, readShareFile } from './check-share.mjs';
 import { CIV_STYLES, formatSkillDim, pickCivilizationStyle, shareLocale } from './render-share.mjs';
 import { assertValidReview } from './review-contract.mjs';
 import { isSelfObservation, renderMeleteReviewHtml } from './review-html-renderer.mjs';
-import { buildCoverMeta, normalizeFreeReview } from './free-review.mjs';
+import { buildCoverMeta, normalizeFreeReview, validateCustomSvgQuality } from './free-review.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -95,6 +95,11 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, showVeri
     source: redact(c.source || ''),
     judgment: redact(c.judgment || ''),
     counterHypothesis: redact(c.counterHypothesis || ''),
+    polarity: ['critical', 'mixed', 'positive'].includes(c.polarity) ? c.polarity : '',
+    gain: redact(c.gain || ''),
+    cost: redact(c.cost || ''),
+    perspective: redact(c.perspective || ''),
+    signals: Array.isArray(c.signals) ? c.signals.map(s => redact(String(s || ''))).filter(Boolean).slice(0, 4) : [],
     readings: Array.isArray(c.readings) ? c.readings.filter(r => r?.text).map(r => ({ text: redact(r.text) })) : [],
     glossary: Array.isArray(c.glossary) ? c.glossary.filter(g => g?.term && g?.definition).map(g => ({ term: redact(g.term), definition: redact(g.definition) })) : [],
     evidence: Array.isArray(c.evidence) ? c.evidence.filter(e => e?.quote).map(e => ({ quote: redact(e.quote), where: redact(e.where || '') })) : [],
@@ -126,10 +131,79 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, showVeri
     },
   ];
 
+  const portraitPlacards = includeSelf && Array.isArray(data.portraitTraits)
+    ? data.portraitTraits.slice(0, 8).filter(p => p?.title && p?.blurb).map(p => ({
+        slot: redact(p.slot || ''),
+        badge: redact(p.badge || ''),
+        title: redact(p.title || ''),
+        blurb: redact(p.blurb || ''),
+        altRead: redact(p.altRead || ''),
+        hasHealthCue: Boolean(p.hasHealthCue),
+        evidence: Array.isArray(p.evidence) ? p.evidence.slice(0, 2).filter(e => e?.quote).map(e => ({ quote: redact(e.quote), where: redact(e.where || '') })) : [],
+      }))
+    : [];
   const selfDomain = includeSelf ? {
-    cards: toCards(data.self || data.inner, true),
+    cards: toCards(data.self, true),
+    placards: portraitPlacards,
     adviceText: redact(data.selfAdvice || data.advice?.I?.[0]?.body || ''),
     question: redact(data.selfQuestion || data.chapterQuestions?.I || ''),
+  } : null;
+  const rawMem = data.memory && typeof data.memory === 'object' ? data.memory : null;
+  const mapMemList = (list, filterFn = () => true) => (Array.isArray(list) ? list : [])
+    .filter(item => item && filterFn(item))
+    .map(item => ({
+      ...item,
+      title: redact(item.title || ''),
+      span: redact(item.span || ''),
+      summary: redact(item.summary || ''),
+      note: redact(item.note || ''),
+      where: redact(item.where || ''),
+      outcome: redact(item.outcome || ''),
+      beats: Array.isArray(item.beats) ? item.beats.map(b => ({
+        ...b,
+        date: redact(b?.date || ''),
+        label: redact(b?.label || ''),
+        note: redact(b?.note || ''),
+        evidence: Array.isArray(b?.evidence) ? b.evidence.slice(0, 1).filter(e => e?.quote).map(e => ({ quote: redact(e.quote), where: redact(e.where || '') })) : [],
+      })) : [],
+      evidence: Array.isArray(item.evidence) ? item.evidence.slice(0, 1).filter(e => e?.quote).map(e => ({ quote: redact(e.quote), where: redact(e.where || '') })) : [],
+    }));
+  const memorySpace = rawMem ? {
+    source: rawMem.source || 'curated',
+    headline: redact(rawMem.headline || ''),
+    lead: redact(rawMem.lead || ''),
+    threads: mapMemList(rawMem.threads),
+    drawers: mapMemList(rawMem.drawers),
+    scraps: mapMemList(rawMem.scraps, sc => includeSelf || sc.kind !== 'mood'),
+    openEnds: mapMemList(rawMem.openEnds),
+  } : null;
+  const rawLetter = data.aiLetter && typeof data.aiLetter === 'object' ? data.aiLetter : null;
+  const aiLetter = rawLetter && (includeSelf || rawLetter.scope === 'public') && Array.isArray(rawLetter.blocks) && rawLetter.blocks.length ? {
+    scope: rawLetter.scope === 'public' ? 'public' : 'full',
+    title: redact(rawLetter.title || ''),
+    dateLine: redact(rawLetter.dateLine || ''),
+    toneTag: redact(rawLetter.toneTag || ''),
+    salutation: redact(rawLetter.salutation || ''),
+    blocks: rawLetter.blocks.map(b => {
+      if (!b || typeof b !== 'object') return null;
+      if (b.kind === 'divider') return { kind: 'divider' };
+      if (b.kind === 'list') return { kind: 'list', items: (Array.isArray(b.items) ? b.items : []).map(x => redact(String(x || ''))).filter(Boolean) };
+      return { kind: b.kind || 'p', text: redact(b.text || ''), ...(b.note ? { note: redact(b.note) } : {}) };
+    }).filter(Boolean),
+    closingQuestion: redact(rawLetter.closingQuestion || ''),
+    signoff: redact(rawLetter.signoff || ''),
+    ps: redact(rawLetter.ps || ''),
+    highlights: (Array.isArray(rawLetter.highlights) ? rawLetter.highlights : []).filter(h => h?.phrase && h?.quote).map(h => ({
+      phrase: redact(h.phrase), quote: redact(h.quote), where: redact(h.where || ''), alt: redact(h.alt || ''),
+    })),
+    gifts: (Array.isArray(rawLetter.gifts) ? rawLetter.gifts : []).map(g => {
+      const checked = typeof g?.svg === 'string' ? validateCustomSvgQuality(g.svg, { minWidth: 32, minHeight: 32, maxLen: 4500, allowText: false, minShapes: 2 }) : { ok: false, svg: '' };
+      const name = redact(g?.name || '').trim().slice(0, 24);
+      const why = redact(g?.why || '').trim().slice(0, 140);
+      const quotePhrase = redact(g?.quotePhrase || '').trim().slice(0, 120);
+      return (name && why && checked.ok && checked.svg) ? { name, why, ...(quotePhrase ? { quotePhrase } : {}), svg: checked.svg } : null;
+    }).filter(Boolean).slice(0, 4),
+    colophon: showVerifiedSources && rawLetter.colophon ? rawLetter.colophon : null,
   } : null;
 
   const experiments = (Array.isArray(data.experiments) ? data.experiments : [])
@@ -158,6 +232,8 @@ export function renderInteractiveReviewHtml(data, { includeSelf = true, showVeri
     monthlyPulse: Array.isArray(data.monthlyPulse) ? data.monthlyPulse : (data.meta?.rhythmDetail?.monthly_intensity || []),
     anchorTime: redact(data.anchorTime || data.meta?.rhythmDetail?.anchor_moment || ''),
     domains,
+    memorySpace,
+    aiLetter,
     selfDomain,
     freeReview,
     experiments,

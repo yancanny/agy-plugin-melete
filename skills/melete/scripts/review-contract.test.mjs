@@ -205,43 +205,44 @@ test('可选本机 Chrome 实际导出多页 PNG', { skip: !process.env.MELETE_T
   }
 }));
 
-test('自由复盘：正文为主、去卡独立成立、只做固定卡被拒、不支持版式安全降级且不执行代码', () => {
-  // 1. 只做固定卡不算交付
+test('自由复盘：万花筒卡片为主、纯味觉卡不构成交付、未知卡片安全降级且不执行代码', () => {
+  // 1. 只给 tasteProfile 不算交付
   const cardOnly = normalizeFreeReview({
-    profileCard: { heading: '这一段里的你', items: [{ label: '习惯', text: '晚上改代码' }] },
+    tasteProfile: { heading: '这一段里的你', items: [{ label: '习惯', text: '晚上改代码' }] },
   });
   assert.equal(cardOnly, null);
 
-  // 2. 去掉固定卡后，自由正文独立成立
-  const proseOnly = normalizeFreeReview({
+  // 2. 万花筒卡片独立成立，未知类型安全降级为 note 且不执行代码
+  const kp = normalizeFreeReview({
     title: '一次不按套路的回顾',
-    blocks: [
-      { type: 'prose', text: '这一年你和 AI 讨论了无数细节，最明显的节奏是先写草稿再拆掉重写。' },
-      { type: 'pair', leftLabel: '年初', left: '整段让 AI 直接交稿', rightLabel: '年末', right: '先写边界再逐条核对' },
+    cards: [
+      { type: 'note', title: '先写再拆', text: '这一年你和 AI 讨论了无数细节，最明显的节奏是先写草稿再拆掉重写。' },
+      { type: 'miniMock', title: '草稿前后', before: { label: '年初', note: '整段让 AI 直接交稿' }, after: { label: '年末', note: '先写边界再逐条核对' } },
       { type: 'timeline', title: '几个转折', items: [{ when: '4 月', text: '开始手写验收清单' }, { when: '10 月', text: '把大任务拆成独立小段' }] },
-      { type: 'unknown_future_chart', title: '节奏分布', summary: '周中高频、周末沉淀', rows: [['代码', '高'], ['写作', '中']], html: '<script>alert(1)</script>' },
+      { type: 'unknown_future_chart', title: '节奏分布', caption: '周中高频、周末沉淀，安全降级无脚本。', html: '<script>alert(1)</script>' },
     ],
   });
-  assert.ok(proseOnly);
-  assert.equal(proseOnly.profileCard, undefined);
-  assert.equal(proseOnly.blocks.length, 4);
-  assert.equal(proseOnly.blocks[3].type, 'prose');
-  assert.ok(proseOnly.blocks[3].text.includes('节奏分布'));
-  assert.ok(proseOnly.blocks[3].text.includes('代码 · 高'));
-  assert.ok(!proseOnly.blocks[3].text.includes('<script>'));
+  assert.ok(kp);
+  assert.equal(kp.mode, 'kaleidoscope');
+  assert.equal(kp.cards.length, 4);
+  assert.equal(kp.cards[3].type, 'note');
+  assert.ok(kp.cards[3].text.includes('周中高频'));
+  assert.ok(!kp.cards[3].text.includes('<script>'));
 
-  // 3. 含固定卡与超长正文：短稿不凑页（1 张），超长稿收束在最多 4 张
-  const shortPages = paginateFreeReview(proseOnly);
+  // 3. 短稿不凑页（1 张），超长稿收束在最多 4 张
+  const shortKp = normalizeFreeReview({ title: '短篇', cards: [{ type: 'note', title: '单卡', text: '简短但完整的一张卡片，不依赖多余凑页。' }] });
+  const shortPages = paginateFreeReview(shortKp);
   assert.equal(shortPages.length, 1);
 
-  const hugeBlocks = Array.from({ length: 18 }, (_, i) => ({
-    type: 'prose',
-    text: `第 ${i + 1} 段回顾记录了你在跨月协作中的一次具体取舍。你没有直接采纳第一版方案，而是先核对了实际边界，再让 AI 围绕真实约束重写一版。这样的来回在长周期里反复出现，逐渐形成了你稳定的判断节奏。`,
+  const hugeCards = Array.from({ length: 14 }, (_, i) => ({
+    type: 'note',
+    title: `节点 ${i + 1}`,
+    text: `第 ${i + 1} 段回顾记录了你在跨月协作中的一次具体取舍。你没有直接采纳第一版方案，而是先核对了实际边界，再让 AI 围绕真实约束重写一版。`,
   }));
   const longPages = paginateFreeReview({
     title: '漫长的一年',
-    blocks: hugeBlocks,
-    profileCard: {
+    cards: hugeCards,
+    tasteProfile: {
       heading: '这一段里的你',
       items: Array.from({ length: 6 }, (_, i) => ({ label: `线索${i + 1}`, text: `有依据的习惯与品味记录第 ${i + 1} 条。` })),
     },
@@ -301,11 +302,11 @@ test('封面标题、跨年时区、旧报告重导不改日期、页序与九�
     meta: { rangeKind: 'year', year: 2026, range: '2026-01-01 ~ 2026-12-20', coverDate: '2026.01.01 – 2026.12.20' },
     freeReview: {
       title: '给 2026 留一段边注',
-      blocks: [
-        { type: 'prose', text: '这一年你和 AI 一起完成了从模糊想法到落地交付的几次完整循环。' },
-        { type: 'quote', text: '先跑真实测试，再谈结论。' },
+      cards: [
+        { type: 'note', title: '完整循环', text: '这一年你和 AI 一起完成了从模糊想法到落地交付的几次完整循环。' },
+        { type: 'stamp', text: '先跑真实测试，再谈结论。' },
       ],
-      profileCard: { heading: '这一段里的你', items: [{ label: '反差', text: '嘴上追求速度，发布前却逐行核对。' }] },
+      tasteProfile: { heading: '这一段里的你', items: [{ label: '反差', text: '嘴上追求速度，发布前却逐行核对。' }] },
     },
   };
   const withCover = renderDeckHtml(base, { includeSelf: true, includeFree: true, includeCover: true, style: 'chinese' });
@@ -333,85 +334,39 @@ test('封面标题、跨年时区、旧报告重导不改日期、页序与九�
   assert.equal(isStaticHtml(`<a href="${MELETE_SKILL_URL}">melete-skill</a>`), true);
 });
 
-test('regression: heading-only and card-in-blocks rejected, legacy UTC and 最近30天 fixed, priority/shareBlocks pagination without hard truncation, methodIdeas.url static', () => {
-  // 1. Heading-only content must NOT count as valid freeReview body
-  assert.equal(normalizeFreeReview({
-    title: '只有标题',
-    blocks: [{ type: 'heading', text: '这是一个足够长的标题内容用于测试标题不能冒充正文' }, { type: 'divider' }],
-  }), null);
+test('regression: empty cards rejected, legacy UTC and 最近30天 fixed, priority kaleidoscope packing without hard truncation', () => {
+  // 1. Empty freeReview must NOT count as valid body
+  assert.equal(normalizeFreeReview({ title: '只有标题', cards: [] }), null);
+  assert.equal(normalizeFreeReview({ cards: [{ type: 'note', title: '', text: '' }] }), null);
 
-  // 2. profileCard stuffed inside blocks must NOT count as prose body
-  assert.equal(normalizeFreeReview({
-    blocks: [{ type: 'profileCard', heading: '画像卡', items: [{ label: '标签', text: '这是塞在 blocks 里的固定卡内容' }] }],
-  }), null);
-
-  // 3. Unknown block with >1200 chars preserves full readable text (chunked safely, never truncated at 1200)
-  const longUnknownTail = 'UNKNOWN_TAIL_SENTINEL_2026';
-  const longUnknown = normalizeFreeReview({
-    blocks: [{ type: 'custom-future-widget', body: 'A'.repeat(1600) + ' ' + longUnknownTail }],
-  });
-  assert.ok(longUnknown);
-  assert.ok(longUnknown.blocks.some(b => b.text.includes(longUnknownTail)), 'long unknown block must preserve tail text');
-
-  // 4. Legacy "最近 30 天" CJK range classification
+  // 2. Legacy "最近 30 天" CJK range classification
   const cjkDays = buildCoverMeta({ meta: { range: '最近 30 天', createdAt: '2026-06-15T12:00:00Z', timezone: 'Asia/Shanghai' } }, 'zh');
   assert.equal(cjkDays.kind, 'days');
   assert.equal(cjkDays.days, 30);
   assert.equal(cjkDays.title, '我和 AI 的这 30 天');
 
-  // 5. Legacy report missing timezone deterministically resolves to UTC (no host TZ drift across New Year)
+  // 3. Legacy report missing timezone deterministically resolves to UTC (no host TZ drift across New Year)
   const legacyNoTz = buildCoverMeta({ meta: { rangeKind: 'custom', createdAt: '2026-01-01T00:30:00Z' } }, 'en');
   assert.equal(legacyNoTz.subtitleDate, '2026.01.01');
   assert.equal(legacyNoTz.footerYear, 2026);
 
-  // 6. Priority-based whole-block selection preserves reading order and avoids mid-sentence ellipsis truncation
+  // 4. Priority-based whole-card selection preserves reading order and avoids ellipsis truncation
   const prioFree = normalizeFreeReview({
     title: '优先级取舍测试',
-    blocks: [
-      { type: 'prose', priority: 3, text: 'OPTIONAL_FIRST ' + '这段是次要的补充说明，超过四页时可以整段省略。'.repeat(10) },
-      { type: 'prose', priority: 1, text: 'CORE_SECOND ' + '这段是最核心的完整观察，必须完整保留且不能被硬截断。'.repeat(4) },
-      { type: 'prose', priority: 3, text: 'OPTIONAL_THIRD ' + '这是另一段可选细节，放不下时整段省略。'.repeat(10) },
-      { type: 'prose', priority: 1, text: 'CORE_FOURTH ' + '这段是另一段核心收束结论，也必须完整保留。'.repeat(4) },
+    cards: [
+      { type: 'note', priority: 3, title: '可选1', text: 'OPTIONAL_FIRST ' + '这段是次要的补充说明，超过四页时可以整段省略。'.repeat(6) },
+      { type: 'note', priority: 1, title: '核心2', text: 'CORE_SECOND ' + '这段是最核心的完整观察，必须完整保留。'.repeat(2) },
+      { type: 'note', priority: 3, title: '可选3', text: 'OPTIONAL_THIRD ' + '这是另一段可选细节，放不下时整段省略。'.repeat(6) },
+      { type: 'note', priority: 1, title: '核心4', text: 'CORE_FOURTH ' + '这段是另一段核心收束结论，也必须完整保留。'.repeat(2) },
     ],
   });
   const prioPages = paginateFreeReview(prioFree, { maxPages: 4, pageBudget: 420 });
   assert.ok(prioPages.length >= 1 && prioPages.length <= 4);
-  const joinedPrio = prioPages.flatMap(p => p.blocks).map(b => b.text || '').join('\n');
+  const joinedPrio = prioPages.flatMap(p => p.cards).map(c => c.text || '').join('\n');
   assert.ok(joinedPrio.includes('CORE_SECOND'));
   assert.ok(joinedPrio.includes('CORE_FOURTH'));
   assert.ok(joinedPrio.indexOf('CORE_SECOND') < joinedPrio.indexOf('CORE_FOURTH'), 'must preserve original reading order');
   assert.ok(!joinedPrio.includes('…'), 'must not hard-truncate with ellipsis');
-
-  // 7. shareBlocks is preferred when full blocks exceed 4 pages
-  const withShare = normalizeFreeReview({
-    title: 'AI 准备分享版测试',
-    blocks: Array.from({ length: 12 }, (_, i) => ({
-      type: 'prose',
-      text: `FULL_BLOCK_${i + 1} ` + '完整长文段落内容用于触发超过四页限制。'.repeat(8),
-    })),
-    shareBlocks: [
-      { type: 'prose', text: 'SHARE_READY_BLOCK_1 这是 AI 在复盘阶段准备好的精简分享版正文第一段。' },
-      { type: 'prose', text: 'SHARE_READY_BLOCK_2 这是精简分享版正文第二段，直接可用。' },
-    ],
-  });
-  const sharePages = paginateFreeReview(withShare, { maxPages: 4, pageBudget: 420 });
-  assert.equal(sharePages.length, 1);
-  const shareJoined = sharePages.flatMap(p => p.blocks).map(b => b.text || '').join('\n');
-  assert.ok(shareJoined.includes('SHARE_READY_BLOCK_1'));
-  assert.ok(shareJoined.includes('SHARE_READY_BLOCK_2'));
-  assert.ok(!shareJoined.includes('FULL_BLOCK_1'));
-
-  // 8. Single extra-long block splits cleanly on sentence boundaries
-  const singleHuge = normalizeFreeReview({
-    blocks: [{ type: 'prose', text: Array.from({ length: 60 }, (_, i) => `第${i + 1}句完整内容。`).join('') }],
-  });
-  const hugePages = paginateFreeReview(singleHuge, { maxPages: 4, pageBudget: 260 });
-  assert.ok(hugePages.length >= 2 && hugePages.length <= 4);
-  for (const p of hugePages) {
-    for (const b of p.blocks) {
-      if (b.type === 'prose') assert.ok(b.text.endsWith('。'), 'split must respect sentence boundary');
-    }
-  }
 });
 
 test('Prisma Pro: kaleidoscope cards, SVG sanitizer, blind-box layout, Option A export, static HTML & share deck', () => {
@@ -447,13 +402,10 @@ test('Prisma Pro: kaleidoscope cards, SVG sanitizer, blind-box layout, Option A 
     },
     cards: [
       { type: 'mindmap', tone: 'indigo', kicker: '思维导图', title: '最后一寸', center: '最后一寸', nodes: [{ label: '验收', detail: '写死结尾' }, { label: '撤回', detail: '不进记忆' }], priority: 1 },
-      { type: 'modeMeter', tone: 'amber', title: '清醒 vs 睡前', states: [{ label: '清醒', meters: [{ label: '自主', valueLabel: '收紧', percent: 35 }], note: '按步盯' }, { label: '睡前', meters: [{ label: '自主', valueLabel: '放行', percent: 80 }], note: '点名外包' }], priority: 1 },
       { type: 'miniMock', tone: 'rose', title: '二维码位置', before: { label: 'AI 放的', note: '右上角' }, after: { label: '你改的', note: '文末小链接' }, priority: 2 },
       { type: 'flipCard', tone: 'plum', title: '一次反差', front: { label: '正面', text: '写入 7 条记忆' }, back: { label: '背面', text: '当轮撤回' }, priority: 1 },
       { type: 'spectrum', tone: 'jade', title: '松紧光谱', leftLabel: '紧', rightLabel: '松', marks: [{ label: '验收', pos: 10, detail: '最紧' }, { label: '草图', pos: 90, detail: '最松' }], priority: 2 },
-      { type: 'dotMatrix', tone: 'sky', title: '关键落点', total: 30, active: [{ index: 2, label: '9月', detail: '定调' }], priority: 3 },
       { type: 'splitBar', tone: 'indigo', title: '分工天平', left: { label: '你留的', percent: 45, items: ['口径', '审美'] }, right: { label: 'AI 接的', percent: 55, items: ['检索', '改文件'] }, priority: 2 },
-      { type: 'pills', tone: 'plum', title: '避雷清单', items: ['模板占位页', '无副本覆盖'], priority: 3 },
       { type: 'timeline', tone: 'jade', title: '松紧变化', items: [{ when: '9月', label: '收紧', text: '写死结尾' }, { when: '12月', label: '放手', text: '点名外包' }], priority: 2 },
       { type: 'stamp', tone: 'rose', kicker: '原话切片', text: '先不要直接改我插件。', date: '11 月', priority: 1 },
       { type: 'note', tone: 'amber', title: '一点代价', text: '护栏常常事后补。', priority: 3 },
@@ -464,9 +416,9 @@ test('Prisma Pro: kaleidoscope cards, SVG sanitizer, blind-box layout, Option A 
   assert.equal(fr.mode, 'kaleidoscope');
   assert.equal(fr.layout, 'masonry');
   assert.equal(fr.coverKind, 'book');
-  assert.equal(fr.cards.length, 13);
-  assert.equal(fr.cards[12].type, 'note', 'malicious SVG must downgrade cleanly to plain note');
-  assert.equal(fr.cards[12].text, 'SAFE_FALLBACK_CAPTION');
+  assert.equal(fr.cards.length, 10);
+  assert.equal(fr.cards[9].type, 'note', 'malicious SVG must downgrade cleanly to plain note');
+  assert.equal(fr.cards[9].text, 'SAFE_FALLBACK_CAPTION');
 
   // 4. Pagination respects 4-page cap with whole cards and priority ordering
   const kpPages = paginateFreeReview(fr, { maxPages: 4 });
@@ -723,4 +675,81 @@ test('selfPortrait & memo: independent seats, seeds, recentForms weighting, SVG 
   const shareCheck = checkShare(htmlHidden.replace(/<[^>]+>/g, ' '));
   assert.ok(!shareCheck.issues?.some(x => x.kind === 'self' || x.kind === 'health'), `unexpected share redline: ${JSON.stringify(shareCheck.issues)}`);
   assert.equal(SELF_PORTRAIT_FORMS.length, 8);
+});
+
+test('Mneme Pro: Skill renders 5-step static HTML, isolates private memory/letter/placards, validates PNG data URIs, and caps share deck at 9', async () => {
+  const { renderInteractiveReviewHtml } = await import('./render-review-html.mjs');
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  assert.equal(isStaticHtml(`<img src="${tinyPng}">`), true);
+  assert.equal(isStaticHtml('<img src="https://evil.example/x.png">'), false);
+  assert.equal(isStaticHtml('<img src="data:image/svg+xml;base64,PHN2Zz4=">'), false);
+
+  const sample = {
+    ...report(),
+    lang: 'zh',
+    title: 'Mneme Pro 测试',
+    meta: { lang: 'zh', range: '2026-12-01 ~ 2026-12-23', generation: { stages: 2 } },
+    memory: {
+      source: 'curated',
+      headline: '收口周',
+      lead: '五步就绪。',
+      threads: [{ id: 'th-1', title: '五步重构', span: '12.20–12.23', status: 'active', summary: '完成架构对齐。', beats: [] }],
+      drawers: [{ id: 'dr-1', title: '渲染排查', span: '12.22', status: 'done', summary: '修复遮挡。', outcome: '完成' }],
+      scraps: [
+        { id: 'sc-1', title: '凌晨疲劳', note: 'PRIVATE_SKILL_MOOD', kind: 'mood', evidence: [] },
+        { id: 'sc-2', title: '小点子', note: '加一个轻光标', kind: 'spark', evidence: [] },
+      ],
+      openEnds: [{ id: 'oe-1', title: '未闭环线头', where: 'w', note: 'OPEN_END_NOTE' }],
+    },
+    aiLetter: {
+      scope: 'full',
+      title: '自由发言',
+      blocks: [{ kind: 'p', text: '坦诚相待。' }],
+      highlights: [{ phrase: '坦诚相待', quote: '我们坦诚聊一次', where: '2026-12-22', alt: '也可能是直说' }],
+      signoff: '搭档',
+      gifts: [{
+        name: '两笔线稿',
+        why: '给这次复盘留个记号。',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M8 24h32"/><path d="M24 8v32"/></svg>',
+      }],
+      game: { html: '<iframe src="https://example.invalid/"></iframe>' },
+      colophon: { displayName: 'Skill Model', generatedAt: '2026-12-23' },
+    },
+    portraitTraits: [{ slot: 'aura', title: '先封闸者', blurb: '先划边界再动手。', hasHealthCue: true, evidence: [{ quote: '先别动', where: '2026-12-20' }] }],
+  };
+
+  const fullHtml = renderInteractiveReviewHtml(sample, { includeSelf: true, showVerifiedSources: true });
+  assert.equal(isStaticHtml(fullHtml), true);
+  assert.match(fullHtml, /id="domain-M"/);
+  assert.match(fullHtml, /id="domain-L"/);
+  assert.match(fullHtml, /\.lt-gift summary svg\{[^}]*fill:none;stroke:currentColor;stroke-width:1\.8;stroke-linecap:round;stroke-linejoin:round/);
+  assert.match(fullHtml, /class="lt-gift"><summary><svg[^>]*>[\s\S]*M8 24h32[\s\S]*两笔线稿/);
+  assert.doesNotMatch(fullHtml, /<script\b|<iframe\b/);
+  assert.match(fullHtml, /id="domain-I"/);
+  assert.match(fullHtml, /先封闸者/);
+  assert.match(fullHtml, /OPEN_END_NOTE/);
+
+  const pubHtml = renderInteractiveReviewHtml(sample, { includeSelf: false, showVerifiedSources: false });
+  assert.equal(isStaticHtml(pubHtml), true);
+  assert.doesNotMatch(pubHtml, /id="domain-L"|id="domain-I"|PRIVATE_SKILL_MOOD|先封闸者|Skill Model/);
+
+  // Public aiLetter survives includeSelf: false
+  const pubLetterHtml = renderInteractiveReviewHtml({ ...sample, aiLetter: { ...sample.aiLetter, scope: 'public' } }, { includeSelf: false });
+  assert.match(pubLetterHtml, /id="domain-L"/);
+  assert.match(pubLetterHtml, /Public layer only|仅公开协作层/);
+
+  // Deck hard cap <= 9 pages even with 4 free pages + cover + H/A/S/I + newworld
+  const bigDeck = {
+    ...sample,
+    deck: true,
+    matchedDims: ['H1', 'A1', 'S1'],
+    freeReview: {
+      mode: 'kaleidoscope',
+      title: '自由',
+      cards: Array.from({ length: 14 }, (_, i) => ({ type: 'note', title: `片段 ${i + 1}`, text: `第 ${i + 1} 段长文内容，`.repeat(8) })),
+    },
+  };
+  const deckHtml = renderDeckHtml(bigDeck, { includeSelf: true, includeFree: true });
+  const pageCount = (deckHtml.match(/data-page="[^"]+"/g) || []).length;
+  assert.ok(pageCount >= 5 && pageCount <= 9, `expected 5..9 share deck pages, got ${pageCount}`);
 });
